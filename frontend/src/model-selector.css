@@ -1,0 +1,18 @@
+.ai-model-control { min-width: 0; color: var(--color-muted, #596a80); font-size: 12px; }
+.ai-model-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; min-width: 0; }
+.ai-model-select { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.ai-model-select > span { flex: none; color: var(--color-muted, #596a80); }
+.ai-model-select select { appearance: none; max-width: min(300px, 55vw); min-width: 135px; height: 32px; padding: 5px 25px 5px 9px; border: 1px solid var(--color-control-border, #b7c5d8); border-radius: 5px; background: #fff; color: var(--color-text, #142d53); font: inherit; text-overflow: ellipsis; }
+.ai-model-select > svg { flex: none; margin-left: -28px; margin-right: 9px; pointer-events: none; }
+.ai-model-status { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--color-muted, #596a80); }
+.ai-model-status.is-ready { color: #247b50; }
+.ai-model-toolbar .ai-model-start, .ai-model-toolbar .ai-model-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 6px 9px; border: 1px solid var(--color-control-border, #b7c5d8); border-radius: 5px; background: #fff; color: var(--color-text, #142d53); font: inherit; }
+.ai-model-toolbar .ai-model-start:hover { border-color: var(--color-accent, #2563eb); color: var(--color-accent, #2563eb); }
+.ai-model-error, .ai-model-hint { max-width: 600px; margin: 5px 0 0; font-size: 12px; line-height: 1.5; }
+.ai-model-error { color: var(--color-warning, #c2410c); }
+.ai-model-hint { color: var(--color-muted, #596a80); }
+.ai-model-control.is-compact .ai-model-select > span { display: none; }
+.model-spin { animation: model-rotate 1s linear infinite; }
+@keyframes model-rotate { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .model-spin { animation: none; } }
+@media (max-width: 600px) { .ai-model-toolbar { gap: 7px; } .ai-model-select select { min-width: 130px; max-width: calc(100vw - 140px); height: 36px; } .ai-model-toolbar .ai-model-start, .ai-model-toolbar .ai-model-refresh { min-height: 36px; } }

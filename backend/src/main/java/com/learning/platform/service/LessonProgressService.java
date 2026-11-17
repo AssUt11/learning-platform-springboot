@@ -1,5 +1,6 @@
 package com.learning.platform.service;
 
+import com.learning.platform.activity.LearningActivityService;
 import com.learning.platform.dto.LessonProgressRequest;
 import com.learning.platform.exception.BusinessException;
 import com.learning.platform.vo.CourseLearningProgressView;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LessonProgressService {
@@ -19,15 +21,19 @@ public class LessonProgressService {
 
     private final JdbcTemplate jdbcTemplate;
     private final CourseContentValidationService validationService;
+    private final LearningActivityService activity;
 
     public LessonProgressService(
         JdbcTemplate jdbcTemplate,
-        CourseContentValidationService validationService
+        CourseContentValidationService validationService,
+        LearningActivityService activity
     ) {
         this.jdbcTemplate = jdbcTemplate;
         this.validationService = validationService;
+        this.activity = activity;
     }
 
+    @Transactional
     public LessonProgressView save(long userId, long lessonId, LessonProgressRequest request) {
         if (
             userId <= 0 ||
@@ -40,6 +46,7 @@ public class LessonProgressService {
         }
         long courseId = request.getCourseId();
         Map<String, Object> lesson = requirePublishedLesson(courseId, lessonId);
+        LearningActivityService.validate(request.getActiveSeconds(), request.getActivityEventId());
         String lessonType = text(lesson.get("lessonType"));
         int lessonDuration = nonNegativeInt(lesson.get("durationSeconds"));
         int reportedDuration = clamp(
@@ -97,6 +104,9 @@ public class LessonProgressService {
             progress,
             completed ? 1 : 0
         );
+        if (!"video".equals(lessonType) || position > 0 || (request.getActiveSeconds() != null && request.getActiveSeconds() > 0)) {
+            activity.record(userId, lessonId, eventType, request.getActiveSeconds(), request.getActivityEventId());
+        }
         return readProgress(userId, courseId, lessonId);
     }
 

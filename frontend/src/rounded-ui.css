@@ -1,0 +1,47 @@
+/* Softer letterforms and corners; the course name carries the page hierarchy. */
+@font-face {
+  font-family: "Zhidu Rounded";
+  src: url("/fonts/zhidu-rounded.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+body, button, input, select, textarea { font-family: var(--font-ui); }
+.app-shell :is(h1, h2, h3, h4) { letter-spacing: 0; }
+.course-detail-hero .course-hero-copy h1 {
+  margin: 12px 0 16px;
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.course-detail-hero .course-hero-copy > p { max-width: 700px; color: var(--color-muted); }
+.course-detail-hero .course-instructor { margin-top: 20px; }
+.course-detail-hero .course-hero-layout { padding-top: 12px; }
+.course-detail-hero .course-enroll-visual > .course-artwork { height: 164px; min-height: 0; }
+.course-detail-hero .course-enroll-body { padding: 16px 20px; }
+
+.app-shell :is(.resource-card, .course-enroll-card, .curriculum-list details,
+  .course-learning-player, .course-content-side section, .community-panel,
+  .practice-panel, .ai-tutor-panel, .learn-article, .learning-strip,
+  .course-theme, .public-course-panel, .personal-path-detail) {
+  border-radius: var(--radius-panel);
+}
+.app-shell :is(.assessment-request-controls, .practice-personalization,
+  .learn-content-stage, .learn-outline, .course-home-search) { border-radius: 16px; }
+
+button:not(.public-course-node):not(.course-cover-button):not(.course-enroll-visual),
+select, textarea,
+input:not([type="radio"]):not([type="checkbox"]):not([type="range"]) {
+  border-radius: var(--radius-control);
+}
+.course-home .course-title-button h3 { font-weight: 700; line-height: 1.6; }
+.course-artwork :is(.art-topic-title, .art-topic-subtitle) { font-family: var(--font-ui); }
+.course-detail-page .course-section-heading h2 { font-size: 22px; font-weight: 700; }
+.course-detail-page .lesson-list button { border-radius: 12px; }
+.course-detail-page .course-hero-meta { color: var(--color-muted); }
+
+@media (max-width: 640px) {
+  .course-detail-hero .course-hero-copy h1 { font-size: 28px; line-height: 1.5; }
+}

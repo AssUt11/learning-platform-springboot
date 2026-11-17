@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+  font-family: var(--font-ui);
   color: var(--color-text);
   background: var(--color-ground);
 }
@@ -2062,16 +2062,7 @@ textarea:focus {
 :root {
   color: var(--ink);
   background: var(--paper);
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "PingFang SC",
-    "Microsoft YaHei",
-    sans-serif;
+  font-family: var(--font-ui);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -2247,7 +2238,7 @@ textarea:focus-visible {
   margin: 18px 0 22px;
   max-width: 720px;
   color: #fff;
-  font-family: "Songti SC", "STSong", "SimSun", serif;
+  font-family: var(--font-ui);
   font-size: clamp(44px, 5.6vw, 78px);
   font-weight: 500;
   line-height: 1.08;
@@ -2284,7 +2275,7 @@ textarea:focus-visible {
   display: block;
   margin-bottom: 4px;
   color: #fff;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 23px;
   font-weight: 500;
 }
@@ -2755,7 +2746,7 @@ textarea:focus {
 
 .analytics-card strong {
   color: var(--ink);
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-weight: 500;
 }
 
@@ -4133,7 +4124,7 @@ body,
 .app-shell {
   color: var(--studio-ink);
   background: var(--studio-paper);
-  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-family: var(--font-ui);
 }
 
 .topbar {
@@ -4215,7 +4206,7 @@ body,
   right: -12px;
   bottom: -52px;
   color: rgba(23, 33, 30, 0.035);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-ui);
   font-size: 260px;
   font-weight: 900;
   line-height: 1;
@@ -4228,7 +4219,7 @@ body,
   max-width: 700px;
   margin: 22px 0 24px;
   color: var(--studio-ink);
-  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-family: var(--font-ui);
   font-size: clamp(48px, 5vw, 74px);
   font-weight: 720;
   line-height: 1.13;
@@ -4340,7 +4331,7 @@ body,
 
 .studio-metrics strong {
   color: var(--studio-ink);
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 27px;
 }
 
@@ -4567,7 +4558,7 @@ body,
 }
 .studio-discipline-ribbon button > span {
   color: var(--studio-accent);
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 .studio-discipline-ribbon button > strong {
@@ -4607,7 +4598,7 @@ body,
 .course-overview-card h2 {
   margin: 10px 0 0;
   color: var(--studio-ink);
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-family: var(--font-ui);
   font-size: 34px;
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -4811,7 +4802,7 @@ body,
 }
 .studio-method-grid article > span {
   color: var(--studio-lime);
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 .studio-method-grid article > svg {
@@ -4845,7 +4836,7 @@ body,
 
 .course-detail-loading h2 {
   margin: 12px 0 24px;
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-ui);
   font-size: 34px;
 }
 .course-detail-loading button {
@@ -4925,7 +4916,7 @@ body,
   max-width: 880px;
   margin: 18px 0 18px;
   color: #fff;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-family: var(--font-ui);
   font-size: clamp(38px, 4vw, 58px);
   font-weight: 700;
   line-height: 1.22;
@@ -5093,7 +5084,7 @@ body,
 }
 .course-tabbar button span {
   color: #a1a6a3;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 .course-tabbar button.active {
@@ -5216,7 +5207,7 @@ body,
   border-radius: 50%;
   color: var(--studio-accent);
   background: #eee9dc;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 .curriculum-list summary strong,
@@ -5437,7 +5428,7 @@ body,
   background: var(--studio-dark);
 }
 .review-summary > strong {
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 48px;
 }
 .review-summary span {
@@ -5903,7 +5894,7 @@ body,
 }
 
 .teacher-dashboard .page-title h2 {
-  font-family: inherit;
+  font-family: var(--font-ui);
   font-size: 22px;
 }
 
@@ -6143,7 +6134,7 @@ body,
 
 .admin-hero h1 {
   margin: 10px 0 12px;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-family: var(--font-ui);
   font-size: 37px;
 }
 
@@ -6184,7 +6175,7 @@ body,
 
 .admin-live-status strong {
   margin: 12px 0 2px;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 44px;
 }
 
@@ -6225,7 +6216,7 @@ body,
 }
 
 .admin-summary-grid strong {
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 25px;
 }
 
@@ -6249,7 +6240,7 @@ body,
 .admin-tabs button span {
   margin-left: 6px;
   color: #9ca19e;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
@@ -6289,7 +6280,7 @@ body,
 
 .admin-section-head h2 {
   margin: 8px 0 0;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-family: var(--font-ui);
   font-size: 28px;
 }
 
@@ -6482,7 +6473,7 @@ body,
 .admin-community-grid > section > header span {
   margin-left: auto;
   color: #8b928e;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
@@ -6685,7 +6676,7 @@ body,
 .course-detail-page {
   color: var(--course-ink);
   background: #f3f6fb;
-  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  font-family: var(--font-ui);
 }
 
 .course-detail-hero {
@@ -6721,7 +6712,7 @@ body,
 .course-hero-copy h1 {
   max-width: 900px;
   color: #fff;
-  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  font-family: var(--font-ui);
   font-size: clamp(40px, 4vw, 60px);
   font-weight: 850;
   line-height: 1.18;
@@ -6866,7 +6857,7 @@ body,
 .course-overview-card h2,
 .course-section-heading h2 {
   color: var(--course-ink);
-  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  font-family: var(--font-ui);
   font-weight: 800;
 }
 
@@ -9237,23 +9228,23 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #cfddd6;
+  border: 1px solid var(--color-control-border);
   border-radius: 10px;
   background: white;
-  color: #21564a;
+  color: var(--color-text);
   padding: 10px 16px;
   font: inherit;
   cursor: pointer;
 }
 .learning-graph-tabs button:hover,
 .personal-path-heading button:hover {
-  border-color: #16816b;
-  background: #eaf5ef;
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 .learning-graph-tabs button.active {
-  background: #0f6655;
+  background: var(--color-accent);
   color: white;
-  border-color: #0f6655;
+  border-color: var(--color-accent);
 }
 .personal-path-heading {
   display: flex;
@@ -9265,7 +9256,7 @@ textarea:focus-visible {
   flex: 1;
 }
 .personal-path-heading p {
-  color: #64746f;
+  color: var(--color-muted);
   max-width: 760px;
   line-height: 1.7;
 }
@@ -9275,9 +9266,9 @@ textarea:focus-visible {
   gap: 16px;
   align-items: center;
   padding: 14px 18px;
-  background: #eaf5ef;
+  background: var(--color-inset);
   border-radius: 12px;
-  color: #235e50;
+  color: var(--color-muted);
 }
 .personal-path-workspace {
   display: grid;
@@ -9296,7 +9287,7 @@ textarea:focus-visible {
   isolation: isolate;
   background:
     var(--color-dark);
-  border: 1px solid #dce9e1;
+  border: 1px solid var(--color-border);
   border-radius: 20px;
   overflow: hidden;
 }
@@ -9315,9 +9306,9 @@ textarea:focus-visible {
   flex-direction: column;
   gap: 8px;
   background: white;
-  border: 2px solid #c1d9cd;
+  border: 2px solid var(--color-control-border);
   border-radius: 16px;
-  color: #21564a;
+  color: var(--color-text);
   font: inherit;
   cursor: pointer;
   box-shadow: none;
@@ -9325,13 +9316,13 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
 }
 .personal-path-node.active {
-  background: #104b40;
-  color: white;
-  border-color: #104b40;
+  background: var(--color-complement);
+  color: var(--color-dark);
+  border-color: var(--color-complement-ink);
 }
 .personal-path-node.active :is(span, small) {
-  color: var(--color-inverse);
-  opacity: 0.9;
+  color: var(--color-dark);
+  opacity: 1;
 }
 .personal-path-node span {
   font-size: 12px;
@@ -9343,7 +9334,7 @@ textarea:focus-visible {
   left: 20px;
   right: 20px;
   line-height: 1.6;
-  color: #63756c;
+  color: var(--color-muted);
   font-size: 12px;
 }
 .personal-path-detail {
@@ -9352,7 +9343,7 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
   background: white;
   padding: 24px;
-  border: 1px solid #dce9e1;
+  border: 1px solid var(--color-border);
   border-radius: 20px;
 }
 .personal-path-detail p {
@@ -9375,7 +9366,7 @@ textarea:focus-visible {
 .personal-path-empty {
   padding: 70px 20px;
   text-align: center;
-  background: #f5faf6;
+  background: var(--color-section);
   border-radius: 20px;
 }
 .agent-path-action {

@@ -13,6 +13,7 @@ import com.learning.platform.ai.domain.AiProviderRequest;
 import com.learning.platform.ai.domain.AiUsage;
 import com.learning.platform.ai.dto.AiChatRequest;
 import com.learning.platform.ai.memory.AiConversationRepository;
+import com.learning.platform.ai.model.AiModelContext;
 import com.learning.platform.ai.prompt.TutorPromptService;
 import java.net.ConnectException;
 import java.util.List;
@@ -54,6 +55,32 @@ class AiTutorCoursewareReferenceTest {
             assertTrue(fixture.service.cancel(7L, id));
             assertTrue(fixture.emitter.done.await(3, TimeUnit.SECONDS));
             verify(fixture.repository, never()).insertCitation(anyLong(), anyMap());
+        }
+    }
+
+    @Test
+    void cancellationOutsideRequestScopeKeepsTheModelThatStartedTheAnswer() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            CountDownLatch generating = new CountDownLatch(1);
+            when(fixture.provider.providerCode()).thenAnswer(invocation ->
+                "chosen-model".equals(AiModelContext.current()) ? "ollama" : "llamafactory");
+            when(fixture.provider.modelCode()).thenAnswer(invocation ->
+                "chosen-model".equals(AiModelContext.current()) ? "qwen3:8b" : "default-model");
+            when(fixture.provider.chatStream(any(), any(), any())).thenAnswer(invocation -> {
+                assertEquals("chosen-model", AiModelContext.current());
+                generating.countDown();
+                new CountDownLatch(1).await();
+                return new AiUsage(1, 1, 0, 1, 1);
+            });
+            String id = AiModelContext.withModel("chosen-model", () ->
+                fixture.service.start(Map.of("id", 7L), request(), fixture.emitter));
+            assertTrue(generating.await(3, TimeUnit.SECONDS));
+            assertEquals("default", AiModelContext.current());
+            assertTrue(fixture.service.cancel(7L, id));
+            assertTrue(fixture.emitter.done.await(3, TimeUnit.SECONDS));
+            verify(fixture.repository).insertUsage(eq(id), eq(7L), eq(21L), eq(302L),
+                eq("ollama"), eq("qwen3:8b"), isNull(), eq(false), eq(0),
+                eq("cancelled"), eq("AI_REQUEST_CANCELLED"));
         }
     }
 

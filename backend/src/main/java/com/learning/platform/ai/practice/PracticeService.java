@@ -66,12 +66,13 @@ public class PracticeService {
         return generateQuiz(userId, courseId, lessonId, null);
     }
 
+    /** Legacy synchronous Java API. HTTP course tests use AssessmentGenerationService for complete sets. */
+    @Deprecated
     public Map<String, Object> generateAssessment(long userId, long courseId, String requested) {
         Map<String, Object> state = courseAssessment(userId, courseId);
-        if (!Boolean.TRUE.equals(state.get("unlocked"))) throw new BusinessException(409, "请先完成本课程全部视频和图文课时，再向 AI 索要测试题。");
+        if (!Boolean.TRUE.equals(state.get("unlocked"))) throw new BusinessException(409, "当前范围暂无可用于测试的已发布课时。");
         String difficulty = requested == null || requested.isBlank() ? String.valueOf(state.get("nextDifficulty")) : requested;
         if (!STAGES.contains(difficulty)) throw new BusinessException(400, "测试难度只能是基础、巩固或进阶。");
-        if (STAGES.indexOf(difficulty) > STAGES.indexOf(String.valueOf(state.get("nextDifficulty")))) throw new BusinessException(409, "请先在上一阶段获得至少 80 分，再挑战下一阶段。");
         if (state.get("quiz") instanceof Map<?, ?> pending && !Boolean.TRUE.equals(pending.get("submitted"))) {
             Map<String, Object> result = new LinkedHashMap<>();
             pending.forEach((key, value) -> result.put(String.valueOf(key), value));
@@ -136,7 +137,7 @@ public class PracticeService {
             }
             if (courseScope) {
                 Map<String, Object> current = courseAssessment(userId, courseId);
-                if (!Boolean.TRUE.equals(current.get("unlocked"))) throw new BusinessException(409, "请先完成本课程全部视频和图文课时，再向 AI 索要测试题。");
+                if (!Boolean.TRUE.equals(current.get("unlocked"))) throw new BusinessException(409, "当前范围暂无可用于测试的已发布课时。");
                 if (current.get("quiz") instanceof Map<?, ?> pending && !Boolean.TRUE.equals(pending.get("submitted"))) {
                     Map<String, Object> result = new LinkedHashMap<>();
                     pending.forEach((key, value) -> result.put(String.valueOf(key), value));
@@ -235,7 +236,7 @@ public class PracticeService {
             if (personalized) questions = plan.annotate(questions);
             // 生成期间课程可能被教师撤回，落库前再次检查可见性。
             lesson(courseId, lessonId);
-            if (courseScope) requireAssessmentComplete(userId, courseId);
+            if (courseScope) requireAssessmentAvailable(userId, courseId, new AssessmentScope(null, null));
             String quizId = UUID.randomUUID().toString();
             if (courseScope) jdbc.update(
                 "insert into ai_practice_sessions(quiz_id,user_id,course_id,lesson_id,difficulty,questions_json,provider_code,model_code,practice_scope) values(?,?,?,?,?,?,?,?,'course')",
@@ -289,7 +290,10 @@ public class PracticeService {
             ((Number) row.get("course_id")).longValue(),
             ((Number) row.get("lesson_id")).longValue()
         );
-        if ("course".equals(row.get("practice_scope"))) requireAssessmentComplete(userId, ((Number) row.get("course_id")).longValue());
+        if ("course".equals(row.get("practice_scope"))) {
+            Long chapterId = row.get("assessment_chapter_id") instanceof Number n ? n.longValue() : null;
+            requireAssessmentAvailable(userId, ((Number) row.get("course_id")).longValue(), new AssessmentScope(chapterId, Objects.toString(row.get("assessment_mode"), "adaptive")));
+        }
         if (row.get("submitted_at") != null) return view(row); // 重复提交返回已保存的成绩，不能刷改答案。
         List<Map<String, Object>> questions = decode(String.valueOf(row.get("questions_json")));
         if (
@@ -313,19 +317,30 @@ public class PracticeService {
     }
 
     public Map<String, Object> courseAssessment(long userId, long courseId) {
+        return courseAssessment(userId, courseId, new AssessmentScope(null, null));
+    }
+
+    public Map<String, Object> courseAssessment(long userId, long courseId, AssessmentScope scope) {
         requirePublicCourse(courseId);
-        List<Map<String, Object>> lessons = assessmentLessons(userId, courseId);
+        List<Map<String, Object>> allLessons = assessmentLessons(userId, courseId);
+        Map<Long, Map<String, Object>> chapters = new LinkedHashMap<>();
+        for (var lesson : allLessons) if (lesson.get("chapterId") instanceof Number n) {
+            long id = n.longValue();
+            var chapter = chapters.computeIfAbsent(id, ignored -> new LinkedHashMap<>(Map.of("id", id, "title", Objects.toString(lesson.get("chapterTitle"), "当前章节"), "lessonCount", 0)));
+            chapter.put("lessonCount", ((Number) chapter.get("lessonCount")).intValue() + 1);
+        }
+        if (scope.chapterId() != null && !chapters.containsKey(scope.chapterId())) throw new BusinessException(404, "章节不存在、尚未发布或不属于当前课程。");
+        List<Map<String, Object>> lessons = scope.chapterId() == null ? allLessons : allLessons.stream().filter(row -> Objects.equals(((Number) row.get("chapterId")).longValue(), scope.chapterId())).toList();
         int completed = (int) lessons.stream().filter(row -> ((Number) row.get("completed")).intValue() == 1).count();
         Integer pendingVideos = jdbc.queryForObject(
             "select count(*) from catalog_learning_upgrades u join course_lessons v on v.id=u.video_lesson_id join course_chapters ch on ch.id=v.chapter_id join courses c on c.id=ch.course_id where c.legacy_resource_id=? and (v.status<>'published' or ch.status<>'published') and v.status<>'disabled' and ch.status<>'disabled'",
             Integer.class, courseId
         );
         List<Map<String, Object>> scores = jdbc.queryForList(
-            "select difficulty,max(score) bestScore,count(*) attempts from ai_practice_sessions where user_id=? and course_id=? and practice_scope='course' and submitted_at is not null group by difficulty",
-            userId, courseId
+            "select difficulty,max(score) bestScore,count(*) attempts from ai_practice_sessions where user_id=? and course_id=? and practice_scope='course' and coalesce(assessment_chapter_id,0)=? and assessment_mode=? and submitted_at is not null group by difficulty",
+            userId, courseId, scope.chapterKey(), scope.mode()
         );
         List<Map<String, Object>> stages = new ArrayList<>();
-        boolean stageUnlocked = true;
         String next = "进阶";
         boolean foundNext = false;
         for (String name : STAGES) {
@@ -333,23 +348,26 @@ public class PracticeService {
             int best = score.get("bestScore") instanceof Number number ? number.intValue() : -1;
             Map<String, Object> stage = new LinkedHashMap<>();
             stage.put("difficulty", name);
-            stage.put("unlocked", stageUnlocked);
+            stage.put("unlocked", true);
             stage.put("passed", best >= 80);
             stage.put("bestScore", best < 0 ? null : best);
             stage.put("attempts", score.getOrDefault("attempts", 0));
             stages.add(stage);
             if (!foundNext && best < 80) { next = name; foundNext = true; }
-            stageUnlocked = stageUnlocked && best >= 80;
         }
         List<Map<String, Object>> rows = jdbc.queryForList(
-            "select * from ai_practice_sessions where user_id=? and course_id=? and practice_scope='course' order by id desc limit 1",
-            userId, courseId
+            "select * from ai_practice_sessions where user_id=? and course_id=? and practice_scope='course' and coalesce(assessment_chapter_id,0)=? and assessment_mode=? order by id desc limit 1",
+            userId, courseId, scope.chapterKey(), scope.mode()
         );
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("totalLessons", lessons.size());
         result.put("completedLessons", completed);
         result.put("pendingVideos", pendingVideos == null ? 0 : pendingVideos);
-        result.put("unlocked", !lessons.isEmpty() && completed == lessons.size() && (pendingVideos == null || pendingVideos == 0));
+        result.put("unlocked", !lessons.isEmpty());
+        result.put("chapters", new ArrayList<>(chapters.values()));
+        result.put("chapterId", scope.chapterId());
+        result.put("mode", scope.mode());
+        result.put("scopeLabel", scope.chapterId() == null ? "整门课程" : chapters.get(scope.chapterId()).get("title"));
         result.put("nextDifficulty", next);
         result.put("stages", stages);
         result.put("generating", Objects.equals(generating.get(userId), -courseId));
@@ -367,13 +385,20 @@ public class PracticeService {
 
     private List<Map<String, Object>> assessmentLessons(long userId, long courseId) {
         return jdbc.queryForList(
-            "select l.id lessonId,l.title,coalesce(lp.completed,0) completed from course_lessons l join course_chapters ch on ch.id=l.chapter_id join courses c on c.id=ch.course_id left join lesson_progress lp on lp.lesson_id=l.id and lp.user_id=? where c.legacy_resource_id=? and ch.status='published' and l.status='published' and l.lesson_type<>'exercise' order by ch.sort_order,ch.id,l.sort_order,l.id",
+            "select l.id lessonId,l.title,ch.id chapterId,ch.title chapterTitle,coalesce(lp.completed,0) completed from course_lessons l join course_chapters ch on ch.id=l.chapter_id join courses c on c.id=ch.course_id left join lesson_progress lp on lp.lesson_id=l.id and lp.user_id=? where c.legacy_resource_id=? and ch.status='published' and l.status='published' and l.lesson_type<>'exercise' order by ch.sort_order,ch.id,l.sort_order,l.id",
             userId, courseId
         );
     }
 
-    private void requireAssessmentComplete(long userId, long courseId) {
-        if (!Boolean.TRUE.equals(courseAssessment(userId, courseId).get("unlocked"))) throw new BusinessException(409, "请先完成本课程全部视频和图文课时，再进行课程测试。");
+    void requireAssessmentAvailable(long userId, long courseId, AssessmentScope scope) {
+        if (!Boolean.TRUE.equals(courseAssessment(userId, courseId, scope).get("unlocked"))) throw new BusinessException(409, "当前范围暂无可用于测试的已发布课时。");
+    }
+
+    void requireAssessmentSources(long userId, long courseId, AssessmentScope scope, List<Map<String, Object>> slots) {
+        requireAssessmentAvailable(userId, courseId, scope);
+        Set<Long> allowed = new HashSet<>();
+        for (var lesson : assessmentLessons(userId, courseId)) if (scope.chapterId() == null || Objects.equals(((Number) lesson.get("chapterId")).longValue(), scope.chapterId())) allowed.add(((Number) lesson.get("lessonId")).longValue());
+        if (slots.stream().anyMatch(slot -> !(slot.get("lessonId") instanceof Number n) || !allowed.contains(n.longValue()))) throw new BusinessException(409, "本次出题依据中的课时已调整或撤回，请按当前章节重新出题。");
     }
 
     private String assessmentEvidence(long userId, long courseId) {
@@ -467,6 +492,8 @@ public class PracticeService {
         result.put("courseId", row.get("course_id"));
         result.put("difficulty", row.get("difficulty"));
         result.put("scope", row.getOrDefault("practice_scope", "lesson"));
+        result.put("chapterId", row.get("assessment_chapter_id"));
+        result.put("mode", row.getOrDefault("assessment_mode", "adaptive"));
         if (!questions.isEmpty() && questions.get(0).get("personalization") instanceof Map<?, ?> summary)
             result.put("personalization", summary);
         result.put("questions", questions);

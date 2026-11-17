@@ -23,23 +23,11 @@ test("真实接口保存个人路径，读取最新版本并隔离不同学生",
     await page.getByPlaceholder("name@example.com").fill(emails[0]);
     await page.getByPlaceholder("请输入密码").fill(password);
     await page.getByRole("button", { name: "登录系统" }).click();
-    await page
-      .getByRole("navigation", { name: "主导航" })
-      .getByRole("button", { name: "AI 学伴" })
-      .click();
-    const generatedResponse = page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/api/agents/path") && response.request().method() === "POST"
-    );
-    await page
-      .locator(".agent-card")
-      .filter({ has: page.getByRole("heading", { name: "学习路径分析", exact: true }) })
-      .getByRole("button", { name: "开始分析" })
-      .click();
-    const first = await (await generatedResponse).json();
+    const generated = await request.post("/api/agents/path", { headers: auth(0), data: {}, timeout: 150000 });
+    const first = await generated.json();
     expect(first.learningPath?.available, JSON.stringify(first)).toBe(true);
     expect(first.learningPath.neo4jSynced).toBe(process.env.E2E_PATH_NEO4J === "1");
-    await page.getByRole("button", { name: "查看我的路径图谱" }).click();
+    await page.goto('/graph?view=path&pathId=' + first.learningPath.pathId);
     expect(first.learningPath.nodes.length).toBeGreaterThanOrEqual(1);
     expect(first.learningPath.nodes.length).toBeLessThanOrEqual(5);
     await expect(page.locator(".personal-path-node")).toHaveCount(first.learningPath.nodes.length);

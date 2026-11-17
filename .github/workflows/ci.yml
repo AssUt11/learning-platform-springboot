@@ -43,6 +43,8 @@ jobs:
         working-directory: frontend
       - name: Evaluation contract and local transport tests
         run: node --test evaluations/contract.test.mjs evaluations/provider.test.mjs
+      - name: Learning activity clock tests
+        run: node --test frontend/scripts/tests/learning-activity-clock.test.mjs
       - name: Offline evaluation contract
         run: node evaluations/run.mjs --mode=offline
       - name: Install browser used by mocked UI checks
@@ -62,6 +64,11 @@ jobs:
           e2e/ink-response.spec.js e2e/learning-planning.spec.js
           e2e/knowledge-progress.spec.js e2e/learning-path.spec.js
           e2e/adaptive-learning.spec.js e2e/teacher-edit.spec.js
+          e2e/student-buttons.spec.js e2e/monitoring.spec.js
+          e2e/model-selection.spec.js e2e/learning-activity.spec.js
+          e2e/learning-section-nav.spec.js
+          e2e/curriculum-path.spec.js
+          e2e/public-course-graph.spec.js
         working-directory: frontend
       - name: Upload check evidence
         if: always()

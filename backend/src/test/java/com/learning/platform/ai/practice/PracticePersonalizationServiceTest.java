@@ -45,9 +45,13 @@ class PracticePersonalizationServiceTest {
         assertEquals(1L, plan.summary().get("studiedTextLessons"));
     }
 
-    @Test void noStudyRequiresReadingButCurrentLessonCanBePreviewed() {
+    @Test void noStudyAllowsAnHonestBaselineAndCurrentLessonPreview() {
         data(7, List.of(source(34, 0)), List.of());
-        assertFalse(service.plan(7, 12, null, true, null).eligible());
+        var baseline = service.plan(7, 12, null, true, null);
+        assertTrue(baseline.eligible());
+        assertNull(baseline.summary().get("recentAccuracy"));
+        assertEquals(List.of(), baseline.summary().get("weakTopics"));
+        assertTrue(String.valueOf(baseline.summary().get("reason")).contains("诊断"));
         assertTrue(service.plan(7, 12, 34L, false, null).eligible());
     }
 

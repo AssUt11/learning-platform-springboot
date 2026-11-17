@@ -187,14 +187,14 @@ class AgentChatServiceTest {
     @Test
     void validatesModelAndInputBeforeCreatingMessages() {
         try (Fixture f = new Fixture()) {
-            when(f.provider.providerCode()).thenReturn("ollama");
+            f.properties.setEnabled(false);
             assertEquals(
                 503,
                 assertThrows(BusinessException.class, () ->
                     f.service.start(15, question(), new Emitter())
                 ).getCode()
             );
-            when(f.provider.providerCode()).thenReturn("llamafactory");
+            f.properties.setEnabled(true);
             assertEquals(
                 400,
                 assertThrows(BusinessException.class, () ->
@@ -210,6 +210,24 @@ class AgentChatServiceTest {
                 ).getCode()
             );
             verifyNoInteractions(f.repository);
+        }
+    }
+
+    @Test
+    void selectedOllamaModelIsKeptInTheChatWorker() throws Exception {
+        try (Fixture f = new Fixture()) {
+            when(f.provider.providerCode()).thenReturn("ollama");
+            java.util.concurrent.atomic.AtomicReference<String> selected = new java.util.concurrent.atomic.AtomicReference<>();
+            when(f.provider.chatStream(any(), any(), any())).thenAnswer(call -> {
+                selected.set(com.learning.platform.ai.model.AiModelContext.current());
+                ((Consumer<String>) call.getArgument(1)).accept("这是所选模型的回答。");
+                return new AiUsage(1, 1, 0, 10, 1);
+            });
+            Emitter emitter = new Emitter();
+            com.learning.platform.ai.model.AiModelContext.withModel("selected-ollama", () -> { f.service.start(15, question(), emitter); return null; });
+            assertTrue(emitter.done.await(3, TimeUnit.SECONDS));
+            assertEquals("selected-ollama", selected.get());
+            assertEquals("default", com.learning.platform.ai.model.AiModelContext.current());
         }
     }
 }

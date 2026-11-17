@@ -31,7 +31,7 @@ async function setup(page) {
   });
 }
 
-test("损坏课程照片回退本地学科封面，课程重点准确进入指定课时", async ({ page }) => {
+test("课程名称突出且不重复介绍课时，仍可从章节准确进入学习", async ({ page }) => {
   await setup(page);
   await page.goto("/home");
   const cover = page.getByRole("button", { name: `查看课程：${linux.title}`, exact: true });
@@ -40,9 +40,8 @@ test("损坏课程照片回退本地学科封面，课程重点准确进入指�
   await cover.click();
   await expect(page).toHaveURL(/\/course\/54$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(linux.title);
-  const highlights = page.getByRole("region", { name: "这门课会学什么" });
-  await expect(highlights).toContainText("先看日志");
-  await highlights.getByRole("button", { name: /日志与服务监听排查/ }).click();
+  await expect(page.getByRole("region", { name: "这门课会学什么" })).toHaveCount(0);
+  await page.locator(".lesson-list").getByRole("button", { name: /日志与服务监听排查/ }).click();
   await expect(page).toHaveURL(/\/learn\/54\/702$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("日志与服务监听排查");
 });
@@ -50,10 +49,61 @@ test("损坏课程照片回退本地学科封面，课程重点准确进入指�
 test("首页成长区显示账号接口的真实数量，分析入口可以转页", async ({ page }) => {
   await setup(page);
   await page.goto("/home");
-  const workbench = page.getByRole("region", { name: "每一次学习，都有下一步。" });
+  const workbench = page.getByRole("region", { name: "学习概况" });
   await expect(workbench.locator("dl dd")).toHaveText(["3", "1", "2"]);
   await expect(workbench).toContainText("日志与服务监听排查");
-  await workbench.getByRole("button", { name: /我应该先补哪块知识/ }).click();
+  await workbench.getByRole("button", { name: /学情监测/ }).click();
   await expect(page).toHaveURL(/\/agents$/);
-  await expect(page.getByRole("heading", { name: "把学习记录转化为下一步行动" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
+});
+
+test("项目主题可键盘切换，功能入口可用且课程筛选不因查看介绍而重置", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const writes = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.startsWith("/api/") && request.method() !== "GET") writes.push(request.url());
+  });
+  await page.goto("/home");
+  const theme = page.getByRole("region", { name: "知识图谱 × 多智能体" });
+  const agents = theme.getByRole("tab", { name: "多智能体协作" });
+  await expect(agents).toHaveAttribute("aria-selected", "true");
+  await expect(theme.getByRole("listitem")).toHaveText(["01数据整理", "02学情诊断", "03学习规划", "04报告核验"]);
+  await page.getByRole("textbox", { name: "搜索课程或知识点" }).fill("日志");
+  await expect(page.locator("#course-catalog-results")).toHaveAttribute("aria-busy", "false");
+  await agents.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(theme.getByRole("tab", { name: "个性化练习" })).toBeFocused();
+  await expect(theme.getByRole("tabpanel")).toContainText("10–15 题");
+  await theme.getByRole("button", { name: "选择课程练习" }).click();
+  await expect(page.getByRole("region", { name: "课程目录" })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "搜索课程或知识点" })).toHaveValue("日志");
+  await theme.getByRole("tab", { name: "知识图谱", exact: true }).click();
+  await theme.getByRole("button", { name: "打开智慧图谱" }).click();
+  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+  await page.goto("/home");
+  await theme.getByRole("button", { name: "查看学情监测" }).click();
+  await expect(page).toHaveURL(/\/agents$/);
+  await expect(page.getByRole("heading", { name: "学情监测", exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test("项目展示在三个宽度下可完整操作，桌面首屏仍可看到课程封面", async ({ page }, testInfo) => {
+  await setup(page);
+  await page.goto("/home");
+  const theme = page.getByRole("region", { name: "知识图谱 × 多智能体" });
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
+    await expect(theme).toBeVisible();
+    for (const name of ["知识图谱", "个性化练习", "多智能体协作"]) {
+      await theme.getByRole("tab", { name, exact: true }).click();
+      await expect(theme.getByRole("tabpanel")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    if (width === 1440) {
+      const cover = page.getByRole("button", { name: `查看课程：${linux.title}`, exact: true });
+      await expect(cover).toBeInViewport({ ratio: .5 });
+    }
+    await page.screenshot({ path: testInfo.outputPath(`course-theme-${width}.png`) });
+  }
 });

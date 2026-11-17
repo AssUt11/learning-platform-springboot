@@ -6,6 +6,8 @@ spring:
     import:
       - "optional:file:./.runtime/demo-login.local[.properties]"
       - "optional:file:../.runtime/demo-login.local[.properties]"
+      - "optional:file:./.runtime/ai-models.local[.properties]"
+      - "optional:file:../.runtime/ai-models.local[.properties]"
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: ${DB_URL:jdbc:mysql://localhost:3306/learning_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
@@ -42,6 +44,8 @@ app:
     retry-timeout-ms: ${NEO4J_RETRY_TIMEOUT_MS:800}
     failure-cooldown-ms: ${NEO4J_FAILURE_COOLDOWN_MS:10000}
   ai:
+    models:
+      local-start-enabled: ${AI_LOCAL_MODEL_START_ENABLED:false}
     enabled: ${AI_TUTOR_ENABLED:false}
     provider: ${AI_PROVIDER:ollama}
     max-concurrent: ${AI_MAX_CONCURRENT:1}

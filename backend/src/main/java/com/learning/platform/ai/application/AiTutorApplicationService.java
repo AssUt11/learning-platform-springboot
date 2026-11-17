@@ -103,6 +103,8 @@ public class AiTutorApplicationService {
 
         GenerationControl control = null;
         try {
+            String selectedProvider = provider.providerCode();
+            String selectedModel = provider.modelCode();
             LearningContext learningContext = contextService.load(
                 student,
                 request.getCourseId(),
@@ -131,8 +133,8 @@ public class AiTutorApplicationService {
                 conversationId,
                 "ASSISTANT",
                 "",
-                provider.providerCode(),
-                provider.modelCode(),
+                selectedProvider,
+                selectedModel,
                 requestId,
                 TutorPromptService.VERSION,
                 "queued"
@@ -152,11 +154,13 @@ public class AiTutorApplicationService {
                 learningContext,
                 prepared.getMessages(),
                 prepared.getCitations(),
-                emitter
+                emitter,
+                selectedProvider,
+                selectedModel
             );
             requests.put(requestId, control);
             GenerationControl scheduled = control;
-            Future<?> future = executor.submit(() -> generate(scheduled));
+            Future<?> future = executor.submit(com.learning.platform.ai.model.AiModelContext.wrap(() -> generate(scheduled)));
             control.future = future;
 
             registerLifecycle(control);
@@ -195,8 +199,8 @@ public class AiTutorApplicationService {
                     control.userId,
                     control.courseId,
                     control.lessonId,
-                    provider.providerCode(),
-                    provider.modelCode(),
+                    control.providerCode,
+                    control.modelCode,
                     null,
                     control.context.isNeo4jAvailable(),
                     control.context.getGraphNodeCount(),
@@ -238,8 +242,8 @@ public class AiTutorApplicationService {
             Map<String, Object> started = new LinkedHashMap<String, Object>();
             started.put("messageId", control.assistantMessageId);
             started.put("requestId", control.requestId);
-            started.put("provider", provider.providerCode());
-            started.put("model", provider.modelCode());
+            started.put("provider", control.providerCode);
+            started.put("model", control.modelCode);
             started.put(
                 "knowledgeSource",
                 control.context.isNeo4jAvailable() ? "mysql+neo4j" : "mysql"
@@ -312,8 +316,8 @@ public class AiTutorApplicationService {
                         control.userId,
                         control.courseId,
                         control.lessonId,
-                        provider.providerCode(),
-                        provider.modelCode(),
+                        control.providerCode,
+                        control.modelCode,
                         usage,
                         control.context.isNeo4jAvailable(),
                         control.context.getGraphNodeCount(),
@@ -380,8 +384,8 @@ public class AiTutorApplicationService {
                     control.userId,
                     control.courseId,
                     control.lessonId,
-                    provider.providerCode(),
-                    provider.modelCode(),
+                    control.providerCode,
+                    control.modelCode,
                     null,
                     control.context.isNeo4jAvailable(),
                     control.context.getGraphNodeCount(),
@@ -421,8 +425,8 @@ public class AiTutorApplicationService {
                     control.userId,
                     control.courseId,
                     control.lessonId,
-                    provider.providerCode(),
-                    provider.modelCode(),
+                    control.providerCode,
+                    control.modelCode,
                     null,
                     control.context.isNeo4jAvailable(),
                     control.context.getGraphNodeCount(),
@@ -536,6 +540,8 @@ public class AiTutorApplicationService {
         private final List<AiProviderMessage> prompt;
         private final List<Map<String, Object>> citations;
         private final SseEmitter emitter;
+        private final String providerCode;
+        private final String modelCode;
         private final AiCancellation cancellation = new AiCancellation();
         private final StringBuffer answer = new StringBuffer();
         private final AtomicBoolean terminal = new AtomicBoolean(false);
@@ -553,7 +559,9 @@ public class AiTutorApplicationService {
             LearningContext context,
             List<AiProviderMessage> prompt,
             List<Map<String, Object>> citations,
-            SseEmitter emitter
+            SseEmitter emitter,
+            String providerCode,
+            String modelCode
         ) {
             this.requestId = requestId;
             this.userId = userId;
@@ -565,6 +573,8 @@ public class AiTutorApplicationService {
             this.prompt = prompt;
             this.citations = citations;
             this.emitter = emitter;
+            this.providerCode = providerCode;
+            this.modelCode = modelCode;
         }
     }
 }

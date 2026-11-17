@@ -1,11 +1,11 @@
 import request from "../utils/request";
 
-export function getCourses(params = {}) {
+export function getCourses(params = {}, options = {}) {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
   });
-  return request(`/courses?${query.toString()}`);
+  return request(`/courses?${query.toString()}`, options);
 }
 
 export const getCourseDetail = (courseId) => request(`/courses/${courseId}`);

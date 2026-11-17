@@ -18,8 +18,11 @@ import CourseVideo from "./CourseVideo";
 import AiTutorPanel from "./AiTutorPanel";
 import PracticePanel from "./PracticePanel";
 import CourseLoading from "./CourseLoading";
+import CourseSectionNav from "./CourseSectionNav";
+import CourseKnowledgeBridge from "./CourseKnowledgeBridge";
 import LessonReading from "./LessonReading";
 import "../course-assessment.css";
+import { createLearningActivityClock } from "../utils/learningActivityClock";
 
 const EMPTY_PROGRESS = {
   totalLessons: 0,
@@ -54,6 +57,9 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
   const mountedRef = useRef(true);
   const readingProgressRef = useRef(new Map());
   const articleRef = useRef(null);
+  const activityClockRef = useRef(createLearningActivityClock());
+  const persistActivityRef = useRef(null);
+  const lastActivityFlushRef = useRef(0);
 
   const chapters = Array.isArray(course?.outline?.chapters) ? course.outline.chapters : [];
   const lessons = useMemo(
@@ -188,7 +194,11 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
     if (!lesson) return null;
     const video = videoRef.current;
     const isVideo = lesson.lessonType === "video";
-    if (!isVideo && !["completed", "reading"].includes(eventType)) return null;
+    if (!isVideo && !["completed", "reading"].includes(eventType)) {
+      if (!activityClockRef.current.hasUnsent(lesson.id)) return null;
+      eventType = "reading";
+      readingProgressPercent = Math.max(1, readingProgressRef.current.get(lesson.id) || 1);
+    }
     const positionSeconds = isVideo
       ? Math.max(0, eventType === "ended" ? Math.ceil(video?.currentTime || 0) : Math.floor(video?.currentTime || 0))
       : eventType === "completed"
@@ -204,14 +214,17 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
       : 1;
     if (isVideo && positionSeconds <= 0 && eventType !== "ended") return null;
     if (isVideo) lastSavedSecondRef.current = Math.max(lastSavedSecondRef.current, positionSeconds);
+    const activityEvent = activityClockRef.current.reserve(lesson.id);
     if (!silent && mountedRef.current) setSaving(true);
     try {
       const saved = await saveLessonProgress(courseId, lesson.id, {
         positionSeconds,
         durationSeconds,
         eventType,
+        ...activityEvent,
         ...(eventType === "reading" ? { readingProgressPercent } : {})
       });
+      activityClockRef.current.settle(lesson.id, activityEvent, true);
       lastSavedSecondRef.current = Math.max(
         lastSavedSecondRef.current,
         Number(saved.lastPositionSeconds || 0)
@@ -219,14 +232,55 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
       if (mountedRef.current) mergeSavedProgress(saved);
       return saved;
     } catch (saveError) {
+      activityClockRef.current.settle(lesson.id, activityEvent, false);
       if (!silent && mountedRef.current) setNotice(saveError?.message || "课时进度暂时无法保存。");
       return null;
     } finally {
       if (!silent && mountedRef.current) setSaving(false);
     }
   };
+  persistActivityRef.current = persistLesson;
 
-  const recordReadingActivity = async (percent = 1) => {
+  useEffect(() => {
+    const sample = () => {
+      const lesson = activeLessonRef.current;
+      if (!lesson) return;
+      const now = performance.now();
+      const visible = document.visibilityState === "visible" && document.hasFocus();
+      const video = videoRef.current;
+      const bounds = articleRef.current?.getBoundingClientRect();
+      const readingVisible = bounds && bounds.bottom > 0 && bounds.top < window.innerHeight;
+      const eligible = visible && (lesson.lessonType === "video"
+        ? video && !video.paused && !video.ended && !video.seeking && video.readyState >= 2
+        : readingVisible && activityClockRef.current.isReadingActive(lesson.id, now));
+      activityClockRef.current.sample(lesson.id, Boolean(eligible), now);
+      // Flush even on replay, where the saved furthest media position does not move.
+      if (activityClockRef.current.pendingSeconds(lesson.id) >= 15 && now - lastActivityFlushRef.current >= 15000) {
+        lastActivityFlushRef.current = now;
+        persistActivityRef.current?.(lesson, lesson.lessonType === "video" ? "heartbeat" : "reading", true,
+          Math.max(1, readingProgressRef.current.get(lesson.id) || 1));
+      }
+    };
+    const flushOnHide = () => {
+      activityClockRef.current.resetSample();
+      const lesson = activeLessonRef.current;
+      if (lesson && activityClockRef.current.hasUnsent(lesson.id)) {
+        persistActivityRef.current?.(lesson, "pagehide", true);
+      }
+    };
+    const timer = window.setInterval(sample, 1000);
+    document.addEventListener("visibilitychange", flushOnHide);
+    window.addEventListener("blur", flushOnHide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", flushOnHide);
+      window.removeEventListener("blur", flushOnHide);
+      activityClockRef.current.resetSample();
+    };
+  }, [courseId]);
+
+  const recordReadingActivity = async (percent = 1, userAction = true) => {
+    if (activeLesson && userAction) activityClockRef.current.touchReading(activeLesson.id, performance.now());
     if (!activeLesson || activeLesson.lessonType === "video" || lessonProgress?.completed) return;
     const previous = Math.max(
       lessonProgress?.progressPercent || 0,
@@ -267,7 +321,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
       // Opening a lesson alone is not study. Count sustained foreground reading and real reading actions.
       if (visibleSeconds === 5 || (visibleSeconds > 5 && visibleSeconds % 15 === 0)) {
         recordReadingActivity(
-          baseline + Math.max(1, Math.floor((visibleSeconds * 100) / estimatedSeconds))
+          baseline + Math.max(1, Math.floor((visibleSeconds * 100) / estimatedSeconds)), false
         );
       }
     }, 1000);
@@ -277,6 +331,8 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
   useEffect(() => {
     if (!activeLesson) return;
     activeLessonRef.current = activeLesson;
+    activityClockRef.current.resetSample();
+    lastActivityFlushRef.current = 0;
     cancelPlayback();
     clearVideo();
     restoredLessonRef.current = null;
@@ -405,7 +461,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
   }
 
   return (
-    <main className="course-learn-page">
+    <main id="course-learning-start" tabIndex={-1} className={`course-learn-page${activeLesson ? " has-section-nav" : ""}`}>
       <header className="learn-topbar">
         <button className="learn-back" onClick={() => setPage("course", { courseId })}>
           <ArrowLeft size={17} />
@@ -490,7 +546,8 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
             </span>
           </div>
 
-          <div className="learn-content-stage">
+          <CourseKnowledgeBridge courseId={courseId} lessonId={activeLesson?.id} setPage={setPage} refreshKey={progress.completedLessons} />
+          <div id="lesson-content" tabIndex={-1} className="learn-content-stage">
             {temporaryVideo && (
               <p className="learn-demo-video-notice" role="note">临时演示视频，后续替换为本课录播。</p>
             )}
@@ -648,6 +705,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
           />
 
           <AiTutorPanel
+            sectionId="lesson-ai-tutor"
             courseId={courseId}
             lessonId={activeLesson?.id}
             courseTitle={course.title}
@@ -661,6 +719,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
           )}
           {activeLesson && (
             <PracticePanel
+              sectionId="lesson-practice"
               key={`${courseId}-${activeLesson.id}`}
               courseId={courseId}
               lessonId={activeLesson.id}
@@ -700,6 +759,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
           </footer>
         </section>
       </div>
+      {activeLesson && <CourseSectionNav scopeKey={`${courseId}:${activeLesson.id}`} />}
     </main>
   );
 }

@@ -63,13 +63,15 @@ const CourseVideo = forwardRef(function CourseVideo(
 
 export default CourseVideo;
 
-export function CourseVideoPreview({ src, title }) {
+export function CourseVideoPreview({ src, title, active = true }) {
   const videoRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setReady(false); setFailed(false); }, [src]);
+  useEffect(() => { if (!active) videoRef.current?.pause(); }, [active]);
 
   const playPreview = () => {
-    if (!videoRef.current || failed) return;
+    if (!videoRef.current || failed || !active || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     videoRef.current.play().catch(() => {});
   };
 
@@ -94,7 +96,15 @@ export function CourseVideoPreview({ src, title }) {
           playsInline
           preload="metadata"
           src={safeVideoUrl(src)}
-          onLoadedData={() => setReady(true)}
+          onLoadedMetadata={event => {
+            const video = event.currentTarget;
+            // Recordings often begin with a blank frame; show a frame from the opening content.
+            if (Number.isFinite(video.duration) && video.duration > 1) {
+              video.currentTime = Math.min(5, video.duration / 4);
+            }
+          }}
+          onLoadedData={event => { if (!event.currentTarget.seeking) setReady(true); }}
+          onSeeked={() => setReady(true)}
           onError={() => setFailed(true)}
         />
       )}

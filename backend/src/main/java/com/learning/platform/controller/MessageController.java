@@ -52,6 +52,20 @@ public class MessageController {
         return result;
     }
 
+    @GetMapping("/unread-count")
+    public Map<String, Object> unreadCount(
+        @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        Map<String, Object> user = currentUserService.requireLearner(authorization);
+        Number count = jdbcTemplate.queryForObject(
+            "select count(*) from direct_messages where recipient_id=? and is_read=0",
+            Number.class, user.get("id")
+        );
+        Map<String, Object> result = ApiResponses.ok();
+        result.put("unreadCount", count == null ? 0 : count.intValue());
+        return result;
+    }
+
     @PostMapping
     @Transactional
     public Map<String, Object> send(

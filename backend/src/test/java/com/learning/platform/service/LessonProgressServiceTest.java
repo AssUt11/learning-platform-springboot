@@ -9,8 +9,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.learning.platform.dto.LessonProgressRequest;
+import com.learning.platform.activity.LearningActivityService;
 import com.learning.platform.exception.BusinessException;
 import com.learning.platform.vo.CourseContentValidationResult;
 import com.learning.platform.vo.CourseLearningProgressView;
@@ -30,6 +35,7 @@ class LessonProgressServiceTest {
     private JdbcTemplate jdbcTemplate;
     private CourseContentValidationService validationService;
     private LessonProgressService service;
+    private LearningActivityService activity;
 
     @BeforeEach
     void setUp() {
@@ -38,7 +44,8 @@ class LessonProgressServiceTest {
         CourseContentValidationResult complete = mock(CourseContentValidationResult.class);
         when(complete.isContentComplete()).thenReturn(true);
         when(validationService.validatePublic(7L)).thenReturn(complete);
-        service = new LessonProgressService(jdbcTemplate, validationService);
+        activity = mock(LearningActivityService.class);
+        service = new LessonProgressService(jdbcTemplate, validationService, activity);
         when(jdbcTemplate.queryForList(contains("from resources where id=?"), eq(7L))).thenReturn(
             rows(row("id", 7L, "title", "示例课程", "status", 1, "reviewStatus", "approved"))
         );
@@ -185,6 +192,29 @@ class LessonProgressServiceTest {
         );
 
         assertEquals(404, error.getCode());
+        verifyNoInteractions(activity);
+    }
+
+    @Test
+    void measuredActivityIsBoundToTheAuthenticatedLearnerAndValidatedLesson() {
+        stubLesson(104L, "article", 0);
+        stubSaved(104L, 0, 1, 1, 0);
+        LessonProgressRequest reading = request(7L, 0, 1, "reading");
+        reading.setActiveSeconds(12);
+        reading.setActivityEventId("c221210b-35d2-4f72-89be-e461bf391e21");
+        service.save(15L, 104L, reading);
+        verify(activity).record(15L, 104L, "reading", 12, "c221210b-35d2-4f72-89be-e461bf391e21");
+    }
+
+    @Test
+    void invalidActivityDoesNotSaveProgressOrActivity() {
+        stubLesson(104L, "article", 0);
+        LessonProgressRequest reading = request(7L, 0, 1, "reading");
+        reading.setActiveSeconds(61);
+        reading.setActivityEventId("c221210b-35d2-4f72-89be-e461bf391e21");
+        assertThrows(BusinessException.class, () -> service.save(15L, 104L, reading));
+        verify(jdbcTemplate, never()).update(anyString(), any(Object[].class));
+        verifyNoInteractions(activity);
     }
 
     @Test

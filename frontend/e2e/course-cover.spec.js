@@ -8,6 +8,7 @@ const courses = [
 ];
 
 async function setup(page, list = courses) {
+  const state = { list };
   await page.addInitScript(() => {
     localStorage.setItem("learning_user", JSON.stringify({ id: 71, name: "封面验证", role: "student" }));
     localStorage.setItem("learning_token", "cover-check-token");
@@ -19,10 +20,11 @@ async function setup(page, list = courses) {
     if (path === "/api/preferences") data = { subjects: ["Java"] };
     if (path === "/api/learning/profile") data = { needsPlanning: false, status: "deferred" };
     if (path === "/api/categories") data = [];
-    if (path === "/api/courses") data = { list, total: list.length, totalPages: 1 };
+    if (path === "/api/courses") data = { list: state.list, total: state.list.length, totalPages: 1 };
     return route.fulfill({ json: { code: 200, data } });
   });
   await page.route("**/uploads/missing-*", (route) => route.fulfill({ status: 404, body: "Not found" }));
+  return state;
 }
 
 test("课程封面按精确学科匹配，坏图片和坏视频仍保留可用的插画与课程入口", async ({ page }) => {
@@ -60,4 +62,24 @@ test("教师提供的有效封面优先显示，失败资源不会扩展卡片�
   if (process.env.COURSE_ARTIFACT_DIR) {
     await page.locator(".studio-course-grid").screenshot({ path: `${process.env.COURSE_ARTIFACT_DIR}/valid-photo-fixture-mobile.png` });
   }
+});
+
+test("相同课程替换预览课时后更新视频，首页预览不写学习进度", async ({ page }) => {
+  const original = { id: 80, title: "Java录播预览", subject: "Java", type: "video", previewLessonId: 801 };
+  const state = await setup(page, [original]);
+  const writes = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/learning/") && request.method() !== "GET") writes.push(request.url());
+  });
+  await page.route("**/preview-*.mp4", () => {});
+  await page.route("**/api/learning/lessons/*/playback?*", route => {
+    const lesson = new URL(route.request().url()).pathname.split("/").at(-2);
+    return route.fulfill({ json: { code: 200, data: { playable: true, videoUrl: `/preview-${lesson}.mp4` } } });
+  });
+  await page.goto("/home");
+  await expect(page.locator(".course-video-preview video")).toHaveAttribute("src", "/preview-801.mp4");
+  state.list = [{ ...original, previewLessonId: 802, updatedAt: "2026-11-14T08:00:00" }];
+  await page.getByRole("button", { name: "搜索课程", exact: true }).click();
+  await expect(page.locator(".course-video-preview video")).toHaveAttribute("src", "/preview-802.mp4");
+  expect(writes).toEqual([]);
 });

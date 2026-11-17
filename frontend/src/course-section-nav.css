@@ -1,0 +1,22 @@
+.course-learn-page.has-section-nav { box-sizing: border-box; padding-right: 120px; }
+#lesson-content, #course-assessment, #lesson-ai-tutor, #lesson-practice, #course-learning-start { scroll-margin-top: 88px; }
+.learn-section-nav { position: fixed; right: 16px; top: calc(50% + 24px); transform: translateY(-50%); z-index: 35; width: 88px; }
+.learn-section-menu { box-sizing: border-box; padding: 8px 6px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface, #fff); max-height: calc(100dvh - 110px); overflow-y: auto; }
+.learn-section-caption { display: block; padding: 6px 0 9px; text-align: center; color: var(--color-muted); font-size: 11px; }
+.learn-section-links { display: flex; flex-direction: column; gap: 3px; }
+.learn-section-link, .learn-section-top { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 55px; padding: 7px 2px; border-radius: 5px; color: var(--color-muted); font-size: 12px; line-height: 1.4; text-decoration: none; white-space: nowrap; }
+.learn-section-link:hover, .learn-section-top:hover { color: var(--color-text); background: var(--color-inset); }
+.learn-section-link[aria-current="location"] { color: var(--color-accent); background: var(--color-accent-soft); font-weight: 600; }
+.learn-section-top { margin-top: 7px; padding-top: 11px; border-top: 1px solid var(--color-border); border-radius: 0 0 5px 5px; }
+.learn-section-link:focus-visible, .learn-section-top:focus-visible, .learn-section-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.learn-section-toggle { display: none; }
+@media (max-width: 1180px) {
+  .course-learn-page.has-section-nav { padding-right: 0; padding-bottom: 84px; }
+  .learn-section-nav { top: auto; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: none; width: auto; }
+  .learn-section-toggle { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 10px 13px; border: 1px solid var(--color-accent); border-radius: 7px; background: var(--color-accent); color: #fff; font-size: 13px; }
+  .learn-section-menu { display: none; position: absolute; right: 0; bottom: calc(100% + 10px); width: 176px; max-height: calc(100dvh - 165px); padding: 7px; box-shadow: 0 5px 18px #142d531a; }
+  .learn-section-nav.is-open .learn-section-menu { display: block; }
+  .learn-section-caption { padding: 7px 8px 9px; text-align: left; font-size: 12px; }
+  .learn-section-link, .learn-section-top { min-height: 44px; flex-direction: row; justify-content: flex-start; gap: 11px; padding: 10px 9px; font-size: 14px; }
+  .learn-section-top { margin-top: 5px; }
+}

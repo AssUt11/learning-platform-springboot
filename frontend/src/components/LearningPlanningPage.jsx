@@ -17,6 +17,7 @@ import {
 } from "../api/planning";
 import { LEARNING_STAGES, stageLabel } from "../utils/learningStages";
 import GenerationStatus from "./GenerationStatus";
+import AIModelSelector from "./AIModelSelector";
 
 const QUESTIONS = [
   {
@@ -131,6 +132,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
   const [loading, setLoading] = useState(true);
   const [review, setReview] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [modelStatus, setModelStatus] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [customSubject, setCustomSubject] = useState(false);
@@ -521,6 +523,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
                       </div>
                     )}
                   </dl>
+                  <div className="planning-model-settings"><AIModelSelector user={user} disabled={!!busy} onStatusChange={setModelStatus} /></div>
                   {busy === "generate" && (
                     <GenerationStatus
                       label="正在规划你的学习路线"
@@ -542,7 +545,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
                     </button>
                     {preview ? (
                       <>
-                        <button disabled={!!busy} onClick={generate}>
+                        <button disabled={!!busy || modelStatus?.available === false} onClick={generate}>
                           <RotateCcw size={16} />
                           重新生成
                         </button>
@@ -552,7 +555,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
                         </button>
                       </>
                     ) : (
-                      <button className="primary-btn" disabled={!!busy} onClick={generate}>
+                      <button className="primary-btn" disabled={!!busy || modelStatus?.available === false} onClick={generate}>
                         {busy === "generate" ? "生成中…" : "生成我的学习路径"}
                         <Sparkles size={17} />
                       </button>

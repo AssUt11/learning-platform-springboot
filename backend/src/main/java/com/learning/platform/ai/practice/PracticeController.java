@@ -12,10 +12,12 @@ public class PracticeController {
 
     private final PracticeService practice;
     private final CurrentUserService users;
+    private final AssessmentGenerationService assessments;
 
-    public PracticeController(PracticeService practice, CurrentUserService users) {
+    public PracticeController(PracticeService practice, CurrentUserService users, AssessmentGenerationService assessments) {
         this.practice = practice;
         this.users = users;
+        this.assessments = assessments;
     }
 
     @GetMapping("/courses/{courseId}/lessons/{lessonId}/latest")
@@ -50,9 +52,11 @@ public class PracticeController {
     @GetMapping("/courses/{courseId}/assessment")
     public Result<Map<String, Object>> assessment(
         @RequestHeader(value = "Authorization", required = false) String auth,
-        @PathVariable long courseId
+        @PathVariable long courseId,
+        @RequestParam(required = false) Long chapterId,
+        @RequestParam(defaultValue = "adaptive") String mode
     ) {
-        return Result.success(practice.courseAssessment(userId(auth), courseId));
+        return Result.success(assessments.state(userId(auth), courseId, new AssessmentScope(chapterId, mode)));
     }
 
     @PostMapping("/courses/{courseId}/assessment/generate")
@@ -61,10 +65,16 @@ public class PracticeController {
         @PathVariable long courseId,
         @RequestBody(required = false) AssessmentRequest body
     ) {
-        return Result.success(practice.generateAssessment(userId(auth), courseId, body == null ? null : body.difficulty()));
+        return Result.success(assessments.start(userId(auth), courseId, body == null ? null : body.difficulty(), body == null ? null : body.questionCount(), body == null ? null : body.focusQuestion(), new AssessmentScope(body == null ? null : body.chapterId(), body == null ? null : body.mode())));
     }
 
-    public record AssessmentRequest(String difficulty) {}
+    public record AssessmentRequest(String difficulty, Integer questionCount, String focusQuestion, Long chapterId, String mode) {}
+
+    @PostMapping("/courses/{courseId}/assessment/generations/{generationId}/retry")
+    public Result<Map<String,Object>> retryAssessment(
+        @RequestHeader(value="Authorization",required=false) String auth,
+        @PathVariable long courseId,@PathVariable String generationId
+    ) { return Result.success(assessments.retry(userId(auth),courseId,generationId)); }
 
     @GetMapping("/courses/{courseId}/smart/latest")
     public Result<Map<String, Object>> smartLatest(

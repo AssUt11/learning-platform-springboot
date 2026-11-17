@@ -191,38 +191,38 @@ class PracticeServiceTest {
     }
 
     @Test
-    void fullCourseQuizCannotBeRequestedBeforeEveryLessonIsComplete() {
-        courseState(1, 0);
-        properties.setEnabled(true);
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.generateAssessment(7L, 12L, null)).getCode());
+    void fullCourseQuizIsAvailableWithoutStudyingAnyLesson() {
+        courseState(0, 0);
+        var state = service.courseAssessment(7L, 12L);
+        assertEquals(true, state.get("unlocked"));
+        assertEquals(0, state.get("completedLessons"));
         verifyNoInteractions(provider);
     }
 
     @Test
-    void missingPlannedRecordingsKeepCourseAssessmentLocked() {
+    void missingPlannedRecordingsDoNotLockPublishedMaterial() {
         courseState(2, 1);
         Map<String, Object> state = service.courseAssessment(7L, 12L);
-        assertEquals(false, state.get("unlocked"));
+        assertEquals(true, state.get("unlocked"));
         assertEquals(1, state.get("pendingVideos"));
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.generateAssessment(7L, 12L, null)).getCode());
         verifyNoInteractions(provider);
     }
 
     @Test
-    void lessonCompletionUnlocksOnlyFoundationAndDoesNotAllowSkippingStages() {
+    void EveryDifficultyIsAvailableWithoutScorePrerequisites() {
         courseState(2, 0);
         Map<String, Object> state = service.courseAssessment(7L, 12L);
         assertEquals(true, state.get("unlocked"));
         assertEquals("基础", state.get("nextDifficulty"));
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.generateAssessment(7L, 12L, "进阶")).getCode());
+        for (var stage : (List<Map<String,Object>>) state.get("stages")) assertEquals(true, stage.get("unlocked"));
         assertEquals(400, assertThrows(BusinessException.class, () -> service.generateAssessment(7L, 12L, "困难")).getCode());
         verifyNoInteractions(provider);
     }
 
     @Test
-    void progressionUsesBestSavedScoreAndRequiresEightyAtEachStage() {
+    void savedScoreRecommendsNextDifficultyWithoutLockingIt() {
         courseState(2, 0);
-        when(jdbc.queryForList(contains("select difficulty,max(score)"), eq(7L), eq(12L))).thenReturn(List.of(
+        when(jdbc.queryForList(contains("select difficulty,max(score)"), eq(7L), eq(12L), eq(0L), eq("adaptive"))).thenReturn(List.of(
             Map.of("difficulty", "基础", "bestScore", 80, "attempts", 2),
             Map.of("difficulty", "巩固", "bestScore", 50, "attempts", 1)
         ));
@@ -230,14 +230,14 @@ class PracticeServiceTest {
         assertEquals("巩固", state.get("nextDifficulty"));
         List<?> stages = (List<?>) state.get("stages");
         assertEquals(true, ((Map<?, ?>) stages.get(1)).get("unlocked"));
-        assertEquals(false, ((Map<?, ?>) stages.get(2)).get("unlocked"));
+        assertEquals(true, ((Map<?, ?>) stages.get(2)).get("unlocked"));
     }
 
     @Test
     void anUnsubmittedCourseQuizIsRestoredWithoutSpendingAnotherModelRequest() {
         courseState(2, 0);
         row.put("practice_scope", "course");
-        when(jdbc.queryForList(contains("practice_scope='course' order by"), eq(7L), eq(12L))).thenReturn(List.of(row));
+        when(jdbc.queryForList(contains("assessment_mode=? order by"), eq(7L), eq(12L), eq(0L), eq("adaptive"))).thenReturn(List.of(row));
         Map<String, Object> quiz = service.generateAssessment(7L, 12L, null);
         assertEquals("quiz-a", quiz.get("quizId"));
         assertFalse(((Map<?, ?>) ((List<?>) quiz.get("questions")).get(0)).containsKey("answer"));
@@ -265,20 +265,23 @@ class PracticeServiceTest {
     }
 
     @Test
-    void addingRequiredLessonsAlsoBlocksSubmissionOfAnOlderCourseQuiz() {
+    void incompleteLearningDoesNotBlockSubmissionOfAnOlderCourseQuiz() {
         courseState(1, 0);
         row.put("practice_scope", "course");
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.submit(7L, "quiz-a", List.of(0, 1))).getCode());
-        verify(jdbc, never()).update(anyString(), any(Object[].class));
+        assertDoesNotThrow(() -> service.submit(7L, "quiz-a", List.of(0, 1)));
+        verify(jdbc).update(startsWith("update ai_practice_sessions"), any(), any(), eq("quiz-a"), eq(7L));
     }
 
     @Test
-    void smartPracticeWithoutStudyDoesNotCallModelOrCreateSession() {
+    void smartPracticeWithoutStudyOffersABaselineWithoutInventingAScore() {
         courseState(0, 0);
         when(jdbc.queryForList(contains("a.content_text contentText"), eq(7L), eq(12L))).thenReturn(List.of(
             Map.of("lessonId", 34L, "lessonTitle", "事务", "progressPercent", 0, "completed", 0,
                 "contentText", "事务用于保证一致性。提交表示确认修改。".repeat(4))));
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.generateSmart(7L, 12L)).getCode());
+        var plan = (Map<?,?>) service.smartLatest(7L, 12L).get("personalization");
+        assertEquals(true, plan.get("eligible"));
+        assertNull(plan.get("recentAccuracy"));
+        assertTrue(String.valueOf(plan.get("reason")).contains("诊断"));
         verifyNoInteractions(provider);
         verify(jdbc, never()).update(anyString(), any(Object[].class));
     }

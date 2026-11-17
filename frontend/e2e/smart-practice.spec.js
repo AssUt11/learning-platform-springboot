@@ -5,7 +5,7 @@ async function setup(page, { eligible = true, advanced = false } = {}) {
   const profile = () => ({
     eligible: state.eligible, studiedTextLessons: state.eligible ? 1 : 0, totalTextLessons: 2,
     sourceLessonId: 35, sourceLessonTitle: "事务与索引精讲", difficulty: advanced ? "进阶" : "基础",
-    reason: !state.eligible ? "先学习本课程的图文讲义，再开始按学习情况出题。" : state.quiz?.submitted ? "最新作答已计入，本轮继续检查事务的应用。" : advanced ? "基础和巩固表现稳定，尝试进阶应用。" : "你在“事务与索引精讲”最近 4 题的正确率为 25%，本轮优先复习易错内容。",
+    reason: !state.eligible ? "本课程还没有可用于出题的文字讲义，请教师补充后再试。" : state.quiz?.submitted ? "最新作答已计入，本轮继续检查事务的应用。" : advanced ? "基础和巩固表现稳定，尝试进阶应用。" : "你在“事务与索引精讲”最近 4 题的正确率为 25%，本轮优先复习易错内容。",
     recentAccuracy: advanced ? 100 : state.quiz?.submitted ? 50 : 25, recentQuestionCount: 4,
     weakTopics: advanced || state.quiz?.submitted ? [] : [{ title: "事务与索引精讲", accuracy: 25 }]
   });
@@ -62,9 +62,9 @@ test("按近期错题选课时，保存后更新出题建议，刷新可恢复�
   await expect(page.getByRole("region", { name: "AI 课程测试", exact: true }).getByRole("button", { name: "向 AI 索要基础题" })).toBeDisabled();
 });
 
-test("没有已学资料时说明原因并阻止生成，表现稳定时推荐进阶", async ({ page }) => {
+test("没有可用讲义时说明原因并阻止无依据出题", async ({ page }) => {
   const { region } = await setup(page, { eligible: false });
-  await expect(region).toContainText("先学习本课程的图文讲义");
+  await expect(region).toContainText("还没有可用于出题的文字讲义");
   await expect(region.getByRole("button", { name: "生成个性化练习" })).toBeDisabled();
   await expect(region).not.toContainText("优先复习：");
 });

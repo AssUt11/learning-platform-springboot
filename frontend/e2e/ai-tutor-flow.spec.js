@@ -93,7 +93,7 @@ test("真实模型伴学：流式回答、会话、反馈、分析报告和学�
   await page.getByPlaceholder("name@example.com").fill(`${prefix}-student@zhidu.local`);
   await page.getByPlaceholder("请输入密码").fill(password);
   await page.getByRole("button", { name: "登录系统" }).click();
-  await expect(page.getByRole("heading", { name: /让知识形成结构/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "课程中心" })).toBeVisible();
   await page.goto(`/learn/${created.courseId}/${lessonId}`);
   const panel = page.getByRole("region", { name: "AI 伴学", exact: true });
   await panel

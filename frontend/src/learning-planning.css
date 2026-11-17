@@ -653,12 +653,13 @@
 .personal-path-node.learning-completed,
 .personal-path-node.learning-completed.active {
   color: #fff;
-  background: #49796b;
-  border-color: #385e53;
+  background: var(--color-knowledge-completed);
+  border-color: var(--color-dark);
 }
+.personal-path-node.learning-completed.active { outline: 3px solid var(--color-complement); outline-offset: 3px; }
 .personal-path-node.learning-completed small,
 .personal-path-node.learning-completed span {
-  color: #e5efe9;
+  color: #e4eefc;
 }
 @media (max-width: 850px) {
   .planning-layout {

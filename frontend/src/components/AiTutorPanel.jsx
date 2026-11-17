@@ -4,12 +4,14 @@ import { cancelAiTutorRequest, sendAiTutorFeedback, streamAiTutor } from "../api
 import InkResponse from "./InkResponse";
 import CoursewareSources from "./CoursewareSources";
 import useTranscriptScroll from "../utils/useTranscriptScroll";
+import AIModelSelector from "./AIModelSelector";
 
-export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTitle }) {
+export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTitle, sectionId }) {
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [modelStatus, setModelStatus] = useState(null);
   const [requestId, setRequestId] = useState(null);
   const [error, setError] = useState("");
   const [knowledgeSource, setKnowledgeSource] = useState("mysql");
@@ -46,7 +48,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
   const submit = async (event) => {
     event.preventDefault();
     const question = input.trim();
-    if (!question || streaming || !courseId || !lessonId) return;
+    if (!question || streaming || !courseId || !lessonId || modelStatus?.available === false) return;
     setInput("");
     setError("");
     setStreaming(true);
@@ -175,7 +177,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
   };
 
   return (
-    <section className="ai-tutor-panel" aria-label="AI 伴学">
+    <section id={sectionId} tabIndex={sectionId ? -1 : undefined} className="ai-tutor-panel" aria-label="AI 伴学">
       <header className="ai-tutor-head">
         <div className="ai-tutor-mark">
           <BrainCircuit size={20} />
@@ -188,6 +190,8 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
           {knowledgeSource.includes("neo4j") ? "Neo4j 图谱增强" : "课程资料模式"}
         </small>
       </header>
+
+      <div className="ai-feature-modelbar"><AIModelSelector compact disabled={streaming} onStatusChange={setModelStatus} /></div>
 
       <div
         className="ai-tutor-messages"
@@ -271,7 +275,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
             停止
           </button>
         ) : (
-          <button type="submit" disabled={!input.trim()}>
+          <button type="submit" disabled={!input.trim() || modelStatus?.available === false}>
             <Send size={15} />
             发送
           </button>

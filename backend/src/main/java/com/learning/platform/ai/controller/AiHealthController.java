@@ -21,7 +21,7 @@ public class AiHealthController {
     private final AiModelProvider provider;
     private final Neo4jLearningContextService neo4jService;
     private final AiTutorApplicationService tutorService;
-    private volatile HealthSnapshot cachedHealth;
+    private final Map<String, HealthSnapshot> healthByModel = new java.util.concurrent.ConcurrentHashMap<>();
 
     public AiHealthController(
         CurrentUserService currentUserService,
@@ -60,18 +60,19 @@ public class AiHealthController {
 
     private HealthSnapshot currentHealth() {
         long now = System.currentTimeMillis();
-        HealthSnapshot snapshot = cachedHealth;
+        String selection = com.learning.platform.ai.model.AiModelContext.current();
+        HealthSnapshot snapshot = healthByModel.get(selection);
         if (snapshot != null && now < snapshot.expiresAt) return snapshot;
         synchronized (this) {
             now = System.currentTimeMillis();
-            snapshot = cachedHealth;
+            snapshot = healthByModel.get(selection);
             if (snapshot != null && now < snapshot.expiresAt) return snapshot;
             snapshot = new HealthSnapshot(
                 new LinkedHashMap<String, Object>(provider.health()),
                 new LinkedHashMap<String, Object>(neo4jService.health()),
                 now + HEALTH_CACHE_MS
             );
-            cachedHealth = snapshot;
+            healthByModel.put(selection, snapshot);
             return snapshot;
         }
     }

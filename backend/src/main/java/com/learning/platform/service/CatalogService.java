@@ -229,12 +229,44 @@ public class CatalogService {
             );
         }
         int end = Math.min(offset + resolvedSize, visible.size());
+        List<Map<String, Object>> pageCards = new ArrayList<>(visible.subList(offset, end));
+        attachPreviewLessons(pageCards);
         return new PageResult<Map<String, Object>>(
-            new ArrayList<Map<String, Object>>(visible.subList(offset, end)),
+            pageCards,
             total,
             resolvedPage,
             resolvedSize
         );
+    }
+
+    private void attachPreviewLessons(List<Map<String, Object>> cards) {
+        if (cards.isEmpty()) return;
+        String placeholders = String.join(",", java.util.Collections.nCopies(cards.size(), "?"));
+        List<Map<String, Object>> previews = jdbcTemplate.queryForList(
+            "select c.legacy_resource_id courseId,l.id lessonId,a.file_name fileName " +
+            "from courses c join course_chapters ch on ch.course_id=c.id " +
+            "join course_lessons l on l.chapter_id=ch.id " +
+            "join lesson_assets a on a.lesson_id=l.id and a.asset_type='video' and a.status=1 " +
+            "where c.legacy_resource_id in (" + placeholders + ") " +
+            "and ch.status='published' and l.status='published' and l.lesson_type='video' " +
+            "and a.transcoding_status='ready' and a.file_url is not null and a.file_url<>'' " +
+            "and (select count(*) from lesson_assets va where va.lesson_id=l.id " +
+            "and va.asset_type='video' and va.status=1)=1 " +
+            "order by ch.sort_order,ch.id,l.sort_order,l.id,a.id",
+            cards.stream().map(card -> card.get("id")).toArray()
+        );
+        Map<Long, Map<String, Object>> first = new LinkedHashMap<>();
+        for (Map<String, Object> preview : previews) {
+            if (preview.get("courseId") instanceof Number && preview.get("lessonId") instanceof Number) {
+                first.putIfAbsent(number(preview.get("courseId")), preview);
+            }
+        }
+        for (Map<String, Object> card : cards) {
+            Map<String, Object> preview = first.get(number(card.get("id")));
+            if (preview == null) continue;
+            card.put("previewLessonId", preview.get("lessonId"));
+            card.put("previewVideoTemporary", String.valueOf(preview.get("fileName")).startsWith("临时演示视频"));
+        }
     }
 
     public Map<String, Object> courseDetail(

@@ -163,6 +163,40 @@ public class Neo4jLearningContextService {
         return result;
     }
 
+    /** Read only public course coverage; per-student progress never enters the public graph. */
+    public CoursePrerequisiteContext coursePrerequisites(List<Long> publicCourseIds) {
+        if (!enabled || publicCourseIds.isEmpty() || System.currentTimeMillis() < retryAfterEpochMs)
+            return new CoursePrerequisiteContext(false, List.of());
+        try (Session session = driver().session()) {
+            List<Map<String, Object>> relations = session.executeRead(tx -> tx.run(new Query("""
+                MATCH (c:Course {source:'learning-platform',published:true})-[:COVERS]->(k:KnowledgeNode)
+                WHERE c.publicCourseId IN $courseIds
+                WITH collect(DISTINCT k.key) AS keys
+                MATCH (pre:KnowledgeNode)-[:PREREQUISITE_OF]->(target:KnowledgeNode)
+                WHERE pre.key IN keys OR target.key IN keys
+                RETURN DISTINCT pre.key AS source,target.key AS target LIMIT 500
+                """, Values.parameters("courseIds", publicCourseIds))).list(record -> Map.of(
+                    "source", record.get("source").asString(""), "target", record.get("target").asString(""))));
+            retryAfterEpochMs = 0L;
+            return new CoursePrerequisiteContext(true, relations);
+        } catch (RuntimeException error) {
+            markUnavailable();
+            LOGGER.warn("Course knowledge lookup unavailable: {}", error.getClass().getSimpleName());
+            return new CoursePrerequisiteContext(false, List.of());
+        }
+    }
+
+    public static final class CoursePrerequisiteContext {
+        private final boolean available;
+        private final List<Map<String, Object>> relations;
+        public CoursePrerequisiteContext(boolean available, List<Map<String, Object>> relations) {
+            this.available = available;
+            this.relations = relations;
+        }
+        public boolean isAvailable() { return available; }
+        public List<Map<String, Object>> getRelations() { return relations; }
+    }
+
     /** One graph transaction; MySQL remains authoritative when the graph is unavailable. */
     public boolean syncCourseCatalog(Map<String, Object> payload) {
         if (!enabled || System.currentTimeMillis() < retryAfterEpochMs) return false;

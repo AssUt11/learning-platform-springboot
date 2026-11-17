@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, GitBranch, RefreshCcw } from "lucide-react";
+import { ArrowRight, GitBranch, House, RefreshCcw } from "lucide-react";
 import request from "../utils/request";
 import { LEARNING_STAGES, inferLearningStage, stageLabel } from "../utils/learningStages";
+import CurriculumPathWorkspace from "./CurriculumPathWorkspace";
+import LearningPathPlannerEntry from "./LearningPathPlannerEntry";
 
 export default function LearningPathGraph({ selection, setPage, children }) {
   const [path, setPath] = useState(null);
+  const [curriculum, setCurriculum] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -27,9 +30,20 @@ export default function LearningPathGraph({ selection, setPage, children }) {
     if (!personal) return;
     let cancelled = false;
     setPath(null);
+    setCurriculum(null);
     setLoading(true);
     setError("");
-    request(`/learning/paths/${selection.pathId ? encodeURIComponent(selection.pathId) : "latest"}`)
+    const query = new URLSearchParams();
+    if (selection.pathId) query.set("pathId", selection.pathId);
+    if (selection.courseId) query.set("courseId", selection.courseId);
+    request(`/learning/knowledge-map${query.size ? `?${query}` : ""}`)
+      .then(async data => {
+        if (data?.version === 1 && Array.isArray(data.courses)) {
+          if (!cancelled) setCurriculum(data);
+          return data.path;
+        }
+        return request(`/learning/paths/${selection.pathId ? encodeURIComponent(selection.pathId) : "latest"}`);
+      })
       .then((data) => {
         if (cancelled) return;
         setPath(data?.available ? data : null);
@@ -44,7 +58,7 @@ export default function LearningPathGraph({ selection, setPage, children }) {
     return () => {
       cancelled = true;
     };
-  }, [personal, selection.pathId, reload]);
+  }, [personal, selection.pathId, selection.courseId, reload]);
 
   const sync = async () => {
     if (!path || syncing) return;
@@ -75,6 +89,7 @@ export default function LearningPathGraph({ selection, setPage, children }) {
   });
   const placed = Object.fromEntries(nodes.map((node, i) => [node.id, positions[i]]));
   const active = nodes.find((node) => node.id === activeId) || nodes[0];
+  const Title = curriculum ? "h1" : "h2";
 
   return (
     <div className="learning-graph-hub">
@@ -91,25 +106,22 @@ export default function LearningPathGraph({ selection, setPage, children }) {
         >
           公共知识图谱
         </button>
+        <button className="graph-home-action" onClick={() => setPage("graph", { view: "catalog" })}><House size={16} aria-hidden="true" />返回总分类</button>
       </nav>
       {!personal ? (
         children
       ) : (
-        <main className="content personal-path-page">
+        <main className={`content personal-path-page${curriculum ? " has-curriculum" : ""}`}>
           <header className="personal-path-heading">
             <div>
               <span className="eyebrow">个人学习路径 · 智慧图谱</span>
-              <h2>{path?.title || "我的学习路径"}</h2>
-              <p>{path?.summary || "将学习路径分析生成的步骤连接成你的学习路线。"}</p>
+              <Title>{path?.title || "我的课程知识路径"}</Title>
+              <p>{curriculum ? "从课程到知识点，再到具体课时。沿着先修关系学习，用实际进度和自测反馈检验理解。" : path?.summary || "将学习路径分析生成的步骤连接成你的学习路线。"}</p>
+              <button className="path-refresh-action" disabled={loading} onClick={() => setReload((value) => value + 1)}>
+                <RefreshCcw size={14} />刷新路径
+              </button>
             </div>
-            <button disabled={loading} onClick={() => setReload((value) => value + 1)}>
-              <RefreshCcw size={16} />
-              刷新路径
-            </button>
-            <button onClick={() => setPage("planning")}>
-              调整学习目标
-              <ArrowRight size={16} />
-            </button>
+            <LearningPathPlannerEntry hasPath={!!path} onPlan={() => setPage("planning")} />
           </header>
           {error && (
             <div className="inline-error-state" role="alert">
@@ -120,17 +132,17 @@ export default function LearningPathGraph({ selection, setPage, children }) {
             </div>
           )}
           {loading && <p role="status">正在加载你的学习路径…</p>}
-          {!loading && !error && !path && (
+          {!loading && !error && !path && !curriculum && (
             <section className="personal-path-empty">
               <GitBranch size={40} />
               <h3>还没有生成学习路径</h3>
-              <p>先在 AI 学伴中运行“学习路径分析”，生成后会自动保存到这里。</p>
-              <button className="primary-btn" onClick={() => setPage("agents")}>
+              <p>先调整学习目标并采用一条学习计划，路径会自动保存在这里。</p>
+              <button className="primary-btn" onClick={() => setPage("planning")}>
                 生成学习路径
               </button>
             </section>
           )}
-          {path && (
+          {curriculum ? <CurriculumPathWorkspace data={curriculum} path={path} selection={selection} setPage={setPage} /> : path && (
             <>
               <div className="personal-path-meta">
                 <span>
@@ -200,7 +212,7 @@ export default function LearningPathGraph({ selection, setPage, children }) {
                         refY="5"
                         orient="auto"
                       >
-                        <path d="M0,0 L10,5 L0,10 Z" fill="#16816b" />
+                        <path d="M0,0 L10,5 L0,10 Z" fill="var(--color-complement-ink)" />
                       </marker>
                     </defs>
                     {(path.links || []).map((link) => {
@@ -221,7 +233,7 @@ export default function LearningPathGraph({ selection, setPage, children }) {
                           y1={from[1] + dy * inset}
                           x2={to[0] - dx * inset}
                           y2={to[1] - dy * inset}
-                          stroke="#16816b"
+                          stroke="var(--color-complement-ink)"
                           strokeWidth="3"
                           markerEnd={`url(#${markerId})`}
                         />

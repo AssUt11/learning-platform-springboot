@@ -54,7 +54,7 @@ test("学生注册、兴趣选择和首页主流程", async ({ page }, testInfo)
     await expect(page.getByRole("heading", { name: "选择你感兴趣的学习方向" })).toBeVisible();
     await page.getByRole("button", { name: /软件工程/ }).click();
     await page.getByRole("button", { name: "保存选择，进入学习空间" }).click();
-    await expect(page.getByRole("heading", { name: /让知识形成结构/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "课程中心" })).toBeVisible();
     expect(pageErrors).toEqual([]);
   } finally {
     await cleanupUser(email);
@@ -73,7 +73,7 @@ test("教师注册后进入课程创作工作台", async ({ page }, testInfo) =>
     await page.getByPlaceholder("请输入教师注册码").fill(teacherCode);
     await page.getByRole("button", { name: "创建账号" }).click();
 
-    await expect(page.getByRole("heading", { name: /让知识形成结构/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "课程中心" })).toBeVisible();
     await page.getByRole("button", { name: "课程上传/管理" }).click();
     await expect(page.getByRole("heading", { name: "课程创作、审核反馈与学习洞察" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "提交视频或文字课程" })).toBeVisible();

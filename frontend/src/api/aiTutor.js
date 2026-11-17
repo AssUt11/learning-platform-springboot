@@ -1,4 +1,5 @@
 import request from "../utils/request";
+import { aiModelHeaders } from "../utils/aiModels";
 
 const apiBase = (import.meta.env.VITE_API_BASE || "/api").replace(/\/$/, "");
 
@@ -14,6 +15,7 @@ export async function streamAiResponse(path, payload, { signal, onEvent } = {}) 
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
+      ...aiModelHeaders(),
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
     body: JSON.stringify(payload),

@@ -7,6 +7,8 @@ public class LessonProgressRequest {
     private Integer durationSeconds;
     private String eventType;
     private Integer readingProgressPercent;
+    private Integer activeSeconds;
+    private String activityEventId;
 
     public Long getCourseId() {
         return courseId;
@@ -47,4 +49,9 @@ public class LessonProgressRequest {
     public void setReadingProgressPercent(Integer readingProgressPercent) {
         this.readingProgressPercent = readingProgressPercent;
     }
+
+    public Integer getActiveSeconds() { return activeSeconds; }
+    public void setActiveSeconds(Integer activeSeconds) { this.activeSeconds = activeSeconds; }
+    public String getActivityEventId() { return activityEventId; }
+    public void setActivityEventId(String activityEventId) { this.activityEventId = activityEventId; }
 }

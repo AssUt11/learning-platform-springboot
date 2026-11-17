@@ -380,6 +380,7 @@ public class KnowledgeTaxonomyService {
             byId.put(((Number) row.get("id")).longValue(), root);
         }
         Map<String, List<Map<String, Object>>> directionsBySubject = new LinkedHashMap<>();
+        Map<Map<String, Object>, String> parentCategories = new IdentityHashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
             "select id,category_id,name,description from directions where status=1 order by category_id,sort_order,id"
         )) {
@@ -403,6 +404,7 @@ public class KnowledgeTaxonomyService {
                 children.add(direction);
             }
             directionsBySubject.computeIfAbsent(name, (key) -> new ArrayList<>()).add(direction);
+            parentCategories.put(direction, String.valueOf(root.get("name")));
         }
         List<Map<String, Object>> topics = new ArrayList<>(
             jdbc.queryForList(
@@ -422,11 +424,20 @@ public class KnowledgeTaxonomyService {
                 """
             )
         );
+        topics.addAll(jdbc.queryForList("""
+            select distinct kt.category_name categoryName,kt.direction_name subject,kt.topic_title title,'' description
+            from lesson_knowledge_topics kt join course_lessons l on l.id=kt.lesson_id
+            join course_chapters ch on ch.id=l.chapter_id join courses c on c.id=ch.course_id
+            join resources r on r.id=c.legacy_resource_id
+            where r.status=1 and r.review_status='approved' and r.lifecycle_status='active'
+              and ch.status='published' and l.status='published' order by categoryName,subject,title
+            """));
         for (Map<String, Object> row : topics) {
             for (Map<String, Object> direction : directionsBySubject.getOrDefault(
                 String.valueOf(row.get("subject")),
                 List.of()
             )) {
+                if (row.get("categoryName") != null && !String.valueOf(row.get("categoryName")).equals(parentCategories.get(direction))) continue;
                 List<Map<String, Object>> children = (List<Map<String, Object>>) direction.get(
                     "children"
                 );

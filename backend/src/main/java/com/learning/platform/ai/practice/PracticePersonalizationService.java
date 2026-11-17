@@ -23,8 +23,16 @@ public class PracticePersonalizationService {
     }
 
     public Plan plan(long userId, long courseId, Long fixedLessonId, boolean studiedOnly, String requestedLevel) {
+        return plan(userId, courseId, fixedLessonId, studiedOnly, requestedLevel, null, true);
+    }
+
+    public Plan assessmentPlan(long userId, long courseId, AssessmentScope scope, String requestedLevel) {
+        return plan(userId, courseId, null, false, requestedLevel, scope.chapterId(), scope.adaptive());
+    }
+
+    private Plan plan(long userId, long courseId, Long fixedLessonId, boolean studiedOnly, String requestedLevel, Long chapterId, boolean adaptive) {
         var rows = jdbc.queryForList("""
-            select l.id lessonId,l.title lessonTitle,l.lesson_type lessonType,
+            select l.id lessonId,l.title lessonTitle,l.lesson_type lessonType,ch.id chapterId,ch.title chapterTitle,
               coalesce(p.progress_percent,0) progressPercent,coalesce(p.completed,0) completed,a.content_text contentText
             from course_lessons l join course_chapters ch on ch.id=l.chapter_id join courses c on c.id=ch.course_id
             join resources r on r.id=c.legacy_resource_id
@@ -37,10 +45,11 @@ public class PracticePersonalizationService {
             """, userId, courseId);
         Map<Long, Source> sources = new LinkedHashMap<>();
         for (var row : rows) {
+            if (chapterId != null && number(row.get("chapterId")) != chapterId) continue;
             String text = clean(row.get("contentText"));
             if (text.length() < 40) continue;
             long id = number(row.get("lessonId"));
-            Source source = sources.computeIfAbsent(id, ignored -> new Source(id, String.valueOf(row.get("lessonTitle")), clamp(number(row.get("progressPercent"))), truth(row.get("completed")) && number(row.get("progressPercent")) >= 100));
+            Source source = sources.computeIfAbsent(id, ignored -> new Source(id, String.valueOf(row.get("lessonTitle")), adaptive ? clamp(number(row.get("progressPercent"))) : 0, adaptive && truth(row.get("completed")) && number(row.get("progressPercent")) >= 100));
             if (!source.text.contains(text)) source.text = (source.text + "\n" + text).strip();
         }
         var aliases = jdbc.queryForList("""
@@ -52,11 +61,11 @@ public class PracticePersonalizationService {
             Source source = sources.get(number(alias.get("lessonId")));
             if (source != null && !source.title.equals(alias.get("topic"))) source.topics.add(String.valueOf(alias.get("topic")));
         }
-        var history = jdbc.queryForList("""
+        List<Map<String, Object>> history = adaptive ? jdbc.queryForList("""
             select id,lesson_id,practice_scope,difficulty,questions_json,answers_json,score
             from ai_practice_sessions where user_id=? and course_id=? and submitted_at is not null
             order by id desc limit 30
-            """, userId, courseId);
+            """, userId, courseId) : List.of();
         List<String> recentStems = new ArrayList<>();
         for (var attempt : history) {
             JsonNode questions = json(attempt.get("questions_json"));
@@ -76,33 +85,39 @@ public class PracticePersonalizationService {
                 if (!correct && source.wrongReference.isEmpty() && !reference.isBlank() && normalize(source.text).contains(normalize(reference))) source.wrongReference = reference;
             }
         }
+        boolean hasLearningEvidence = sources.values().stream().anyMatch(source -> source.progress > 0 || source.completed || !source.results.isEmpty());
         List<Source> candidates = sources.values().stream()
             .filter(source -> fixedLessonId == null || source.id == fixedLessonId)
-            .filter(source -> !studiedOnly || source.progress > 0 || source.completed || !source.results.isEmpty())
+            .filter(source -> !studiedOnly || !hasLearningEvidence || source.progress > 0 || source.completed || !source.results.isEmpty())
             .sorted(Comparator.comparingInt(Source::priority).reversed().thenComparingInt(source -> source.results.size())
                 .thenComparing(Comparator.comparingInt((Source source) -> source.progress).reversed()).thenComparingLong(source -> source.id))
             .toList();
         Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("mode", adaptive ? "adaptive" : "normal");
+        summary.put("chapterId", chapterId);
+        summary.put("scopeLabel", chapterId == null ? "整门课程" : rows.stream().filter(row -> number(row.get("chapterId")) == chapterId).map(row -> Objects.toString(row.get("chapterTitle"), "当前章节")).findFirst().orElse("当前章节"));
         summary.put("eligible", !candidates.isEmpty());
         summary.put("totalTextLessons", sources.size());
-        summary.put("studiedTextLessons", sources.values().stream().filter(source -> source.progress > 0 || source.completed).count());
+        summary.put("studiedTextLessons", adaptive ? sources.values().stream().filter(source -> source.progress > 0 || source.completed).count() : null);
         summary.put("historySessionLimit", HISTORY_LIMIT);
         summary.put("weakTopics", sources.values().stream().filter(source -> source.accuracy() != null && source.accuracy() < 60)
             .sorted(Comparator.comparingInt(source -> source.accuracy())).limit(3)
             .map(source -> Map.of("lessonId", source.id, "title", source.title, "accuracy", source.accuracy(), "questionCount", source.recentCount())).toList());
         if (candidates.isEmpty()) {
-            summary.put("reason", sources.isEmpty() ? "本课程还没有可用于出题的文字讲义。" : "先学习本课程的图文讲义，再开始按学习情况出题。");
+            summary.put("reason", sources.isEmpty() ? "当前范围还没有可用于出题的文字讲义。" : "当前课时缺少可用于出题的有效文字讲义，请教师补充后再试。");
             summary.put("difficulty", "基础");
             return new Plan(summary, null, List.copyOf(sources.values()), "", "", null, recentStems);
         }
         Source selected = candidates.get(0);
         String difficulty = requestedLevel == null ? selected.difficulty() : requestedLevel;
         Integer accuracy = selected.accuracy();
-        String strategy = accuracy == null ? "FIRST_ASSESSMENT" : accuracy < 60 ? "REVIEW_WRONG" : accuracy < 80 ? "CONSOLIDATE" : "ADVANCE";
+        String strategy = !adaptive ? "STANDARD" : accuracy == null ? "FIRST_ASSESSMENT" : accuracy < 60 ? "REVIEW_WRONG" : accuracy < 80 ? "CONSOLIDATE" : "ADVANCE";
         String reason = accuracy == null
             ? "“" + selected.title + "”尚无有效答题记录，先用" + difficulty + "题检查理解。"
             : "你在“" + selected.title + "”最近 " + selected.recentCount() + " 题的正确率为 " + accuracy + "%，本轮"
                 + (accuracy < 60 ? "优先复习易错内容。" : accuracy < 80 ? "继续巩固应用方法。" : "尝试" + difficulty + "题并检查迁移应用。");
+        if (!adaptive) reason = "按所选范围的讲义均衡出题，不使用个人学习进度、错题或历史提问。";
+        else if (!hasLearningEvidence) reason = "当前范围暂无学习或答题记录，可以直接做诊断练习；本次从" + difficulty + "题开始，不将未学习视为低分。";
         summary.put("strategy", strategy);
         summary.put("reason", reason);
         summary.put("difficulty", difficulty);
@@ -249,6 +264,16 @@ public class PracticePersonalizationService {
     public record Target(String question, String correctPhrase, String reference) {}
 
     public record Plan(Map<String, Object> summary, Source selected, List<Source> sources, String evidence, String focus, Target target, List<String> recentStems) {
+        public List<Map<String,Object>> assessmentMaterials() {
+            return sources.stream().map(source -> {
+                Map<String,Object> item=new LinkedHashMap<>();
+                item.put("lessonId",source.id);item.put("title",source.title);item.put("text",source.text);
+                item.put("progress",source.progress);item.put("accuracy",source.accuracy());
+                item.put("priority",source.priority());item.put("knowledgePoints",source.knowledgePoints());
+                item.put("recentQuestionCount",source.recentCount());
+                return item;
+            }).toList();
+        }
         public boolean eligible() { return selected != null; }
         public long lessonId() { return selected == null ? 0 : selected.id; }
         public String difficulty() { return String.valueOf(summary.get("difficulty")); }

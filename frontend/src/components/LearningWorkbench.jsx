@@ -61,8 +61,8 @@ export default function LearningWorkbench({ user, subject, branches = [], onOpen
             ))}
           </div>
           <h3>AI 学习分析</h3>
-          <p>结合实际学习记录生成建议，也可以去 Agent 对话继续追问。</p>
-          <button className="workbench-link" type="button" onClick={() => setPage("agents")}>打开 AI 学伴<ArrowRight size={16} /></button>
+          <p>结合实际学习记录生成建议，也可以去 AI伴学继续追问。</p>
+          <button className="workbench-link" type="button" onClick={() => setPage("agents")}>打开 学情监测<ArrowRight size={16} /></button>
         </article>
         <article className="workbench-growth">
           <div className="workbench-growth-preview" aria-label="我的真实学习概况" aria-busy={!learning && !unavailable}>

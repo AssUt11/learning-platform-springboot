@@ -69,23 +69,17 @@ public class AgentChatService {
             "message",
             "AI 服务尚未启用。"
         );
-        if (!"llamafactory".equals(provider.providerCode())) return Map.of(
-            "available",
-            false,
-            "message",
-            "请使用 LLaMA-Factory 启动配置连接微调模型。"
-        );
         Map<String, Object> result = new LinkedHashMap<>(provider.health());
         if (!Boolean.TRUE.equals(result.get("available"))) result.put(
             "message",
-            "微调模型服务暂不可用，请确认模型服务已启动。"
+            "所选模型服务暂不可用，可在模型选择旁启动本机服务。"
         );
         return result;
     }
 
     public String start(long userId, AgentChatRequest request, SseEmitter emitter) {
-        if (!properties.isEnabled() || !"llamafactory".equals(provider.providerCode())) {
-            throw new BusinessException(503, "请启用 LLaMA-Factory 微调模型服务。");
+        if (!properties.isEnabled()) {
+            throw new BusinessException(503, "AI 服务尚未启用。");
         }
         String question =
             request == null || request.getMessage() == null ? "" : request.getMessage().trim();
@@ -128,10 +122,7 @@ public class AgentChatService {
             );
             job = new Job(userId, requestId, turn, prompt(turn.history(), question), emitter);
             Job scheduled = job;
-            job.future = new FutureTask<>(() -> {
-                generate(scheduled);
-                return null;
-            });
+            job.future = new FutureTask<>(com.learning.platform.ai.model.AiModelContext.wrap(() -> generate(scheduled)), null);
             jobs.put(requestId, job);
             emitter.onCompletion(() -> cancel(userId, requestId));
             emitter.onTimeout(() -> cancel(userId, requestId));

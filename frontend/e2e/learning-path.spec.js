@@ -67,16 +67,9 @@ async function setup(page, { available = true, source = "neo4j", rich = false } 
   });
 }
 
-test("分析生成的路径可在智慧图谱中打开、点击步骤并刷新恢复", async ({ page }, testInfo) => {
-  await setup(page, { available: false });
-  await page.goto("/agents");
-  await page
-    .locator(".agent-card")
-    .filter({ has: page.getByRole("heading", { name: "学习路径分析", exact: true }) })
-    .getByRole("button", { name: "开始分析" })
-    .click();
-  await page.getByRole("button", { name: "查看我的路径图谱" }).click();
-  await expect(page).toHaveURL(/pathId=test-path-1/);
+test("保存的学习路径可直接打开、点击步骤并刷新恢复", async ({ page }, testInfo) => {
+  await setup(page);
+  await page.goto("/graph?view=path&pathId=test-path-1");
   await expect(page.getByRole("heading", { name: "Java 到接口开发" })).toBeVisible();
   await expect(page.locator(".personal-path-canvas line")).toHaveCount(1);
   await page.getByRole("button", { name: "步骤 2 接口实战" }).click();
@@ -112,7 +105,7 @@ test("没有路径时提示先生成", async ({ page }) => {
   await setup(page, { available: false });
   await page.goto("/graph");
   await page.getByRole("button", { name: "生成学习路径", exact: true }).click();
-  await expect(page).toHaveURL(/\/agents$/);
+  await expect(page).toHaveURL(/\/planning$/);
 });
 
 test("路径画布、节点和详情在窄屏及并排断点处没有遮挡", async ({ page }, testInfo) => {

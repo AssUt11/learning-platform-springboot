@@ -2,6 +2,7 @@ package com.learning.platform.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learning.platform.ai.context.Neo4jLearningContextService;
+import com.learning.platform.ai.context.KnowledgePrerequisiteGovernanceService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
@@ -27,6 +28,7 @@ public class CatalogGraphSyncService {
     private final KnowledgeTaxonomyService taxonomy;
     private final Neo4jLearningContextService graph;
     private final CourseContentValidationService validation;
+    private final KnowledgePrerequisiteGovernanceService prerequisites;
     private final boolean enabled;
 
     public CatalogGraphSyncService(
@@ -35,6 +37,7 @@ public class CatalogGraphSyncService {
         KnowledgeTaxonomyService taxonomy,
         Neo4jLearningContextService graph,
         CourseContentValidationService validation,
+        KnowledgePrerequisiteGovernanceService prerequisites,
         @Value("${app.neo4j.enabled:false}") boolean enabled
     ) {
         this.jdbc = jdbc;
@@ -42,6 +45,7 @@ public class CatalogGraphSyncService {
         this.taxonomy = taxonomy;
         this.graph = graph;
         this.validation = validation;
+        this.prerequisites = prerequisites;
         this.enabled = enabled;
     }
 
@@ -97,13 +101,17 @@ public class CatalogGraphSyncService {
                 !force &&
                 "synced".equals(previous.get("status")) &&
                 hash.equals(previous.get("payload_hash"))
-            ) return status();
+            ) {
+                if (prerequisites.list().stream().anyMatch(row -> !"synced".equals(row.get("syncStatus")))) prerequisites.syncAll();
+                return status();
+            }
             int courses = ((List<?>) payload.get("courses")).size(),
                 lessons = ((List<?>) payload.get("lessons")).size();
             jdbc.update(
                 "update catalog_graph_sync_state set status='pending',last_error=null where state_key='catalog'"
             );
             if (graph.syncCourseCatalog(payload)) {
+                prerequisites.syncAll();
                 jdbc.update(
                     "update catalog_graph_sync_state set status='synced',payload_hash=?,course_count=?,lesson_count=?,last_error=null,synced_at=current_timestamp where state_key='catalog'",
                     hash,
@@ -133,7 +141,15 @@ public class CatalogGraphSyncService {
         nodes.forEach((node) ->
             keys.put(String.valueOf(node.get("path")), String.valueOf(node.get("key")))
         );
-        List<Map<String, Object>> courses = jdbc.queryForList(
+        Map<Long, List<Map<String, Object>>> authoredTopics = new HashMap<>();
+        for (var topic : jdbc.queryForList("""
+            select lesson_id lessonId,category_name categoryName,direction_name directionName,topic_title title from lesson_knowledge_topics
+            union
+            select u.video_lesson_id lessonId,kt.category_name categoryName,kt.direction_name directionName,kt.topic_title title
+            from catalog_learning_upgrades u join lesson_knowledge_topics kt on kt.lesson_id=u.article_lesson_id
+            where u.video_lesson_id is not null
+            """)) authoredTopics.computeIfAbsent(((Number) topic.get("lessonId")).longValue(), ignored -> new ArrayList<>()).add(topic);
+        List<Map<String, Object>> courses = new ArrayList<>(jdbc.queryForList(
             """
             select c.id courseId,r.id publicCourseId,r.title,r.subject,coalesce(r.description,'') description,
               r.status,r.review_status reviewStatus,coalesce(cat.name,'') categoryName,coalesce(d.name,r.subject) directionName,s.stage_code learningStage
@@ -141,11 +157,13 @@ public class CatalogGraphSyncService {
             left join categories cat on cat.id=r.category_id left join directions d on d.id=r.direction_id
             left join course_learning_stages s on s.resource_id=r.id order by r.id
             """
-        );
+        ));
         List<Map<String, Object>> chapters = new ArrayList<>(),
             lessons = new ArrayList<>(),
             topics = new ArrayList<>();
-        for (Map<String, Object> course : courses) {
+        for (int courseIndex = 0; courseIndex < courses.size(); courseIndex++) {
+            Map<String, Object> course = new LinkedHashMap<>(courses.get(courseIndex));
+            courses.set(courseIndex, course);
             if (course.get("learningStage") == null) course.put(
                 "learningStage",
                 LearningStages.infer(course.get("title"), "")
@@ -180,10 +198,14 @@ public class CatalogGraphSyncService {
             );
             lessons.addAll(courseLessons);
             for (Map<String, Object> lesson : courseLessons) {
-                String key = keys.get(directionPath + " > " + lesson.get("title"));
-                if (key != null) topics.add(
-                    Map.of("courseId", courseId, "lessonId", lesson.get("id"), "key", key)
-                );
+                Set<String> topicKeys = new LinkedHashSet<>();
+                String exactKey = keys.get(directionPath + " > " + lesson.get("title"));
+                if (exactKey != null) topicKeys.add(exactKey);
+                for (var mapping : authoredTopics.getOrDefault(((Number) lesson.get("id")).longValue(), List.of())) {
+                    String key = keys.get(mapping.get("categoryName") + " > " + mapping.get("directionName") + " > " + mapping.get("title"));
+                    if (key != null) topicKeys.add(key);
+                }
+                for (String key : topicKeys) topics.add(Map.of("courseId", courseId, "lessonId", lesson.get("id"), "key", key));
             }
         }
         Map<String, Object> payload = new LinkedHashMap<>();

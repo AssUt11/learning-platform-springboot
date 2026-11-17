@@ -1,5 +1,6 @@
 import axios from "axios";
 import { isAuthExpiredError, notifyUnauthorized } from "./auth";
+import { aiModelHeaders } from "./aiModels";
 
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || "/api",
@@ -9,6 +10,7 @@ const client = axios.create({
 client.interceptors.request.use((config) => {
   const token = localStorage.getItem("learning_token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  Object.assign(config.headers, aiModelHeaders());
   return config;
 });
 

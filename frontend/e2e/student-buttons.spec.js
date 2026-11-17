@@ -1,206 +1,121 @@
 import { expect, test } from "@playwright/test";
 
-const courses = Array.from({ length: 13 }, (_, index) => ({
-  id: index + 1,
-  title: `测试课程 ${index + 1}`,
-  subject: "Java",
-  type: "material",
-  teacher: "测试教师"
-}));
+const titles = ["Java 变量与条件", "Java 面向对象", "Java 集合与异常", "Java 并发实战", "Python 函数", "数据库与事务", "接口设计", "前端交互", "软件测试", "机器学习入门", "神经网络", "模型训练", "自然语言处理"];
+const courses = titles.map((title, i) => ({ id: i + 1, title, subject: i < 9 ? "Java" : "机器学习", categoryId: i < 9 ? "1" : "2", directionId: i < 4 ? "11" : i < 9 ? "12" : "21", learningStage: ["foundation", "intermediate", "advanced"][i % 3], type: "video", teacher: "课程教师", chapterCount: 4, lessonCount: 8, minutes: 24 }));
 
-async function openStudentHome(page, { empty = false } = {}) {
+async function setup(page, { empty = false } = {}) {
   const requests = [];
   await page.addInitScript(() => {
-    localStorage.setItem(
-      "learning_user",
-      JSON.stringify({ id: 1, name: "按钮测试学生", role: "student" })
-    );
-    localStorage.setItem("learning_token", "test-token");
+    localStorage.setItem("learning_user", JSON.stringify({ id: 51, name: "课程学习者", role: "student" }));
+    localStorage.setItem("learning_token", "course-home-fixture");
   });
-  await page.route("**/api/**", async (route) => {
-    const url = new URL(route.request().url());
+  await page.route("**/api/**", async route => {
+    const url = new URL(route.request().url()), params = url.searchParams;
     if (!url.pathname.startsWith("/api/")) return route.continue();
     let data = {};
     if (url.pathname === "/api/courses") {
-      requests.push(url.searchParams);
-      const keyword = url.searchParams.get("keyword") || "";
-      const pageNum = Number(url.searchParams.get("pageNum") || 1);
-      const pageSize = Number(url.searchParams.get("pageSize") || 12);
-      const list = empty ? [] : keyword ? courses.slice(0, 1) : courses;
-      data = {
-        list: list.slice((pageNum - 1) * pageSize, pageNum * pageSize),
-        pageNum,
-        pageSize,
-        total: list.length,
-        totalPages: Math.max(1, Math.ceil(list.length / pageSize))
-      };
-    } else if (url.pathname === "/api/preferences") {
-      data = { subjects: ["软件工程"] };
-    } else if (url.pathname === "/api/categories") {
-      data = [{ id: 1, name: "软件工程", directions: [{ id: 11, name: "Java" }] }];
-    } else if (/^\/api\/courses\/\d+$/.test(url.pathname)) {
-      data = {
-        ...courses[0],
-        outline: {
-          chapters: [
-            {
-              id: 1,
-              title: "第一章",
-              lessons: [{ id: 1, title: "第一课", lessonType: "article", contentText: "课程正文" }]
-            }
-          ]
-        }
-      };
-    }
+      requests.push(params);
+      let list = empty ? [] : courses.filter(row => (!params.get("categoryId") || row.categoryId === params.get("categoryId")) && (!params.get("directionId") || row.directionId === params.get("directionId")) && (!params.get("learningStage") || row.learningStage === params.get("learningStage")) && (!params.get("keyword") || row.title.includes(params.get("keyword"))));
+      const pageNum = Number(params.get("pageNum") || 1), pageSize = Number(params.get("pageSize") || 12);
+      data = { list: list.slice((pageNum - 1) * pageSize, pageNum * pageSize), pageNum, pageSize, total: list.length, totalPages: Math.max(1, Math.ceil(list.length / pageSize)) };
+    } else if (url.pathname === "/api/categories") data = [{ id: 1, name: "软件工程", directions: [{ id: 11, name: "Java" }, { id: 12, name: "Python与数据库" }] }, { id: 2, name: "人工智能", directions: [{ id: 21, name: "机器学习" }] }];
+    else if (url.pathname === "/api/preferences") data = { subjects: ["Java"] };
+    else if (url.pathname === "/api/learning/profile") data = { needsPlanning: false };
+    else if (url.pathname === "/api/learning/summary") data = { summary: { learnedResourceCount: 3, completedResourceCount: 1, favoriteCount: 2 } };
+    else if (url.pathname === "/api/learning/resume") data = { available: true, courseId: 1, lessonId: 101, lessonTitle: "Java 变量与条件" };
     await route.fulfill({ json: { code: 200, data } });
   });
   await page.goto("/home");
-  await expect(page.getByRole("heading", { name: /让知识形成结构/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "课程中心", exact: true })).toBeVisible();
   await expect.poll(() => requests.length).toBeGreaterThan(0);
   return requests;
 }
+const cards = page => page.locator(".studio-course-grid .resource-card");
+const tabs = page => page.getByRole("tablist", { name: "课程学科分类" });
 
-test("本周精选恢复全部课程，连续点击仍可重新加载", async ({ page }) => {
-  const requests = await openStudentHome(page);
-  const tabs = page.locator(".studio-course-tabs");
-  await tabs.getByRole("button", { name: "Java", exact: true }).click();
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(1);
-  await tabs.getByRole("button", { name: "本周精选" }).click();
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(12);
-  const before = requests.length;
-  await tabs.getByRole("button", { name: "本周精选" }).click();
-  await expect.poll(() => requests.length).toBeGreaterThan(before);
-  await expect(tabs.getByRole("button", { name: "本周精选" })).toHaveClass(/active/);
-});
-
-test("分页显示接口返回的每门课程，没有第9至12门的缺口", async ({ page }) => {
-  await openStudentHome(page);
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(12);
-  await page.getByRole("button", { name: "下一页", exact: true }).click();
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(1);
-  await expect(page.locator(".studio-course-grid")).toContainText("测试课程 13");
-  await page.getByRole("button", { name: "上一页", exact: true }).click();
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(12);
-});
-
-test("首页图谱方向按钮打开对应方向", async ({ page }) => {
-  await openStudentHome(page);
-  await page
-    .locator(".studio-map-stage")
-    .getByRole("button", { name: "Java", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
-  await expect(page.locator(".graph-toolbar-title h2")).toHaveText("Java");
-});
-
-test("知识点筛选会传递所选知识点", async ({ page }) => {
-  const requests = await openStudentHome(page);
-  await page.getByText("精确筛选课程", { exact: true }).click();
-  await page.getByLabel("课程大类", { exact: true }).selectOption("软件工程");
-  await page.getByLabel("学习方向", { exact: true }).selectOption("Java");
-  await page.getByLabel("知识点", { exact: true }).selectOption("面向对象");
-  await page.getByRole("button", { name: "确认筛选" }).click();
-  await expect.poll(() => requests.at(-1)?.get("keyword")).toBe("面向对象");
+test("学科Tab立即更新课程，方向和阶段联合筛选保持所属学科", async ({ page }) => {
+  const requests = await setup(page);
+  await tabs(page).getByRole("tab", { name: "人工智能", exact: true }).click();
+  await expect(cards(page)).toHaveCount(4);
+  await expect(page.getByRole("region", { name: "课程列表" })).not.toContainText("Java 变量与条件");
+  await tabs(page).getByRole("tab", { name: "软件工程", exact: true }).click();
+  await expect(cards(page)).toHaveCount(9);
+  await page.getByRole("combobox", { name: "课程学习方向" }).selectOption("11");
+  await page.getByRole("group", { name: "课程学习阶段" }).getByRole("button", { name: "中期课程" }).click();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page)).toContainText("Java 面向对象");
+  expect(requests.at(-1).get("categoryId")).toBe("1");
   expect(requests.at(-1).get("directionId")).toBe("11");
+  expect(requests.at(-1).get("learningStage")).toBe("intermediate");
+  await expect(page).toHaveURL(/\/home$/);
 });
 
-test("空课程列表不会展示无法打开的示例课程", async ({ page }) => {
-  await openStudentHome(page, { empty: true });
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(0);
-  await expect(page.getByText(/暂无匹配课程/)).toBeVisible();
+test("分类键盘切换与全部课程重选可用，首页移除大标语和学习计划", async ({ page }) => {
+  const requests = await setup(page);
+  await tabs(page).getByRole("tab", { name: "全部课程" }).focus();
+  await page.keyboard.press("End");
+  await expect(tabs(page).getByRole("tab", { name: "人工智能" })).toHaveAttribute("aria-selected", "true");
+  await expect(cards(page)).toHaveCount(4);
+  await page.keyboard.press("Home");
+  await expect(cards(page)).toHaveCount(12);
+  const before = requests.length;
+  await tabs(page).getByRole("tab", { name: "全部课程" }).click();
+  await expect.poll(() => requests.length).toBeGreaterThan(before);
+  await expect(page.locator(".studio-hero, .studio-map-card, .home-learning-plan")).toHaveCount(0);
+  const first = await cards(page).first().boundingBox();
+  expect(first.y).toBeLessThan(500);
 });
 
-test("从其他页面返回首页时，列表与筛选状态一致", async ({ page }) => {
-  await openStudentHome(page);
-  await page
-    .locator(".studio-course-tabs")
-    .getByRole("button", { name: "Java", exact: true })
-    .click();
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(1);
-  await page
-    .getByRole("navigation", { name: "主导航" })
-    .getByRole("button", { name: "我的学习" })
-    .click();
-  await expect(page.getByRole("heading", { name: "学习进度与个人记录" })).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "主导航" })
-    .getByRole("button", { name: "首页", exact: true })
-    .click();
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(12);
-});
-
-test("翻页失败显示错误，点击重试后恢复", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await openStudentHome(page);
-  await page.route(
-    "**/api/courses?**",
-    (route) => route.fulfill({ status: 503, json: { message: "测试服务暂不可用" } }),
-    { times: 1 }
-  );
+test("分页失败可重试原页，清空搜索恢复课程", async ({ page }) => {
+  await setup(page);
+  await expect(cards(page)).toHaveCount(12);
+  await page.route("**/api/courses?**", route => route.fulfill({ status: 503, json: { message: "课程服务暂不可用" } }), { times: 1 });
   await page.getByRole("button", { name: "下一页", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("测试服务暂不可用");
+  await expect(page.getByRole("alert")).toContainText("课程服务暂不可用");
   await page.getByRole("button", { name: "重新加载", exact: true }).click();
-  await expect(page.locator(".studio-course-grid")).toContainText("测试课程 13");
-  expect(errors).toEqual([]);
-});
-
-test("较慢的旧搜索响应不会覆盖新筛选结果", async ({ page }) => {
-  await openStudentHome(page);
-  let release;
-  const pending = new Promise((resolve) => {
-    release = resolve;
-  });
-  let started = false;
-  await page.route(
-    (url) => url.pathname === "/api/courses" && url.searchParams.get("keyword") === "Java",
-    async (route) => {
-      started = true;
-      await pending;
-      await route.fulfill({
-        json: {
-          code: 200,
-          data: { list: courses.slice(0, 1), total: 1, pageNum: 1, pageSize: 12, totalPages: 1 }
-        }
-      });
-    }
-  );
-  const tabs = page.locator(".studio-course-tabs");
-  try {
-    await tabs.getByRole("button", { name: "Java", exact: true }).click();
-    await expect.poll(() => started).toBe(true);
-    await tabs.getByRole("button", { name: "本周精选" }).click();
-    await expect(page.locator(".studio-course-tabs")).toContainText("13 门课程可学");
-    const response = page.waitForResponse(
-      (item) => new URL(item.url()).searchParams.get("keyword") === "Java"
-    );
-    release();
-    await response;
-    await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(12);
-  } finally {
-    release();
-  }
-});
-
-test("清空搜索输入恢复课程列表", async ({ page }) => {
-  await openStudentHome(page);
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page)).toContainText("自然语言处理");
   const input = page.getByRole("textbox", { name: "搜索课程或知识点" });
-  await input.fill("Java");
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(1);
+  await input.fill("神经网络");
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page)).toContainText("神经网络");
   await input.clear();
-  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(12);
+  await expect(cards(page)).toHaveCount(12);
 });
 
-test("课程详情请求失败时显示重试入口，不伪装成无课时课程", async ({ page }) => {
-  await openStudentHome(page);
-  await page.route(
-    "**/api/courses/1",
-    (route) => route.fulfill({ status: 503, json: { message: "课程详情暂不可用" } }),
-    { times: 1 }
-  );
-  await page.getByRole("button", { name: "查看课程：测试课程 1", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("课程详情暂不可用");
-  await page.getByRole("button", { name: "重新加载", exact: true }).click();
-  await expect(page.getByRole("button", { name: "开始学习", exact: true })).toBeEnabled();
-  await expect(page.locator(".lesson-list")).toContainText("第一课");
+test("较慢旧分类响应不能覆盖新分类，空结果可恢复", async ({ page }) => {
+  await setup(page);
+  let release, started = false;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(url => url.pathname === "/api/courses" && url.searchParams.get("categoryId") === "1", async route => {
+    started = true; await pending;
+    await route.fulfill({ json: { code: 200, data: { list: courses.slice(0, 9), total: 9, totalPages: 1 } } });
+  });
+  try {
+    await tabs(page).getByRole("tab", { name: "软件工程", exact: true }).click();
+    await expect.poll(() => started).toBe(true);
+    await tabs(page).getByRole("tab", { name: "人工智能", exact: true }).click();
+    await expect(cards(page)).toHaveCount(4);
+    const response = page.waitForResponse(item => new URL(item.url()).searchParams.get("categoryId") === "1");
+    release(); await response;
+    await expect(cards(page)).toHaveCount(4);
+    await expect(tabs(page).getByRole("tab", { name: "人工智能" })).toHaveAttribute("aria-selected", "true");
+  } finally { release(); }
+  await page.getByRole("textbox", { name: "搜索课程或知识点" }).fill("不存在的课");
+  await expect(page.getByRole("heading", { name: "这个分类暂时没有匹配课程" })).toBeVisible();
+  await page.getByRole("button", { name: "查看全部课程", exact: true }).click();
+  await expect(cards(page)).toHaveCount(12);
+});
+
+test("1440、768和390宽度课程入口清晰，无页面横向溢出", async ({ page }, testInfo) => {
+  await setup(page);
+  await expect(cards(page)).toHaveCount(12);
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByRole("tab", { name: "全部课程" })).toBeVisible();
+    const first = await cards(page).first().boundingBox();
+    expect(first.y).toBeLessThan(540);
+    await page.screenshot({ path: testInfo.outputPath("course-center-" + width + ".png"), fullPage: false });
+  }
 });

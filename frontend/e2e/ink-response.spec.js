@@ -220,30 +220,6 @@ test("课时答疑固定消息区高度，生成时输入框不下移，旧课�
   await panel.screenshot({ path: "../.runtime/ink-lesson-preview-20261022.png" });
 });
 
-test("分析从待命到生成和长结果，卡片与相邻卡片不跳动", async ({ page }) => {
-  await setup(page);
-  let pending;
-  await page.route("**/api/agents/guide", (route) => {
-    pending = route;
-  });
-  await page.goto("/agents");
-  const card = page.locator(".agent-card").first();
-  const initial = await card.boundingBox();
-  await card.getByRole("button", { name: "开始分析", exact: true }).click();
-  await expect(card.getByRole("status")).toContainText("正在整理学习分析");
-  expect(Math.abs((await card.boundingBox()).height - initial.height)).toBeLessThan(1);
-  await expect.poll(() => Boolean(pending)).toBe(true);
-  await pending.fulfill({
-    json: { result: "先理解概念，再结合课时练习。".repeat(150), toolsUsed: [], sources: [] }
-  });
-  await expect(card.locator(".agent-output")).toBeVisible();
-  expect(Math.abs((await card.boundingBox()).height - initial.height)).toBeLessThan(1);
-  expect(
-    await card.locator(".agent-output").evaluate((node) => node.scrollHeight > node.clientHeight)
-  ).toBe(true);
-  await page.screenshot({ path: "../.runtime/ink-analysis-preview-20261022.png", fullPage: true });
-});
-
 test("手机宽度下长回复不横向溢出，生成期间页面不被自动滚动", async ({ page }) => {
   await setup(page);
   await page.setViewportSize({ width: 390, height: 844 });

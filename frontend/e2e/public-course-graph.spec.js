@@ -1,0 +1,253 @@
+import { expect, test } from "@playwright/test";
+
+const categories = [
+  { id: 1, name: "软件工程", directions: [{ id: 10, name: "Java" }, { id: 11, name: "Python" }, { id: 12, name: "C#" }] },
+  { id: 2, name: "人工智能", directions: [{ id: 20, name: "机器学习" }] },
+  ...["大数据", "云计算", "网络安全", "移动与物联网", "考研备考"].map((name, index) => ({ id: index + 3, name, directions: [] }))
+];
+const courses = [
+  ...Array.from({ length: 10 }, (_, index) => ({ id: index + 101, title: index === 0 ? "变量入门" : `Java 基础练习 ${index + 1}`, categoryId: 1, directionId: 10, learningStage: "foundation" })),
+  { id: 201, title: "Java 接口实战", categoryId: 1, directionId: 10, learningStage: "intermediate" },
+  { id: 301, title: "Java 并发进阶", categoryId: 1, directionId: 10, learningStage: "advanced" },
+  { id: 401, title: "Python 变量入门", categoryId: 1, directionId: 11, learningStage: "foundation" }
+];
+const canvas = page => page.locator(".public-course-canvas");
+const center = page => canvas(page).getByRole("heading", { level: 2 });
+const clickNode = (page, name) => canvas(page).getByRole("button", { name: `打开：${name}`, exact: true }).click();
+
+async function setup(page, { failCategories = false, delayedCourses = false } = {}) {
+  const state = { queries: [], knowledgeCalls: 0, writes: [], failCategories, release: null };
+  const gate = delayedCourses ? new Promise(resolve => { state.release = resolve; }) : Promise.resolve();
+  await page.addInitScript(() => { localStorage.setItem("learning_user", JSON.stringify({ id: 80, name: "分层图谱学生", role: "student" })); localStorage.setItem("learning_token", "catalog-graph-token"); });
+  await page.route("**/api/**", async route => {
+    const request = route.request(), url = new URL(request.url()), path = url.pathname;
+    if (!path.startsWith("/api/")) return route.continue();
+    if (request.method() !== "GET") state.writes.push(path);
+    let data = {};
+    if (path === "/api/preferences") data = { subjects: ["Java"] };
+    if (path === "/api/learning/profile") data = { needsPlanning: false };
+    if (path === "/api/categories") {
+      if (state.failCategories) return route.fulfill({ status: 503, json: { code: 503, message: "分类暂不可用" } });
+      data = categories;
+    }
+    if (path === "/api/knowledge/categories/tree") data = { categories: [{ label: "软件工程", children: [{ label: "Java", children: [{ label: "变量" }] }] }] };
+    if (path === "/api/knowledge-graph") { state.knowledgeCalls++; data = { source: "category", nodes: [], links: [] }; }
+    if (path === "/api/learning/knowledge-map") data = { version: 1, path: { available: false }, courses: [], availableCourses: [], topics: [], relations: [], recommendation: {}, unmappedSteps: [] };
+    if (path === "/api/courses") {
+      state.queries.push(Object.fromEntries(url.searchParams));
+      let list = courses.filter(course => (!url.searchParams.get("categoryId") || String(course.categoryId) === url.searchParams.get("categoryId")) && (!url.searchParams.get("directionId") || String(course.directionId) === url.searchParams.get("directionId")) && (!url.searchParams.get("learningStage") || course.learningStage === url.searchParams.get("learningStage")) && (!url.searchParams.get("keyword") || course.title.includes(url.searchParams.get("keyword"))));
+      const size = Number(url.searchParams.get("pageSize") || 12), num = Number(url.searchParams.get("pageNum") || 1), total = list.length;
+      data = { list: list.slice((num - 1) * size, num * size), total, totalPages: Math.ceil(total / size), pageNum: num, pageSize: size };
+      await gate;
+    }
+    if (/^\/api\/courses\/\d+$/.test(path)) {
+      const course = courses.find(course => course.id === Number(path.split("/").at(-1)));
+      data = { ...course, teacher: "课程教师", subject: "Java", type: "material", outline: { chapters: [{ id: 1, title: "概念准备", lessons: [{ id: 701, title: "变量讲解", lessonType: "article", contentText: "变量保存程序运行时使用的数据。" }] }] } };
+    }
+    await route.fulfill({ json: { code: 200, data } }).catch(() => {});
+  });
+  return state;
+}
+
+async function openJava(page) {
+  await page.goto("/graph?view=catalog");
+  await clickNode(page, "软件工程");
+  await clickNode(page, "Java");
+}
+
+test("每次只显示下一层，知度课程到阶段课程再直接打开实际课程", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/graph?view=catalog");
+  await expect(center(page)).toHaveText("知度课程");
+  await expect(canvas(page).locator("[data-catalog-kind=category]")).toHaveCount(7);
+  await expect(canvas(page).getByRole("button", { name: "打开：Java", exact: true })).toHaveCount(0);
+  await clickNode(page, "软件工程");
+  await expect(center(page)).toHaveText("软件工程");
+  await expect(canvas(page).locator("[data-catalog-kind=direction]")).toHaveCount(3);
+  await expect(canvas(page).getByRole("button", { name: "打开：基础课程", exact: true })).toHaveCount(0);
+  await clickNode(page, "Java");
+  await expect(center(page)).toHaveText("Java");
+  await expect(canvas(page).locator("[data-catalog-kind=stage]")).toHaveCount(3);
+  await expect(canvas(page)).toContainText("中级课程");
+  await clickNode(page, "基础课程");
+  await expect(center(page)).toHaveText("基础课程");
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(8);
+  expect(state.queries.at(-1)).toMatchObject({ categoryId: "1", directionId: "10", learningStage: "foundation", pageSize: "8" });
+  expect(state.knowledgeCalls).toBe(0);
+  expect(state.writes).toEqual([]);
+  await canvas(page).getByRole("button", { name: "进入课程：变量入门", exact: true }).click();
+  await expect(page).toHaveURL(/\/course\/101$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("变量入门");
+});
+
+test("独立总分类按钮、上一级和面包屑都能返回正确层级", async ({ page }) => {
+  await setup(page);
+  await openJava(page);
+  await clickNode(page, "基础课程");
+  await page.getByRole("button", { name: "返回上一级", exact: true }).click();
+  await expect(center(page)).toHaveText("Java");
+  await page.getByRole("navigation", { name: "课程分类路径" }).getByRole("button", { name: "软件工程", exact: true }).click();
+  await expect(center(page)).toHaveText("软件工程");
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
+  await expect(center(page)).toHaveText("知度课程");
+  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+});
+
+test("阶段范围和实际课程分页准确，搜索不混入别的方向或阶段", async ({ page }) => {
+  await setup(page);
+  await openJava(page);
+  await clickNode(page, "基础课程");
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(2);
+  await page.getByRole("textbox", { name: "搜索当前层级" }).fill("变量");
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(1);
+  await expect(canvas(page).getByRole("button", { name: "进入课程：变量入门", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "返回上一级", exact: true }).click();
+  await clickNode(page, "中级课程");
+  await expect(canvas(page).getByRole("button", { name: "进入课程：Java 接口实战", exact: true })).toBeVisible();
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(1);
+});
+
+test("刷新、浏览器前进后退和从课程返回都会保留分类定位", async ({ page }) => {
+  await setup(page);
+  await page.goto("/graph?view=catalog&categoryId=1&directionId=10");
+  await clickNode(page, "基础课程");
+  await page.reload();
+  await expect(center(page)).toHaveText("基础课程");
+  await page.goBack(); await expect(center(page)).toHaveText("Java");
+  await page.goForward(); await expect(center(page)).toHaveText("基础课程");
+  await canvas(page).getByRole("button", { name: "进入课程：变量入门", exact: true }).click();
+  await expect(page).toHaveURL(/\/course\/101$/);
+  await page.goBack();
+  await expect(center(page)).toHaveText("基础课程");
+  await expect(page.getByRole("navigation", { name: "课程分类路径" })).toContainText("软件工程");
+});
+
+test("读取失败可重试，错误方向不能跨分类查询课程", async ({ page }) => {
+  const state = await setup(page, { failCategories: true });
+  await page.goto("/graph?view=catalog");
+  await expect(page.getByRole("alert")).toContainText("分类暂不可用");
+  state.failCategories = false;
+  await page.getByRole("button", { name: "重新读取目录", exact: true }).click();
+  await expect(center(page)).toHaveText("知度课程");
+  await page.goto("/graph?view=catalog&categoryId=1&directionId=20&stage=foundation");
+  await expect(page.getByRole("alert")).toContainText("当前分类不存在或已调整");
+  expect(state.queries).toEqual([]);
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
+  await expect(canvas(page).locator("[data-catalog-kind=category]")).toHaveCount(7);
+});
+
+test("返回总分类后迟到的课程请求不会把页面带回旧层级", async ({ page }) => {
+  const state = await setup(page, { delayedCourses: true });
+  await openJava(page);
+  await clickNode(page, "基础课程");
+  await expect.poll(() => state.queries.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
+  state.release();
+  await expect(center(page)).toHaveText("知度课程");
+  await expect(canvas(page).locator("[data-catalog-kind=category]")).toHaveCount(7);
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(0);
+});
+
+test("从个人路径和知识点视图也可一键返回课程总分类", async ({ page }) => {
+  await setup(page);
+  await page.goto("/graph?view=path");
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
+  await expect(center(page)).toHaveText("知度课程");
+  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await expect(page).toHaveURL(/mode=knowledge/);
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
+  await expect(center(page)).toHaveText("知度课程");
+  await expect(page.locator(".graph-stage")).toHaveCount(0);
+});
+
+test("各层在桌面、平板、手机下圆形节点不碰撞、不溢出", async ({ page }, testInfo) => {
+  await setup(page);
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/graph?view=catalog");
+    for (const level of ["root", "category", "direction", "courses"]) {
+      if (level === "category") await clickNode(page, "软件工程");
+      if (level === "direction") await clickNode(page, "Java");
+      if (level === "courses") await clickNode(page, "基础课程");
+      await expect.poll(() => page.evaluate(() => {
+        const canvas = document.querySelector(".public-course-canvas")?.getBoundingClientRect();
+        const nodes = [...document.querySelectorAll(".public-course-center,.public-course-node")].map(element => element.getBoundingClientRect());
+        return canvas && nodes.length > 1 && document.documentElement.scrollWidth <= innerWidth && nodes.every(node => node.left >= canvas.left - 1 && node.right <= canvas.right + 1 && node.top >= canvas.top - 1 && node.bottom <= canvas.bottom + 1) && nodes.every((a, i) => nodes.every((b, j) => i === j || Math.hypot(a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2) >= (a.width + b.width) / 2 - 1));
+      })).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`public-graph-${level}-${width}.png`) });
+    }
+  }
+});
+
+test("点击大类后下一层从中心展开，结束后仍可继续逐级选课", async ({ page }) => {
+  const state = await setup(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/graph?view=catalog");
+  await clickNode(page, "软件工程");
+  const distances = await canvas(page).evaluate(element => new Promise(resolve => {
+    const frames = [];
+    const sample = () => {
+      const node = element.querySelector("[data-catalog-kind=direction]");
+      if (node) {
+        const bounds = element.getBoundingClientRect(), rect = node.getBoundingClientRect();
+        frames.push(Math.hypot(rect.x + rect.width / 2 - bounds.x - bounds.width / 2, rect.y + rect.height / 2 - bounds.y - bounds.height / 2));
+      }
+      const running = element.getAnimations({ subtree: true }).some(animation => animation.playState === "running" || animation.pending);
+      if (frames.length > 1 && !running) resolve(frames);
+      else requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }));
+  expect(Math.max(...distances) - Math.min(...distances)).toBeGreaterThan(10);
+  expect(distances.at(-1)).toBeGreaterThan(distances[0]);
+  await expect(center(page)).toHaveText("软件工程");
+  await expect(canvas(page).locator("[data-catalog-kind=direction]")).toHaveCount(3);
+  await clickNode(page, "Java");
+  await expect(center(page)).toHaveText("Java");
+  await expect(canvas(page).locator("[data-catalog-kind=stage]")).toHaveCount(3);
+  expect(state.writes).toEqual([]);
+});
+
+test("展开途中返回总分类会取消旧动效，旧动画结束也不会导航回来", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/graph?view=catalog");
+  await clickNode(page, "软件工程");
+  await expect.poll(() => canvas(page).evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === "running" || animation.pending).length)).toBeGreaterThan(0);
+  await canvas(page).evaluate(element => {
+    window.__catalogBeforeReturnFinished = Promise.allSettled(element.getAnimations({ subtree: true }).map(animation => animation.finished));
+  });
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
+  await expect(center(page)).toHaveText("知度课程");
+  await page.evaluate(async () => {
+    await window.__catalogBeforeReturnFinished;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect.poll(() => canvas(page).evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === "running" || animation.pending).length)).toBe(0);
+  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+  await expect(center(page)).toHaveText("知度课程");
+  await expect(canvas(page).locator("[data-catalog-kind=category]")).toHaveCount(7);
+  await expect(canvas(page).locator("[data-catalog-kind=direction]")).toHaveCount(0);
+});
+
+test("减少动态效果时不播放图谱动画，仍可立即逐级进入课程", async ({ page }) => {
+  const state = await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    window.__catalogMotionStarts = 0;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      if (this.closest(".public-course-canvas")) window.__catalogMotionStarts += 1;
+      return animate.apply(this, args);
+    };
+  });
+  await openJava(page);
+  await clickNode(page, "基础课程");
+  await expect(center(page)).toHaveText("基础课程");
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(8);
+  expect(await page.evaluate(() => window.__catalogMotionStarts)).toBe(0);
+  await canvas(page).getByRole("button", { name: "进入课程：变量入门", exact: true }).click();
+  await expect(page).toHaveURL(/\/course\/101$/);
+  expect(state.writes).toEqual([]);
+});

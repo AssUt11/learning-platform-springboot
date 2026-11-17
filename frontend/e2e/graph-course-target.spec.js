@@ -45,7 +45,7 @@ async function setup(page, matches, { delayTarget } = {}) {
     else if (url.pathname === "/api/categories") data = [];
     await route.fulfill({ json: { code: 200, data } });
   });
-  await page.goto("/graph?view=catalog");
+  await page.goto("/graph?view=catalog&mode=knowledge");
   await page.locator('.graph-stage [data-knowledge-name="期望与方差：平均值和波动"]').press("Enter");
   await expect(page.locator(".node-detail h3")).toHaveText(topic);
   return targetQueries;
@@ -60,7 +60,7 @@ test("图谱知识点直接进入同名课时，刷新仍显示该课时而非�
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
   await page.goBack();
-  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+  await expect(page).toHaveURL(/\/graph\?view=catalog&mode=knowledge$/);
 });
 
 test("多个同名课时保留所属课程选择，不能自动跳第一个结果", async ({ page }) => {
@@ -80,7 +80,7 @@ test("没有关联时留在当前节点，清楚区分未配置课时与方向�
   await page.getByRole("button", { name: "学习该知识点", exact: true }).click();
   await expect(page.locator(".knowledge-course-targets")).toContainText("这个知识点还没有关联到已发布的课程课时");
   await expect(page.locator(".node-detail h3")).toHaveText(topic);
-  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+  await expect(page).toHaveURL(/\/graph\?view=catalog&mode=knowledge$/);
   await expect(page.getByRole("button", { name: "查看方向课程", exact: true })).toBeVisible();
 });
 
@@ -102,6 +102,6 @@ test("查找途中切换节点不会被旧请求带离新节点", async ({ page 
   release();
   await lookupResponse;
   await expect(page.locator(".node-detail h3")).toHaveText("条件概率");
-  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+  await expect(page).toHaveURL(/\/graph\?view=catalog&mode=knowledge$/);
   await expect(page.getByRole("button", { name: "学习该知识点", exact: true })).toBeEnabled();
 });

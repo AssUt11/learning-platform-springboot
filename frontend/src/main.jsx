@@ -40,18 +40,20 @@ import {
 } from "lucide-react";
 import HeaderNav from "./components/HeaderNav";
 import LearningPathGraph from "./components/LearningPathGraph";
+import PublicCourseGraph from "./components/PublicCourseGraph";
+import CourseKnowledgeBridge from "./components/CourseKnowledgeBridge";
 import CategoryCascader from "./components/CategoryCascader";
 import SearchPanel from "./components/SearchPanel";
 import CourseCard from "./components/CourseCard";
 import CourseCover, { CourseArtworkCredit } from "./components/CourseCover";
-import CourseLearningHighlights from "./components/CourseLearningHighlights";
 import LearningWorkbench from "./components/LearningWorkbench";
 import CourseVideo from "./components/CourseVideo";
 import CourseLoading from "./components/CourseLoading";
 import CourseLearningPage from "./components/CourseLearningPage";
 import request from "./utils/request";
 import { clearAuthStorage, handleActionError } from "./utils/auth";
-import useAgentAnalysis from "./utils/useAgentAnalysis";
+import CourseHomePage from "./components/CourseHomePage";
+import MonitoringPage from "./components/MonitoringPage";
 import AgentChatPage from "./components/AgentChatPage";
 import TeacherCourseEditor from "./components/TeacherCourseEditor";
 import GenerationStatus from "./components/GenerationStatus";
@@ -95,6 +97,8 @@ import "./demo-login.css";
 import "./loading.css";
 import "./course-discovery.css";
 import "./knowledge-course-targets.css";
+import "./product-refresh.css";
+import "./rounded-ui.css";
 
 const api = request;
 
@@ -773,7 +777,14 @@ function App() {
   );
   const [graphSelection, setGraphSelection] = useState(() => ({
     view: new URLSearchParams(window.location.search).get("view") || "path",
-    pathId: new URLSearchParams(window.location.search).get("pathId")
+    pathId: new URLSearchParams(window.location.search).get("pathId"),
+    courseId: new URLSearchParams(window.location.search).get("courseId"),
+    lessonId: new URLSearchParams(window.location.search).get("lessonId"),
+    topicId: new URLSearchParams(window.location.search).get("topic"),
+    mode: new URLSearchParams(window.location.search).get("mode"),
+    categoryId: new URLSearchParams(window.location.search).get("categoryId"),
+    directionId: new URLSearchParams(window.location.search).get("directionId"),
+    learningStage: new URLSearchParams(window.location.search).get("stage")
   }));
   const [needsInterestSetup, setNeedsInterestSetup] = useState(
     () => localStorage.getItem("learning_needs_interest_setup") === "1"
@@ -821,8 +832,16 @@ function App() {
       const selection = options.graphSelection || graphSelection;
       const query = new URLSearchParams({ view: selection.view });
       if (selection.pathId) query.set("pathId", selection.pathId);
+      if (selection.courseId) query.set("courseId", selection.courseId);
+      if (selection.lessonId) query.set("lessonId", selection.lessonId);
+      if (selection.topicId) query.set("topic", selection.topicId);
+      if (selection.mode === "knowledge") query.set("mode", "knowledge");
+      if (selection.categoryId) query.set("categoryId", selection.categoryId);
+      if (selection.directionId) query.set("directionId", selection.directionId);
+      if (selection.learningStage) query.set("stage", selection.learningStage);
       path += `?${query}`;
     }
+    if (nextPage === "learn" && ["lesson-content", "course-assessment", "lesson-ai-tutor", "lesson-practice"].includes(options.section)) path += `#${options.section}`;
     if (nextPage === "catalog" && options.learningStage) {
       const query = new URLSearchParams({ stage: options.learningStage });
       if (options.subject) query.set("subject", options.subject);
@@ -853,7 +872,7 @@ function App() {
       page === "learn" && resolved === "learn" && Number(nextCourseId) === Number(selectedCourseId);
 
     scrollPositionsRef.current.set(currentPathRef.current, window.scrollY);
-    const nextGraphSelection = { view: options.view || "path", pathId: options.pathId || null };
+    const nextGraphSelection = { view: options.view || "path", pathId: options.pathId || null, courseId: options.courseId || null, lessonId: options.lessonId || null, topicId: options.topicId || null, mode: options.mode || null, categoryId: options.categoryId || null, directionId: options.directionId || null, learningStage: options.learningStage || null };
     const nextPath = updateBrowserHistory(resolved, {
       ...options,
       ...(resolved === "graph" ? { graphSelection: nextGraphSelection } : {})
@@ -872,11 +891,13 @@ function App() {
   useEffect(() => {
     const previousScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
+    const learningSectionHash = page === "learn" && /^#(?:lesson-content|course-assessment|lesson-ai-tutor|lesson-practice|course-learning-start)$/.test(window.location.hash) ? window.location.hash : "";
     currentPathRef.current = updateBrowserHistory(page, {
       replace: true,
       courseId: selectedCourseId,
       lessonId: selectedLessonId
     });
+    if (learningSectionHash) window.history.replaceState(window.history.state, "", `${currentPathRef.current}${learningSectionHash}`);
     const onPopState = (event) => {
       scrollPositionsRef.current.set(currentPathRef.current, window.scrollY);
       const routePage = event.state?.page || pageFromPath(window.location.pathname);
@@ -884,14 +905,21 @@ function App() {
         Number(event.state?.courseId || courseIdFromPath(window.location.pathname) || 0) || null;
       const routeLessonId =
         Number(event.state?.lessonId || lessonIdFromPath(window.location.pathname) || 0) || null;
-      const targetPath = window.location.pathname;
+      const targetPath = window.location.pathname + window.location.search;
       currentPathRef.current = targetPath;
       if (routeCourseId) setSelectedCourseId(routeCourseId);
       if (routeLessonId) setSelectedLessonId(routeLessonId);
       if (routePage === "graph")
         setGraphSelection({
           view: new URLSearchParams(window.location.search).get("view") || "path",
-          pathId: new URLSearchParams(window.location.search).get("pathId")
+          pathId: new URLSearchParams(window.location.search).get("pathId"),
+          courseId: new URLSearchParams(window.location.search).get("courseId"),
+          lessonId: new URLSearchParams(window.location.search).get("lessonId"),
+          topicId: new URLSearchParams(window.location.search).get("topic"),
+          mode: new URLSearchParams(window.location.search).get("mode"),
+          categoryId: new URLSearchParams(window.location.search).get("categoryId"),
+          directionId: new URLSearchParams(window.location.search).get("directionId"),
+          learningStage: new URLSearchParams(window.location.search).get("stage")
         });
       setPageState(defaultPageForUser(user, needsInterestSetup, routePage));
       scheduleScrollRestore(scrollPositionsRef.current.get(targetPath) || 0, true);
@@ -1118,6 +1146,7 @@ function App() {
       )}
       {page === "graph" && (
         <LearningPathGraph key={user?.id} selection={graphSelection} setPage={navigatePage}>
+          <PublicCourseGraph selection={graphSelection} setPage={navigatePage}>
           <KnowledgeGraph
             subject={selectedSubject}
             categoryTree={categoryTree}
@@ -1125,6 +1154,7 @@ function App() {
             setSelectedSubject={setSelectedSubject}
             setPage={navigatePage}
           />
+          </PublicCourseGraph>
         </LearningPathGraph>
       )}
       {page === "course" && (
@@ -1145,7 +1175,7 @@ function App() {
         />
       )}
       {page === "learning" && (
-        <MyLearningPage setPage={navigatePage} setSelectedSubject={setSelectedSubject} />
+        <MyLearningPage user={user} setPage={navigatePage} setSelectedSubject={setSelectedSubject} />
       )}
       {page === "agents" && (
         <AgentsPage user={user} preferences={preferences} setPage={navigatePage} />
@@ -1462,401 +1492,7 @@ function InterestSetupPage({ selected, catalogSubjects, onSave, logout }) {
   );
 }
 
-function StudentHome({
-  user,
-  resources,
-  setResources,
-  resourceMeta,
-  setResourceMeta,
-  preferences,
-  catalogSubjects,
-  categoryTree,
-  platformCategories,
-  setPage,
-  setSelectedSubject
-}) {
-  const [learningStage, setLearningStage] = useState(
-    () => new URLSearchParams(window.location.search).get("stage") || ""
-  );
-  const [query, setQuery] = useState(
-    () => new URLSearchParams(window.location.search).get("subject") || ""
-  );
-  const [filters, setFilters] = useState({ categoryId: "", directionId: "", type: "" });
-  const [confirmedSelection, setConfirmedSelection] = useState(() => ({
-    query: new URLSearchParams(window.location.search).get("subject") || "",
-    categoryId: "",
-    directionId: "",
-    type: ""
-  }));
-  const [filterPath, setFilterPath] = useState([]);
-  const [loadingResources, setLoadingResources] = useState(false);
-  const [resourceError, setResourceError] = useState("");
-  const resourceRequestRef = useRef(0);
-  const searchTimerRef = useRef(null);
-  const submittedQueryRef = useRef("");
-  const lastRequestRef = useRef({ page: 1, selection: confirmedSelection });
-  const normalizedQuery = query.trim().toLowerCase();
-  const tree = categoryTree?.length ? categoryTree : knowledgeCategories;
-  const visibleCatalog = catalogFromCategories(tree, query).map((item) => {
-    const stats = (platformCategories || []).find((category) => category.name === item.name) || {};
-    return { ...item, ...stats, name: item.name, nodes: item.nodes };
-  });
-  const matchedSuggestionGroups = normalizedQuery
-    ? visibleCatalog
-        .map((item) => ({ ...item, nodes: (item.nodes || []).slice(0, 8) }))
-        .filter((item) => item.nodes.length)
-    : [];
-  const updateResource = (id, updates) => {
-    setResources((items) => items.map((item) => (item.id === id ? { ...item, ...updates } : item)));
-  };
-  const displayResources = useMemo(() => {
-    const seen = new Set();
-    return resources.filter((item) => {
-      const key = String(item.id);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [resources]);
-  const loadResources = async (page = 1, selection = confirmedSelection) => {
-    clearTimeout(searchTimerRef.current);
-    const requestId = ++resourceRequestRef.current;
-    submittedQueryRef.current = selection.query;
-    lastRequestRef.current = { page, selection };
-    setLoadingResources(true);
-    setResourceError("");
-    try {
-      const data = await getCourses({
-        pageNum: page,
-        pageSize: resourceMeta?.size || 12,
-        keyword: selection.query,
-        categoryId: selection.categoryId,
-        directionId: selection.directionId,
-        type: selection.type,
-        learningStage: selection.learningStage ?? learningStage
-      });
-      if (requestId !== resourceRequestRef.current) return;
-      setResources(data.list || []);
-      setResourceMeta({
-        page: data.pageNum || page,
-        size: data.pageSize || 12,
-        total: data.total || 0,
-        totalPages: data.totalPages || 1
-      });
-    } catch (error) {
-      if (requestId === resourceRequestRef.current)
-        setResourceError(error?.message || "课程加载失败，请重试");
-    } finally {
-      if (requestId === resourceRequestRef.current) setLoadingResources(false);
-    }
-  };
-  useEffect(() => {
-    loadResources(1);
-    return () => {
-      resourceRequestRef.current += 1;
-      clearTimeout(searchTimerRef.current);
-    };
-  }, []);
-  const confirmSelection = (event) => {
-    event.preventDefault();
-    const selection = { query: query.trim(), ...filters };
-    setConfirmedSelection(selection);
-    loadResources(1, selection);
-    document.getElementById("featured-courses")?.scrollIntoView({ behavior: "smooth" });
-  };
-  const changeFilterPath = (path) => {
-    if (path[2]) setQuery(path[2]);
-    else if (query === filterPath[2]) setQuery("");
-    setFilterPath(path);
-    const category = (platformCategories || []).find((item) => item.name === path[0]);
-    const direction = (category?.directions || []).find((item) => item.name === path[1]);
-    setFilters((current) => ({
-      ...current,
-      categoryId: category?.id || "",
-      directionId: direction?.id || ""
-    }));
-  };
-  useEffect(() => {
-    if (query.trim() === submittedQueryRef.current) return undefined;
-    searchTimerRef.current = setTimeout(() => {
-      const selection = { query: query.trim(), ...filters };
-      setConfirmedSelection(selection);
-      loadResources(1, selection);
-    }, 450);
-    return () => clearTimeout(searchTimerRef.current);
-  }, [query]);
-  const selectCourseTab = (label) => {
-    const selection = { query: label, categoryId: "", directionId: "", type: "" };
-    setQuery(label);
-    setFilterPath([]);
-    setFilters({ categoryId: "", directionId: "", type: "" });
-    setConfirmedSelection(selection);
-    loadResources(1, selection);
-  };
-  const openCatalog = (subject, node) => {
-    const nodeTitle = typeof node === "string" ? node : node?.title;
-    const targetPath =
-      typeof node === "object" && Array.isArray(node.path)
-        ? node.path
-        : findCategoryPath(nodeTitle || subject, tree) || [subject];
-    const targetSubject = targetPath[targetPath.length - 1] || subject;
-    setSelectedSubject(targetSubject);
-    if (nodeTitle && targetSubject === subject) {
-      api("/learning/records", {
-        method: "POST",
-        body: JSON.stringify({ subject: targetSubject, knowledgeNode: nodeTitle, progress: 10 })
-      }).catch(() => {});
-    }
-    setPage("graph", { view: "catalog" });
-  };
-
-  const spotlightCategories = visibleCatalog;
-  const heroSubject = preferences[0] || visibleCatalog[0]?.name || "软件工程";
-  const heroCategory =
-    visibleCatalog.find((item) => item.name === heroSubject) || visibleCatalog[0];
-  const graphPreviewLabels = (heroCategory?.nodes || []).slice(0, 5).map((item) => item.title);
-  const countKnowledgeLeaves = (nodes) => nodes.reduce(
-    (total, node) => total + (node.children?.length ? countKnowledgeLeaves(node.children) : 1), 0
-  );
-  const knowledgeNodeCount = countKnowledgeLeaves(tree);
-
-  return (
-    <main className="content studio-home">
-      <section className="studio-hero" aria-label="知度课堂学习主张">
-        <div className="studio-hero-copy">
-          <span className="studio-kicker">KNOWLEDGE, CONNECTED.</span>
-          <h1>
-            让知识形成结构，
-            <br />
-            让成长<span>看得见。</span>
-          </h1>
-          <p>
-            知度课堂把课程、章节与知识关系放进同一个学习空间。你不只是在观看内容，而是在建立一套可以迁移的能力体系。
-          </p>
-          <form className="studio-search" onSubmit={confirmSelection}>
-            <Search size={19} />
-            <input
-              aria-label="搜索课程或知识点"
-              placeholder="搜索课程、技术方向或知识点"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <button type="submit" disabled={loadingResources}>
-              {loadingResources ? "搜索中" : "开始探索"}
-              <ArrowRight size={16} />
-            </button>
-          </form>
-          <div className="studio-hero-actions">
-            <button onClick={() => openCatalog(heroSubject)}>
-              打开我的智慧图谱
-              <GitBranch size={17} />
-            </button>
-            <button
-              onClick={() =>
-                document.getElementById("featured-courses")?.scrollIntoView({ behavior: "smooth" })
-              }
-            >
-              查看课程目录
-              <ChevronDown size={17} />
-            </button>
-          </div>
-          <div className="studio-metrics">
-            <div>
-              <strong>{platformCategories.length || visibleCatalog.length}</strong>
-              <span>学习领域</span>
-            </div>
-            <div>
-              <strong>{resourceMeta?.total ?? displayResources.length}</strong>
-              <span>系统课程</span>
-            </div>
-            <div>
-              <strong>{knowledgeNodeCount}</strong>
-              <span>知识节点</span>
-            </div>
-          </div>
-        </div>
-
-        <aside className="studio-map-card">
-          <div className="studio-map-head">
-            <div>
-              <span>YOUR LEARNING MAP</span>
-              <strong>{heroSubject} · 能力结构</strong>
-            </div>
-            <button onClick={() => openCatalog(heroSubject)}>
-              展开图谱
-              <ArrowRight size={14} />
-            </button>
-          </div>
-          <div className="studio-map-stage">
-            <span className="studio-map-ring ring-large" />
-            <span className="studio-map-ring ring-small" />
-            <button className="studio-map-node map-root" onClick={() => openCatalog(heroSubject)}>
-              <Brain size={24} />
-              <strong>{heroSubject}</strong>
-              <small>当前主线</small>
-            </button>
-            {graphPreviewLabels.map((label, index) => (
-              <button
-                className={`studio-map-node map-node-${index + 1}`}
-                key={label}
-                onClick={() => openCatalog(heroSubject, { title: label })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="studio-map-foot">
-            <span>
-              <i />
-              正在学习
-            </span>
-            <span>{graphPreviewLabels.length} 个关联方向</span>
-          </div>
-        </aside>
-      </section>
-
-      <LearningPlanSummary user={user} setPage={setPage} />
-      <nav className="studio-discipline-ribbon" aria-label="热门学习领域">
-        {spotlightCategories.map((category, index) => (
-          <button key={category.name} onClick={() => openCatalog(category.name)}>
-            <span>0{index + 1}</span>
-            <strong>{category.name}</strong>
-            <small>
-              {(category.nodes || [])
-                .slice(0, 2)
-                .map((node) => node.title)
-                .join(" · ")}
-            </small>
-            <ArrowRight size={15} />
-          </button>
-        ))}
-      </nav>
-
-      <section className="studio-course-section" id="featured-courses">
-        <div className="studio-section-head">
-          <div>
-            <span className="studio-kicker">CURATED COURSES</span>
-            <h2>从一门好课，进入一个完整领域</h2>
-          </div>
-          <details className="studio-filter-panel">
-            <summary>
-              精确筛选课程
-              <ChevronDown size={15} />
-            </summary>
-            <SearchPanel
-              query={query}
-              onQueryChange={setQuery}
-              tree={tree}
-              filterPath={filterPath}
-              onFilterPathChange={changeFilterPath}
-              type={filters.type}
-              onTypeChange={(type) => setFilters((current) => ({ ...current, type }))}
-              onSubmit={confirmSelection}
-              loading={loadingResources}
-              suggestions={matchedSuggestionGroups}
-              onOpenCatalog={(subject, node) => {
-                if (node?.title) setQuery(node.title);
-                openCatalog(subject, node);
-              }}
-            />
-          </details>
-        </div>
-        <div className="course-stage-filters" role="group" aria-label="课程学习阶段">
-          {[{ code: "", label: "全部阶段" }, ...LEARNING_STAGES].map((stage) => (
-            <button
-              key={stage.code}
-              aria-pressed={learningStage === stage.code}
-              onClick={() => {
-                setLearningStage(stage.code);
-                const selection = { ...confirmedSelection, learningStage: stage.code };
-                setConfirmedSelection(selection);
-                loadResources(1, selection);
-              }}
-            >
-              {stage.label}
-            </button>
-          ))}
-        </div>
-        <div className="studio-course-tabs" role="list" aria-label="课程筛选">
-          {["本周精选", "考研备考", "人工智能", "Java", "前端开发", "云计算"].map(
-            (label, index) => (
-              <button
-                className={confirmedSelection.query === (index ? label : "") ? "active" : ""}
-                key={label}
-                onClick={() => selectCourseTab(index ? label : "")}
-              >
-                {label}
-              </button>
-            )
-          )}
-          <span>
-            {loadingResources
-              ? "正在更新"
-              : `${resourceMeta?.total ?? displayResources.length} 门课程可学`}
-          </span>
-        </div>
-        {resourceError && (
-          <div className="inline-error-state" role="alert">
-            <span>{resourceError}</span>
-            <button
-              type="button"
-              disabled={loadingResources}
-              onClick={() =>
-                loadResources(lastRequestRef.current.page, lastRequestRef.current.selection)
-              }
-            >
-              重新加载
-            </button>
-          </div>
-        )}
-        <section className="resource-grid studio-course-grid">
-          {displayResources.map((item) => (
-            <CourseCard
-              item={item}
-              key={item.id}
-              onUpdate={updateResource}
-              onOpenCourse={(course) => setPage("course", { courseId: course.id })}
-              onOpenGraph={(direction) => {
-                setSelectedSubject(direction);
-                setPage("graph", { view: "catalog" });
-              }}
-            />
-          ))}
-          {!displayResources.length && !loadingResources && !resourceError && (
-            <p className="empty-state-react">暂无匹配课程，可以换个关键词或让教师上传相关资源。</p>
-          )}
-        </section>
-        <div className="pager-row">
-          <button
-            disabled={loadingResources || (resourceMeta?.page || 1) <= 1}
-            onClick={() => loadResources((resourceMeta?.page || 1) - 1)}
-          >
-            上一页
-          </button>
-          <span>
-            {resourceMeta?.page || 1} / {resourceMeta?.totalPages || 1}
-          </span>
-          <button
-            disabled={
-              loadingResources || (resourceMeta?.page || 1) >= (resourceMeta?.totalPages || 1)
-            }
-            onClick={() => loadResources((resourceMeta?.page || 1) + 1)}
-          >
-            下一页
-          </button>
-        </div>
-      </section>
-
-      <LearningWorkbench
-        user={user}
-        subject={heroSubject}
-        branches={graphPreviewLabels}
-        onOpenGraph={openCatalog}
-        setPage={setPage}
-      />
-    </main>
-  );
-}
+const StudentHome = CourseHomePage;
 
 function formatCommunityDate(value) {
   if (!value) return "刚刚";
@@ -2216,7 +1852,7 @@ function CourseDetailPage({
   const openRelatedGraph = () => {
     const subject = course?.directionName || course?.subject || "软件工程";
     setSelectedSubject(subject);
-    setPage("graph", { view: "catalog" });
+    setPage("graph", { view: "path", courseId: course.id });
   };
 
   if (loading) {
@@ -2258,7 +1894,6 @@ function CourseDetailPage({
                 <i />
                 {course.directionName || course.subject}
               </div>
-              <span className="course-status-badge">系统课程 · 持续更新</span>
               <h1>{course.title}</h1>
               <p>
                 {course.description ||
@@ -2292,11 +1927,6 @@ function CourseDetailPage({
                   <small>{course.directionName || course.subject} 课程讲师</small>
                 </div>
               </div>
-              <CourseLearningHighlights
-                chapters={chapters}
-                onOpenLesson={openLearning}
-                disabled={loading || !!busyAction}
-              />
             </div>
             <aside className="course-enroll-card">
               <button
@@ -2330,14 +1960,6 @@ function CourseDetailPage({
                 <p>
                   <CheckCircle2 size={15} />
                   包含 {chapters.length} 章、{totalLessons} 节内容
-                </p>
-                <p>
-                  <CheckCircle2 size={15} />
-                  课程图谱与章节同步关联
-                </p>
-                <p>
-                  <CheckCircle2 size={15} />
-                  学习记录永久保留
                 </p>
                 <CourseArtworkCredit />
               </div>
@@ -2477,18 +2099,6 @@ function CourseDetailPage({
 
           {activeTab === "chapters" && (
             <>
-              <section className="course-overview-card">
-                <span className="studio-kicker">COURSE OUTCOME</span>
-                <h2>完成课程后，你将建立这些能力</h2>
-                <div className="course-outcomes">
-                  {knowledgeNodes.slice(0, 6).map((node, index) => (
-                    <span key={node.id || node.name || index}>
-                      <CheckCircle2 size={16} />
-                      {node.name || node.title}
-                    </span>
-                  ))}
-                </div>
-              </section>
               <div className="course-section-heading">
                 <div>
                   <span className="studio-kicker">CURRICULUM</span>
@@ -2776,46 +2386,7 @@ function CourseDetailPage({
           )}
 
           {activeTab === "graph" && (
-            <section className="course-graph-panel">
-              <div className="course-section-heading">
-                <div>
-                  <span className="studio-kicker">RELATED KNOWLEDGE GRAPH</span>
-                  <h2>与本课程相关的知识图谱</h2>
-                </div>
-                <button onClick={openRelatedGraph}>
-                  进入完整图谱
-                  <ArrowRight size={15} />
-                </button>
-              </div>
-              <p>图谱将课程章节放回完整知识体系中，帮助你确认前置能力、当前重点与后续方向。</p>
-              <div className="course-graph-stage">
-                <span className="course-graph-orbit orbit-a" />
-                <span className="course-graph-orbit orbit-b" />
-                <button className="course-graph-root" onClick={openRelatedGraph}>
-                  <GitBranch size={24} />
-                  <strong>{course.directionName || course.subject}</strong>
-                  <small>课程主线</small>
-                </button>
-                {knowledgeNodes.slice(0, 8).map((node, index) => (
-                  <button
-                    className={`course-graph-node course-graph-node-${index + 1}`}
-                    key={node.id || node.name || index}
-                    onClick={openRelatedGraph}
-                  >
-                    {node.name || node.title}
-                  </button>
-                ))}
-              </div>
-              <div className="course-graph-insight">
-                <Sparkles size={20} />
-                <div>
-                  <strong>学习建议</strong>
-                  <p>
-                    优先完成前两个知识节点，再进入工程化实践章节，可以减少概念跳跃带来的理解负担。
-                  </p>
-                </div>
-              </div>
-            </section>
+            <CourseKnowledgeBridge courseId={course.id} setPage={setPage} expanded />
           )}
         </div>
 
@@ -3692,7 +3263,7 @@ function KnowledgeGraph({ subject, categoryTree, setSelectedSubject, setPage }) 
               : `${activeProgress.completedCount}/${activeProgress.total} 个知识点完成`}
           </span>
         </div>
-        <p className="knowledge-progress-hint">进入课程学习后自动更新，达到 100% 时标绿。</p>
+        <p className="knowledge-progress-hint">进入课程学习后自动更新，达到 100% 时显示已完成标记。</p>
         {progressError && (
           <div className="inline-error-state" role="alert">
             {progressError}
@@ -3765,7 +3336,7 @@ function KnowledgeGraph({ subject, categoryTree, setSelectedSubject, setPage }) 
   );
 }
 
-function MyLearningPage({ setPage, setSelectedSubject }) {
+function MyLearningPage({ user, setPage, setSelectedSubject }) {
   const [learning, setLearning] = useState({
     summary: {},
     subjectProgress: [],
@@ -3877,6 +3448,8 @@ function MyLearningPage({ setPage, setSelectedSubject }) {
           {learning.resume ? `继续：${learning.resume.lessonTitle}` : "选择课程开始学习"}
         </button>
       </div>
+
+      {user?.role === "student" && <details className="learning-plan-disclosure"><summary>我的学习计划</summary><LearningPlanSummary user={user} setPage={setPage} /></details>}
 
       {learningError && (
         <div className="inline-error-state" role="alert">
@@ -4135,226 +3708,7 @@ function formatLearningDate(value) {
   return String(value).replace("T", " ").slice(0, 19);
 }
 
-function AgentsPage({ user, preferences, setPage }) {
-  const { outputs, busyAgents, reportsVersion, runAnalysis } = useAgentAnalysis(user);
-  const [reports, setReports] = useState([]);
-  const [reportsLoading, setReportsLoading] = useState(true);
-  const [reportsError, setReportsError] = useState("");
-  const [reportAction, setReportAction] = useState("");
-  const agents = [
-    {
-      id: "guide",
-      title: "课程诊断",
-      icon: Wand2,
-      desc: "分析学习行为，推荐需要补强的课程与知识点。"
-    },
-    {
-      id: "analysis",
-      title: "学习分析报告",
-      icon: FileText,
-      desc: "生成 Word 学习分析报告，指出问题和改进建议。"
-    },
-    {
-      id: "path",
-      title: "学习路径分析",
-      icon: Route,
-      desc: "结合掌握程度生成适合当前阶段的学习路径。"
-    },
-    {
-      id: "recommend",
-      title: "学习资源分析",
-      icon: Sparkles,
-      desc: "根据学习记录和偏好推荐视频、资料与课程。"
-    }
-  ];
-  const loadReports = async () => {
-    setReportsLoading(true);
-    setReportsError("");
-    try {
-      const data = await api("/agents/reports");
-      setReports(data.reports || []);
-    } catch (error) {
-      setReportsError(error?.message || "报告历史加载失败，请稍后重试");
-    } finally {
-      setReportsLoading(false);
-    }
-  };
-  const runAgent = (id) =>
-    runAnalysis(id, () =>
-      api(`/agents/${id}`, {
-        method: "POST",
-        body: JSON.stringify({ preferences }),
-        timeout: 150000
-      })
-    );
-  const deleteReport = async (id) => {
-    if (!id || reportAction) return;
-    setReportAction(`delete-${id}`);
-    setReportsError("");
-    try {
-      await api(`/agents/reports/${id}`, { method: "DELETE" });
-      await loadReports();
-    } catch (error) {
-      setReportsError(error?.message || "报告删除失败，请稍后重试");
-      handleActionError(error, "报告删除失败");
-    } finally {
-      setReportAction("");
-    }
-  };
-  const downloadReport = async (report) => {
-    if (!report?.id || reportAction) return;
-    setReportAction(`download-${report.id}`);
-    setReportsError("");
-    try {
-      const rawUrl =
-        report.downloadUrl ||
-        report.downloadurl ||
-        report.reportUrl ||
-        report.reporturl ||
-        `/agents/reports/${report.id}/download`;
-      const downloadUrl = rawUrl.startsWith("/api/") ? rawUrl.slice(4) : rawUrl;
-      if (!downloadUrl.startsWith("/agents/reports/")) throw new Error("报告下载地址无效");
-      const blob = await api(downloadUrl, { responseType: "blob" });
-      if (!(blob instanceof Blob) || !blob.size) throw new Error("下载的报告文件为空");
-      const suggestedName = report.fileName || report.filename || `学习分析报告-${report.id}.docx`;
-      const fileName = String(suggestedName).replace(/[\\/:*?"<>|]/g, "_");
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
-    } catch (error) {
-      setReportsError(error?.message || "报告下载失败，请稍后重试");
-      handleActionError(error, "报告下载失败");
-    } finally {
-      setReportAction("");
-    }
-  };
-  useEffect(() => {
-    loadReports();
-  }, [reportsVersion]);
-  return (
-    <main className="content">
-      <div className="page-title compact">
-        <span className="eyebrow">学习分析</span>
-        <h1>把学习记录转化为下一步行动</h1>
-      </div>
-      <section className="agent-grid">
-        {agents.map((agent) => {
-          const Icon = agent.icon;
-          return (
-            <article
-              className="agent-card"
-              key={agent.id}
-              aria-busy={Boolean(busyAgents[agent.id])}
-            >
-              <Icon size={28} />
-              <h3>{agent.title}</h3>
-              <p>{agent.desc}</p>
-              <button disabled={Boolean(busyAgents[agent.id])} onClick={() => runAgent(agent.id)}>
-                {busyAgents[agent.id] ? "分析中..." : "开始分析"}
-              </button>
-              <div className="agent-response-slot">
-                {busyAgents[agent.id] && (
-                  <GenerationStatus
-                    className="analysis-thinking"
-                    label="正在整理学习分析"
-                    detail="分析正在进行，可切换其他页面，返回后查看结果。"
-                  />
-                )}
-                {!busyAgents[agent.id] && !outputs[agent.id] && (
-                  <p className="agent-response-empty">分析结果将显示在这里</p>
-                )}
-                {!busyAgents[agent.id] && outputs[agent.id] && (
-                  <div
-                    className={`agent-output${outputs[agent.id].error ? " error" : ""}`}
-                    role={outputs[agent.id].error ? "alert" : undefined}
-                  >
-                    {outputs[agent.id].text}
-                    {outputs[agent.id].learningPath && (
-                      <div className="agent-path-action">
-                        <p>
-                          {outputs[agent.id].learningPath.neo4jSynced
-                            ? "个人路径已生成并写入 Neo4j。"
-                            : "个人路径已保存，Neo4j 恢复后可同步。"}
-                        </p>
-                        <button
-                          onClick={() =>
-                            setPage("graph", { pathId: outputs[agent.id].learningPath.pathId })
-                          }
-                        >
-                          查看我的路径图谱
-                          <GitBranch size={16} />
-                        </button>
-                      </div>
-                    )}
-                    {!outputs[agent.id].error && outputs[agent.id].model && (
-                      <small>
-                        由 {outputs[agent.id].model} 生成 · 调用 {outputs[agent.id].tools.length}{" "}
-                        个工具
-                      </small>
-                    )}
-                    {!outputs[agent.id].error && outputs[agent.id].tools.length > 0 && (
-                      <div className="agent-evidence">
-                        <span>工具：{outputs[agent.id].tools.map(agentToolLabel).join("、")}</span>
-                        <span>
-                          依据：{outputs[agent.id].sources.length} 项
-                          {outputs[agent.id].graphUsed ? "（含知识图谱）" : ""}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </section>
-      <section className="analytics-panel report-history">
-        <div className="panel-head">
-          <div>
-            <span className="eyebrow">报告历史</span>
-            <h3>已生成的学习分析报告</h3>
-          </div>
-          <FileText size={22} />
-        </div>
-        <div className="report-list">
-          {reportsError && (
-            <div className="inline-error-state" role="alert">
-              <span>{reportsError}</span>
-              <button type="button" onClick={loadReports} disabled={reportsLoading}>
-                {reportsLoading ? "重试中..." : "重新加载"}
-              </button>
-            </div>
-          )}
-          {reportsLoading && <p className="muted">正在加载报告历史...</p>}
-          {reports.map((report) => (
-            <div className="report-row" key={report.id}>
-              <div>
-                <strong>{report.outputResult || report.outputresult || "学习分析报告"}</strong>
-                <span>{String(report.createdAt || report.createdat || "").replace("T", " ")}</span>
-              </div>
-              <div className="report-actions">
-                <button disabled={Boolean(reportAction)} onClick={() => downloadReport(report)}>
-                  {reportAction === `download-${report.id}` ? "下载中..." : "下载"}
-                </button>
-                <button disabled={Boolean(reportAction)} onClick={() => deleteReport(report.id)}>
-                  {reportAction === `delete-${report.id}` ? "删除中..." : "删除"}
-                </button>
-              </div>
-            </div>
-          ))}
-          {!reportsLoading && !reportsError && !reports.length && (
-            <p className="muted">暂无报告，运行“学习分析报告”后会出现在这里。</p>
-          )}
-        </div>
-      </section>
-    </main>
-  );
-}
+const AgentsPage = MonitoringPage;
 
 function agentToolLabel(tool) {
   const labels = {
@@ -4396,6 +3750,7 @@ function MessagesPage({ user, setPage }) {
         unreadCount: Number(result.unreadCount || 0)
       };
       setData(nextData);
+      window.dispatchEvent(new Event("learning:messages-changed"));
       setSelectedContactId((current) => {
         if (current && nextData.contacts.some((contact) => Number(contact.id) === Number(current)))
           return current;
@@ -4423,6 +3778,7 @@ function MessagesPage({ user, setPage }) {
         method: "POST",
         body: JSON.stringify({ senderId: contact.id })
       });
+      window.dispatchEvent(new Event("learning:messages-changed"));
       setData((current) => ({
         ...current,
         unreadCount: Math.max(0, current.unreadCount - Number(field(contact, "unreadCount") || 0)),
@@ -4492,7 +3848,7 @@ function MessagesPage({ user, setPage }) {
       <section className="message-center-hero">
         <div>
           <span className="studio-kicker">MESSAGES & REPLIES</span>
-          <h1>消息中心</h1>
+          <h1>师生互动</h1>
           <p>集中查看课程回复、学生反馈，并与平台中的老师或同学直接交流。</p>
         </div>
         <div className="message-summary">

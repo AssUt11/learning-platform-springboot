@@ -28,6 +28,8 @@ public class PracticeSchemaInitializer {
               lesson_id bigint not null,
               difficulty varchar(20) not null,
               practice_scope varchar(20) not null default 'lesson',
+              assessment_chapter_id bigint null,
+              assessment_mode varchar(20) not null default 'adaptive',
               questions_json mediumtext not null,
               answers_json text null,
               score int null,
@@ -49,5 +51,16 @@ public class PracticeSchemaInitializer {
         if (scopeColumn == null || scopeColumn == 0) jdbc.execute(
             "alter table ai_practice_sessions add column practice_scope varchar(20) not null default 'lesson', add index idx_practice_course_scope(user_id,course_id,practice_scope,id)"
         );
+        ensureColumn(jdbc, "ai_practice_sessions", "assessment_chapter_id", "bigint null");
+        ensureColumn(jdbc, "ai_practice_sessions", "assessment_mode", "varchar(20) not null default 'adaptive'");
+    }
+
+    static void ensureColumn(JdbcTemplate jdbc, String table, String name, String declaration) {
+        Boolean exists = jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>) connection -> {
+            try (var columns = connection.getMetaData().getColumns(connection.getCatalog(), null, table, name)) {
+                return columns.next();
+            }
+        });
+        if (!Boolean.TRUE.equals(exists)) jdbc.execute("alter table " + table + " add column " + name + " " + declaration);
     }
 }

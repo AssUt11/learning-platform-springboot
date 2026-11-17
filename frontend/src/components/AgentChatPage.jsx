@@ -20,6 +20,7 @@ import {
 import { isAuthExpiredError, notifyUnauthorized } from "../utils/auth";
 import InkResponse from "./InkResponse";
 import useTranscriptScroll from "../utils/useTranscriptScroll";
+import AIModelSelector from "./AIModelSelector";
 
 const suggestions = [
   "帮我解释一个难懂的知识点",
@@ -36,6 +37,7 @@ export default function AgentChatPage({ user, active }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [connection, setConnection] = useState(null);
+  const [modelStatus, setModelStatus] = useState(null);
   const initialized = useRef(false);
   const mounted = useRef(true);
   const running = useRef(false);
@@ -132,7 +134,7 @@ export default function AgentChatPage({ user, active }) {
   const send = async (event) => {
     event.preventDefault();
     const question = input.trim();
-    if (!question || running.current || loading) return;
+    if (!question || running.current || loading || modelStatus?.available === false) return;
     running.current = true;
     complete.current = false;
     cancelled.current = false;
@@ -214,12 +216,16 @@ export default function AgentChatPage({ user, active }) {
     }
   };
 
+  const activeConnection = modelStatus ? { available: modelStatus.available, model: modelStatus.label, message: modelStatus.reason } : connection;
   return (
     <main className="agent-chat-page content">
       <div className="agent-chat-title">
+        <div>
         <span className="eyebrow">你的学习搭档</span>
-        <h1>Agent 对话</h1>
-        <p>和微调模型聊问题、理思路，让每一次追问都有回应。</p>
+        <h1>AI伴学</h1>
+        <p>从一个具体问题开始，逐步理解知识、例题与学习方法。</p>
+        </div>
+        <AIModelSelector user={user} disabled={streaming} onStatusChange={setModelStatus} />
       </div>
       <div className="agent-chat-workspace">
         <aside className="agent-chat-sidebar" aria-label="历史对话">
@@ -258,27 +264,27 @@ export default function AgentChatPage({ user, active }) {
           <div className="agent-chat-model">
             <Sparkles size={17} />
             <div>
-              <strong>知度课堂微调模型</strong>
-              <span>{connection?.model || "LLaMA-Factory"}</span>
+              <strong>知度课堂 · AI伴学</strong>
+              <span>{activeConnection?.model || "正在读取模型"}</span>
             </div>
           </div>
         </aside>
-        <section className="agent-chat-main" aria-label="Agent 对话窗口">
+        <section className="agent-chat-main" aria-label="AI伴学窗口">
           <header>
             <div className="agent-chat-avatar">
               <Bot size={23} />
             </div>
             <div>
-              <strong>知度 Agent</strong>
+              <strong>AI伴学</strong>
               <span>可以连续追问，也可以从一个新问题开始</span>
             </div>
-            <small className={connection?.available ? "online" : ""}>
-              {connection?.available ? (
+            <small className={activeConnection?.available ? "online" : ""}>
+              {activeConnection?.available ? (
                 <>
                   <Check size={13} />
-                  已连接微调模型
+                  服务已就绪
                 </>
-              ) : connection ? (
+              ) : activeConnection ? (
                 "模型未连接"
               ) : (
                 "正在检查连接"
@@ -306,7 +312,7 @@ export default function AgentChatPage({ user, active }) {
                       {message.role === "assistant" ? <Bot size={19} /> : <UserRound size={19} />}
                     </div>
                     <section>
-                      <strong>{message.role === "assistant" ? "知度 Agent" : "我"}</strong>
+                      <strong>{message.role === "assistant" ? "AI伴学" : "我"}</strong>
                       {message.role === "assistant" ? (
                         <InkResponse
                           content={message.content}
@@ -353,9 +359,9 @@ export default function AgentChatPage({ user, active }) {
             </div>
           </div>
           <div className="agent-chat-compose">
-            {(error || (connection && !connection.available)) && (
+            {(error || (activeConnection && !activeConnection.available)) && (
               <p className="agent-chat-error" role="alert">
-                {error || connection.message || "模型服务暂不可用。"}
+                {error || activeConnection.message || "模型服务暂不可用。"}
               </p>
             )}
             <form onSubmit={send}>
@@ -381,7 +387,7 @@ export default function AgentChatPage({ user, active }) {
                     停止生成
                   </button>
                 ) : (
-                  <button type="submit" disabled={!input.trim() || loading}>
+                  <button type="submit" disabled={!input.trim() || loading || modelStatus?.available === false}>
                     <Send size={16} />
                     发送
                   </button>

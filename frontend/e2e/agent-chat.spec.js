@@ -76,14 +76,14 @@ async function setup(page, { role = "student", holdFirst = false, failFirst = fa
 }
 
 for (const role of ["student", "teacher"]) {
-  test(`${role} 导航在消息后显示 Agent 对话，可填写建议问题`, async ({ page }) => {
+  test(`${role} 导航在消息后显示 AI伴学，可填写建议问题`, async ({ page }) => {
     await setup(page, { role });
     const labels = await page
       .getByRole("navigation", { name: "主导航" })
       .getByRole("button")
       .allTextContents();
-    expect(labels[labels.indexOf("消息") + 1]).toBe("Agent 对话");
-    await expect(page.getByRole("heading", { name: "Agent 对话", exact: true })).toBeVisible();
+    expect(labels[labels.indexOf("师生互动") + 1]).toBe("AI伴学");
+    await expect(page.getByRole("heading", { name: "AI伴学", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "如何制定一周学习计划？" }).click();
     await expect(page.getByRole("textbox", { name: "发送给 Agent 的问题" })).toHaveValue(
       "如何制定一周学习计划？"
@@ -100,7 +100,7 @@ test("独立聊天流式回答、切页继续、多轮追问、历史和刷新�
   const nav = page.getByRole("navigation", { name: "主导航" });
   await nav.getByRole("button", { name: "首页", exact: true }).click();
   await state.release();
-  await nav.getByRole("button", { name: "Agent 对话", exact: true }).click();
+  await nav.getByRole("button", { name: "AI伴学", exact: true }).click();
   await expect(page.locator(".agent-chat-message.assistant")).toContainText("这是第一轮的回答。");
   await expect(input).toBeEnabled();
   await input.fill("请接着举一个例子。");

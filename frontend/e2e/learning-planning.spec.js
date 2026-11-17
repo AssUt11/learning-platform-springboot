@@ -196,10 +196,14 @@ test("首次进入首页前显示五问选项，预览确认后才采用路径�
   await page.screenshot({ path: testInfo.outputPath("planning-preview.png"), fullPage: true });
   await page.getByRole("button", { name: "采用路径并进入首页", exact: true }).click();
   await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole("region", { name: "我的学习计划" })).toHaveCount(0);
+  await page.getByRole("button", { name: "我的学习", exact: true }).click();
+  await page.locator(".learning-plan-disclosure > summary").click();
   await expect(page.getByRole("region", { name: "我的学习计划" })).toContainText("Java基础入门");
   expect(state.adopted).toBe(1);
   await page.reload();
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page).toHaveURL(/\/learning$/);
+  await page.locator(".learning-plan-disclosure > summary").click();
   await expect(page.getByRole("region", { name: "我的学习计划" })).toContainText("Java基础入门");
 });
 
@@ -264,7 +268,7 @@ test("课程按基础、中期、进阶筛选并显示对应标签", async ({ pa
 
 test("方向图谱显示三个阶段分组，筛选后只显示相应知识点", async ({ page }, testInfo) => {
   await setup(page, { firstTime: false });
-  await page.goto("/graph?view=catalog");
+  await page.goto("/graph?view=catalog&mode=knowledge");
   await expect(page.locator(".graph-node.stage-node")).toHaveCount(3);
   await page
     .getByRole("group", { name: "图谱学习阶段" })

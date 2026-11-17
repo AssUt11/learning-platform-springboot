@@ -130,7 +130,7 @@ test("学生收藏、笔记、评价、课时切换和继续学习的真实接�
     await page.getByPlaceholder("name@example.com").fill(emails[1]);
     await page.getByPlaceholder("请输入密码").fill(password);
     await page.getByRole("button", { name: "登录系统" }).click();
-    await expect(page.getByRole("heading", { name: /让知识形成结构/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "课程中心" })).toBeVisible();
     const card = page.locator(".resource-card").filter({ hasText: `${prefix} Java学习课程` });
     await card.getByRole("button", { name: "收藏课程", exact: true }).click();
     await expect(card.getByRole("button", { name: "取消收藏", exact: true })).toBeVisible();

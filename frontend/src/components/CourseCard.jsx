@@ -4,7 +4,7 @@ import request from "../utils/request";
 import { handleActionError } from "../utils/auth";
 import { inferLearningStage, stageLabel } from "../utils/learningStages";
 import { buildResourceTextContent } from "../utils/format";
-import { CourseVideoPreview } from "./CourseVideo";
+import CourseCardPreview from "./CourseCardPreview";
 import CourseCover from "./CourseCover";
 
 export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse }) {
@@ -37,14 +37,13 @@ export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse }
   return (
     <article className="resource-card">
       <button
-        className={`course-cover course-cover-button course-cover-artwork${item.type === "video" && item.fileUrl ? " has-video" : ""}`}
+        className={`course-cover course-cover-button course-cover-artwork${item.type === "video" && (item.fileUrl || item.previewLessonId) ? " has-video" : ""}`}
         onClick={() => onOpenCourse?.(item)}
         aria-label={`查看课程：${item.title}`}
       >
         <CourseCover item={item} />
-        {item.type === "video" && item.fileUrl && (
-          <CourseVideoPreview src={item.fileUrl} title={item.title} />
-        )}
+        {item.type === "video" && (item.fileUrl || item.previewLessonId) && <CourseCardPreview item={item} />}
+        <span className="course-cover-duration">{item.chapterCount != null ? `${item.chapterCount} 章 · ` : ""}{item.lessonCount != null ? `${item.lessonCount} 课时` : item.minutes != null ? `${item.minutes} 分钟` : "课程内容"}</span>
       </button>
       <div className="course-card-body">
         <div className="course-level-row">
