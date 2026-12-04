@@ -1,3 +1,4 @@
+import { modelDisplayName } from "../utils/aiModels";
 import { useEffect, useRef, useState } from "react";
 import { Brain, CheckCircle2, RefreshCcw } from "lucide-react";
 import request from "../utils/request";
@@ -217,7 +218,7 @@ export default function PracticePanel({ courseId, lessonId, setPage, courseAsses
           <button type="button" disabled={Boolean(busy)} onClick={() => setLoadVersion(value => value + 1)}>重新读取</button>
         </div>
       )}
-      {courseAssessment && generation?.status === "failed" && <div className="inline-error-state" role="alert"><span>{generation.error}已通过校验 {generation.completedQuestions}/{generation.questionCount} 题，整套完成后开放作答。续生成沿用 {generation.model}；更换模型可重新生成整套。</span><button type="button" disabled={Boolean(busy) || (modelStatus?.id === generation.modelId && modelStatus?.available === false)} onClick={() => perform("retry")}>继续生成剩余题目</button></div>}
+      {courseAssessment && generation?.status === "failed" && <div className="inline-error-state" role="alert"><span>{generation.error}已通过校验 {generation.completedQuestions}/{generation.questionCount} 题，整套完成后开放作答。续生成沿用 {modelDisplayName(generation.model)}；更换模型可重新生成整套。</span><button type="button" disabled={Boolean(busy) || (modelStatus?.id === generation.modelId && modelStatus?.available === false)} onClick={() => perform("retry")}>继续生成剩余题目</button></div>}
       {courseAssessment && generating && generation && <div className="assessment-generation-progress" role="status"><div><strong>已校验 {generation.completedQuestions}/{generation.questionCount} 题</strong><span>本次模型：{generation.model}</span></div><progress aria-label="课程测试生成进度" value={generation.completedQuestions} max={generation.questionCount} /><p>后台正在生成整套题目，可离开页面后再回来查看。</p></div>}
       {(busy === "generate" || generating) && !(courseAssessment && generating && generation) && (
         <GenerationStatus

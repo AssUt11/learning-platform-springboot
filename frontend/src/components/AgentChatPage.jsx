@@ -1,3 +1,4 @@
+import { modelDisplayName } from "../utils/aiModels";
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -247,8 +248,8 @@ export default function AgentChatPage({ user, active }) {
               >
                 <MessageSquare size={17} />
                 <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.preview || "继续这段对话"}</small>
+                  <strong>{item.title?.replace(/^【(?:长期|短期)学习演示】\s*/, "")}</strong>
+                  <small>{/^【(?:长期|短期)学习演示】/.test(item.title) && <span className="conversation-demo-label">演示记录 · </span>}{item.preview || "继续这段对话"}</small>
                 </span>
                 <ChevronRight size={14} />
               </button>
@@ -265,7 +266,7 @@ export default function AgentChatPage({ user, active }) {
             <Sparkles size={17} />
             <div>
               <strong>知度课堂 · AI伴学</strong>
-              <span>{activeConnection?.model || "正在读取模型"}</span>
+              <span>{activeConnection?.model ? modelDisplayName(activeConnection.model) : "正在读取学习助手"}</span>
             </div>
           </div>
         </aside>

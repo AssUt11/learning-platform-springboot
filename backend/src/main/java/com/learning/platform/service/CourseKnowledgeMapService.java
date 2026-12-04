@@ -158,7 +158,9 @@ public class CourseKnowledgeMapService {
             displayedCourses.addAll(ids(topic, "courseIds"));
         }
         List<Map<String, Object>> courses = new ArrayList<>();
-        for (long courseId : displayedCourses) {
+        // Catalogue order stays fixed; choosing a focus course changes selection, never its card position.
+        for (long courseId : catalog.keySet()) {
+            if (!displayedCourses.contains(courseId)) continue;
             var source = catalog.get(courseId);
             if (source == null) continue;
             var course = new LinkedHashMap<>(source);

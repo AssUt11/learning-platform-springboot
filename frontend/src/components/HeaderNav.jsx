@@ -1,3 +1,4 @@
+import { prefetchPage } from "../utils/pageModules";
 import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
@@ -165,6 +166,8 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
               type="button"
               key={item.id}
               onClick={() => go(item.id)}
+              onMouseEnter={() => prefetchPage(item.id)}
+              onFocus={() => prefetchPage(item.id)}
               title={item.label}
             >
               <Icon size={18} strokeWidth={1.75} aria-hidden="true" />

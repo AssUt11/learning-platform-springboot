@@ -17,12 +17,21 @@ import org.springframework.stereotype.Service;
 @Service
 public class DemoLoginService {
     private static final Map<String, String> EMAILS = Map.of(
-        "student", "feature-demo-weak@zhidu.local",
+        "student-long", "feature-demo-advanced@zhidu.local",
+        "student-short", "feature-demo-weak@zhidu.local",
         "teacher", "feature-demo-teacher@zhidu.local",
         "admin", "feature-demo-admin@zhidu.local"
     );
     private static final Map<String, String> LABELS = Map.of(
-        "student", "演示学生", "teacher", "演示老师", "admin", "演示管理"
+        "student-long", "长期学习学生", "student-short", "短期学习学生",
+        "teacher", "演示老师", "admin", "演示管理"
+    );
+    private static final Map<String, String> ROLES = Map.of(
+        "student-long", "student", "student-short", "student", "teacher", "teacher", "admin", "admin"
+    );
+    private static final Map<String, String> DESCRIPTIONS = Map.of(
+        "student-long", "半年历史 · 多课程与测验", "student-short", "近期学习 · 基础与复习",
+        "teacher", "课程工作台", "admin", "管理控制台"
     );
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
@@ -43,23 +52,29 @@ public class DemoLoginService {
         if (!allowed(request)) return Map.of("enabled", false, "accounts", List.of());
         Map<String, Map<String, String>> saved = readAccounts();
         List<Map<String, String>> accounts = new ArrayList<>();
-        for (String role : List.of("student", "teacher", "admin")) {
-            Map<String, String> account = saved.get(role);
-            if (valid(role, account) && !user(role, account.get("email")).isEmpty())
-                accounts.add(Map.of("role", role, "label", LABELS.get(role), "email", account.get("email")));
+        for (String identity : List.of("student-long", "student-short", "teacher", "admin")) {
+            Map<String, String> account = account(saved, identity);
+            if (valid(identity, account) && !user(ROLES.get(identity), account.get("email")).isEmpty())
+                accounts.add(Map.of("id", identity, "role", ROLES.get(identity), "label", LABELS.get(identity),
+                    "description", DESCRIPTIONS.get(identity), "email", account.get("email")));
         }
         return Map.of("enabled", !accounts.isEmpty(), "accounts", accounts);
     }
 
     public Map<String, String> credentials(HttpServletRequest request, String role) {
         if (!allowed(request)) throw new BusinessException(404, "演示入口未开启。");
-        if (!EMAILS.containsKey(role)) throw new BusinessException(404, "演示身份不存在。");
-        Map<String, String> account = readAccounts().get(role);
-        if (!valid(role, account)) throw new BusinessException(503, "该演示账号暂不可用，请稍后重试。");
-        var rows = user(role, account.get("email"));
+        String identity = "student".equals(role) ? "student-short" : role;
+        if (!EMAILS.containsKey(identity)) throw new BusinessException(404, "演示身份不存在。");
+        Map<String, String> account = account(readAccounts(), identity);
+        if (!valid(identity, account)) throw new BusinessException(503, "该演示账号暂不可用，请稍后重试。");
+        var rows = user(ROLES.get(identity), account.get("email"));
         if (rows.size() != 1 || !encoder.matches(account.get("password"), String.valueOf(rows.get(0).get("password_hash"))))
             throw new BusinessException(503, "该演示账号暂不可用，请稍后重试。");
         return Map.of("email", account.get("email"), "password", account.get("password"));
+    }
+
+    private Map<String, String> account(Map<String, Map<String, String>> saved, String identity) {
+        return "student-short".equals(identity) && !saved.containsKey(identity) ? saved.get("student") : saved.get(identity);
     }
 
     private List<Map<String, Object>> user(String role, String email) {

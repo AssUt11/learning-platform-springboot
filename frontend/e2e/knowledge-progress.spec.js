@@ -14,6 +14,20 @@ const node = (page, subject, name) =>
     `.graph-stage button[data-knowledge-subject="${subject}"][data-knowledge-name="${name}"]`
   );
 const nav = (page) => page.getByRole("navigation", { name: "主导航" });
+const graphUrl = (subject) => `/graph?view=catalog&mode=knowledge&subject=${encodeURIComponent(subject)}`;
+
+async function selectScope(page, subject) {
+  await page.getByRole("combobox", { name: "课程大类" }).selectOption("软件工程");
+  if (subject === "Java") await page.getByRole("combobox", { name: "学习方向" }).selectOption(subject);
+  await page.getByRole("button", { name: "确认查看" }).click();
+}
+
+async function openKnowledgeView(page, subject = "软件工程") {
+  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
+  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await selectScope(page, subject);
+}
 
 async function setup(
   page,
@@ -82,6 +96,8 @@ async function setup(
       };
       categories.forEach((item) => visit(item));
       data = { source: fallback ? "mysql" : "neo4j", nodes, links, stats: {} };
+    } else if (url.pathname === "/api/knowledge/course-targets") {
+      data = [];
     } else if (url.pathname === "/api/courses/7") {
       data = {
         id: 7,
@@ -144,7 +160,7 @@ async function selectNode(locator) {
 
 test("完成、学习中与未开始有不同颜色，同名知识点按方向隔离", async ({ page }) => {
   await setup(page);
-  await page.goto("/graph?view=catalog&mode=knowledge");
+  await page.goto(graphUrl("软件工程"));
   await expect(node(page, "Java", "集合框架")).toHaveAttribute("data-learning-status", "completed");
   await expect(node(page, "Java", "集合框架")).toHaveCSS("background-color", "rgb(40, 79, 128)");
   await expect(node(page, "Java", "集合框架").locator(".graph-completion-mark")).toBeVisible();
@@ -160,23 +176,22 @@ test("完成、学习中与未开始有不同颜色，同名知识点按方向�
   await expect(page.locator(".graph-toolbar-actions")).toContainText("已完成 1/4");
 });
 
-test("查看或重复点击节点不开始学习，也没有图谱手动完成入口", async ({ page }) => {
+test("重复点击暂无关联课时的节点不会产生学习记录", async ({ page }) => {
   const state = await setup(page, { records: [] });
-  await page.goto("/graph?view=catalog&mode=knowledge");
+  await page.goto(graphUrl("软件工程"));
   const target = node(page, "Java", "JDBC");
   await selectNode(target);
   await selectNode(target);
   await expect(target).toHaveAttribute("data-learning-status", "not-started");
-  await expect(page.locator(".node-detail [role=status]")).toContainText("0%");
+  await expect(page.locator(".knowledge-progress-summary")).toContainText("0%");
   await expect(page.getByRole("button", { name: "标记已完成", exact: true })).toHaveCount(0);
   expect(state.legacyWrites).toEqual([]);
   expect(state.lessonSaves).toEqual([]);
   await nav(page).getByRole("button", { name: "首页", exact: true }).click();
-  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
-  await page.getByRole("button", { name: "公共知识图谱", exact: true }).click();
-  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await openKnowledgeView(page);
   await expect(target).toHaveAttribute("data-learning-status", "not-started");
   await page.reload();
+  await selectScope(page, "软件工程");
   await expect(target).toHaveAttribute("data-learning-status", "not-started");
 });
 
@@ -185,9 +200,7 @@ test("课时达到100%后显示完成标记，刷新和切页后保留", async (
   await page.goto("/learn/7/101");
   await page.getByRole("button", { name: "完成本课", exact: true }).click();
   await expect(page.getByRole("button", { name: "本课时已完成", exact: true })).toBeDisabled();
-  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
-  await page.getByRole("button", { name: "公共知识图谱", exact: true }).click();
-  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await openKnowledgeView(page, "Java");
   await expect(node(page, "Java", "JDBC")).toHaveAttribute("data-learning-status", "completed");
   await expect(node(page, "Java", "集合框架")).toHaveAttribute(
     "data-learning-status",
@@ -195,6 +208,7 @@ test("课时达到100%后显示完成标记，刷新和切页后保留", async (
   );
   await expect(page.locator(".graph-toolbar-actions")).toContainText("已完成 1/2");
   await page.reload();
+  await selectScope(page, "Java");
   await expect(node(page, "Java", "JDBC")).toHaveAttribute("data-learning-status", "completed");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({
@@ -205,7 +219,7 @@ test("课时达到100%后显示完成标记，刷新和切页后保留", async (
 
 test("Neo4j离线使用备用图谱时，完成颜色仍可保存和恢复", async ({ page }) => {
   await setup(page, { fallback: true, initialSubject: "Java" });
-  await page.goto("/graph?view=catalog&mode=knowledge");
+  await page.goto(graphUrl("Java"));
   await expect(page.locator(".graph-source-status")).toContainText("备用数据");
   await expect(node(page, "Java", "集合框架")).toHaveAttribute("data-learning-status", "completed");
   await page.reload();
@@ -219,18 +233,14 @@ test("仅打开课时仍未开始，产生阅读活动后才显示学习中", as
   await page.goto("/learn/7/101");
   await expect(page.locator(".learn-article-copy")).toBeVisible();
   expect(state.lessonSaves).toEqual([]);
-  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
-  await page.getByRole("button", { name: "公共知识图谱", exact: true }).click();
-  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await openKnowledgeView(page, "Java");
   await expect(node(page, "Java", "JDBC")).toHaveAttribute("data-learning-status", "not-started");
   await page.goto("/learn/7/101");
   await page.locator(".learn-article-copy").hover();
   await page.mouse.wheel(0, 80);
   await expect.poll(() => state.lessonProgress).toBeGreaterThan(0);
   expect(state.lessonCompleted).toBe(false);
-  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
-  await page.getByRole("button", { name: "公共知识图谱", exact: true }).click();
-  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await openKnowledgeView(page, "Java");
   await expect(node(page, "Java", "JDBC")).toHaveAttribute("data-learning-status", "in-progress");
   await expect(page.locator(".graph-toolbar-actions")).toContainText("已完成 0/2");
 });
@@ -245,25 +255,21 @@ test("99%仍是学习中，学习保存失败也不会提前标记完成", async
   await page.goto("/learn/7/101");
   await page.getByRole("button", { name: "完成本课", exact: true }).click();
   await expect(page.locator(".learn-notice")).toContainText("课时进度保存失败");
-  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
-  await page.getByRole("button", { name: "公共知识图谱", exact: true }).click();
-  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await openKnowledgeView(page, "Java");
   await expect(node(page, "Java", "JDBC")).toHaveAttribute("data-learning-status", "in-progress");
   await expect(page.locator(".graph-toolbar-actions")).toContainText("已完成 0/2");
 });
 
 test("切换账号不会显示前一个账号的完成颜色", async ({ page }) => {
   await setup(page);
-  await page.goto("/graph?view=catalog&mode=knowledge");
+  await page.goto(graphUrl("软件工程"));
   await expect(node(page, "Java", "集合框架")).toHaveAttribute("data-learning-status", "completed");
   await page.getByRole("button", { name: /图谱测试学生/ }).click();
   await page.getByRole("menuitem", { name: /退出登录/ }).click();
   await page.getByPlaceholder("name@example.com").fill("other@example.com");
   await page.getByPlaceholder("请输入密码").fill("Test-password-2026");
   await page.getByRole("button", { name: "登录系统", exact: true }).click();
-  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
-  await page.getByRole("button", { name: "公共知识图谱", exact: true }).click();
-  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await openKnowledgeView(page);
   await expect(node(page, "Java", "集合框架")).toHaveAttribute(
     "data-learning-status",
     "not-started"
@@ -273,7 +279,7 @@ test("切换账号不会显示前一个账号的完成颜色", async ({ page }) 
 test("进度加载失败显示重试提示，恢复后显示真实完成色", async ({ page }) => {
   const state = await setup(page);
   state.failLoad = true;
-  await page.goto("/graph?view=catalog&mode=knowledge");
+  await page.goto(graphUrl("软件工程"));
   await expect(page.getByRole("alert")).toContainText("进度服务暂不可用");
   await expect(page.locator(".graph-toolbar-actions")).toContainText("进度暂不可用");
   await selectNode(node(page, "Java", "JDBC"));

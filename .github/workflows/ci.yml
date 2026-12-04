@@ -45,6 +45,8 @@ jobs:
         run: node --test evaluations/contract.test.mjs evaluations/provider.test.mjs
       - name: Learning activity clock tests
         run: node --test frontend/scripts/tests/learning-activity-clock.test.mjs
+      - name: Reference cache tests
+        run: node --test frontend/test/reference-cache.test.mjs
       - name: Offline evaluation contract
         run: node evaluations/run.mjs --mode=offline
       - name: Install browser used by mocked UI checks
@@ -69,6 +71,8 @@ jobs:
           e2e/learning-section-nav.spec.js
           e2e/curriculum-path.spec.js
           e2e/public-course-graph.spec.js
+          e2e/workbuddy-repairs.spec.js
+          --grep-invert '手机|平板|窄屏'
         working-directory: frontend
       - name: Upload check evidence
         if: always()

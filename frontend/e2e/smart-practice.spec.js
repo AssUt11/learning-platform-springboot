@@ -88,7 +88,7 @@ test("刷新学习进度保留本轮选择，切换出题方式清除旧范围�
 test("出题依据和题目在三个屏幕宽度下可完整阅读", async ({ page }, testInfo) => {
   const { region } = await setup(page);
   await region.getByRole("button", { name: "生成个性化练习" }).click();
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await region.scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -254,7 +254,7 @@ test("课程按基础、中期、进阶筛选并显示对应标签", async ({ pa
   await page.goto("/home");
   await page
     .getByRole("group", { name: "课程学习阶段" })
-    .getByRole("button", { name: "中期课程", exact: true })
+    .getByRole("button", { name: "中级课程", exact: true })
     .click();
   await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(1);
   await expect(page.locator(".studio-course-grid")).toContainText("JDBC应用");
@@ -268,11 +268,11 @@ test("课程按基础、中期、进阶筛选并显示对应标签", async ({ pa
 
 test("方向图谱显示三个阶段分组，筛选后只显示相应知识点", async ({ page }, testInfo) => {
   await setup(page, { firstTime: false });
-  await page.goto("/graph?view=catalog&mode=knowledge");
+  await page.goto("/graph?view=catalog&mode=knowledge&subject=Java");
   await expect(page.locator(".graph-node.stage-node")).toHaveCount(3);
   await page
     .getByRole("group", { name: "图谱学习阶段" })
-    .getByRole("button", { name: "中期课程", exact: true })
+    .getByRole("button", { name: "中级课程", exact: true })
     .click();
   await expect(page.locator('.graph-node[data-knowledge-name="JDBC"]')).toBeVisible();
   await expect(page.locator('.graph-node[data-knowledge-name="Java基础"]')).toHaveCount(0);

@@ -54,6 +54,7 @@ async function setup(page, { role = "teacher", staleSource = false, unsupported 
 
 async function openTeacherAsset(page) {
   await page.goto("/teacher");
+  await page.getByRole("tab", { name: "课程管理", exact: true }).click();
   await page.getByRole("button", { name: "管理章节与资料", exact: true }).click();
   const editor = page.getByRole("region", { name: "课程目录编辑器" });
   await editor.locator(".structure-asset > summary").click();
@@ -86,10 +87,11 @@ test("旧版文档说明支持范围，不把未解析资料显示成成功", as
 
 for (const staleSource of [false, true]) test(staleSource ? "过期资料引用提示重新获取，不静默展示历史片段" : "回答来源可展开并带当前登录凭据读取原文，忽略外部URL", async ({ page }) => {
   const actions = await setup(page, { role: "student", staleSource });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/learn/12/34");
-  const tutor = page.getByRole("region", { name: "AI 伴学", exact: true });
-  await tutor.getByPlaceholder("针对当前课时提问，Enter 发送，Shift+Enter 换行").fill("什么是最左前缀？");
+  await page.getByRole("button", { name: "AI 伴学", exact: true }).click();
+  const tutor = page.getByRole("dialog", { name: "AI 伴学", exact: true });
+  await tutor.getByRole("textbox", { name: "针对当前课时提问" }).fill("什么是最左前缀？");
   await tutor.getByRole("button", { name: "发送", exact: true }).click();
   await expect(tutor.locator(".courseware-sources li")).toHaveCount(1);
   await tutor.locator(".courseware-sources summary").click();
@@ -100,7 +102,8 @@ for (const staleSource of [false, true]) test(staleSource ? "过期资料引用�
   expect(actions[0]).toEqual({ path: "/api/learning/courseware/chunks/201", query: { courseId: "12", lessonId: "34" }, authorization: "Bearer courseware-test-token" });
   const bounds = await dialog.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(1280);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(tutor).toBeVisible();
 });

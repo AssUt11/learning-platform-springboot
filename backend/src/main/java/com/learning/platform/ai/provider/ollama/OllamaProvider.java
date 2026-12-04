@@ -243,11 +243,10 @@ public class OllamaProvider implements AiModelProvider {
                     "Ollama response too large"
                 );
                 JsonNode json = objectMapper.readTree(bytes);
-                if (
-                    !json.path("done").asBoolean(false) ||
-                    !json.path("message").isObject() ||
-                    "length".equals(json.path("done_reason").asText())
-                ) {
+                if ("length".equals(json.path("done_reason").asText())) {
+                    throw new IllegalStateException("Incomplete Ollama tool response: finish_reason=length");
+                }
+                if (!json.path("done").asBoolean(false) || !json.path("message").isObject()) {
                     throw new IllegalStateException("Incomplete Ollama tool response");
                 }
                 cancellation.throwIfCancelled();

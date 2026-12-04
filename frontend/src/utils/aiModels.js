@@ -16,3 +16,15 @@ export function setSelectedModel(modelId, userId = currentUserId()) {
   window.dispatchEvent(new CustomEvent("ai:model-change", { detail: { userId, modelId } }));
 }
 export function aiModelHeaders() { return { "X-AI-Model": getSelectedModel() }; }
+
+export function modelDisplayName(model) {
+  const label = String(model?.label || model?.model || model || "").trim();
+  if (!label) return "学习助手";
+  // Preserve configured human-readable names, and keep deployment identifiers
+  // out of student-facing controls. API selection still uses the original ID.
+  if (/qwen/i.test(label)) return "通义千问学习助手";
+  if (/deepseek/i.test(label)) return "深度求索学习助手";
+  if (/llama/i.test(label)) return "Llama 学习助手";
+  if (/:|_q\d|q\d[_-]|[0-9]+b[-_]/i.test(label)) return "学习助手";
+  return label;
+}

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, BookOpen, ClipboardCheck, ListChecks, List, MessageCircle, X } from "lucide-react";
+import { ArrowUp, BookOpen, ClipboardCheck, GitBranch, ListChecks, List, X } from "lucide-react";
 import "../course-section-nav.css";
 
 const SECTIONS = [
+  { id: "lesson-knowledge-map", label: "知识图谱", icon: GitBranch },
   { id: "lesson-content", label: "课时内容", icon: BookOpen },
   { id: "course-assessment", label: "课程测试", icon: ClipboardCheck },
-  { id: "lesson-ai-tutor", label: "AI 答疑", icon: MessageCircle },
   { id: "lesson-practice", label: "智能出题", icon: ListChecks }
 ];
 
@@ -14,7 +14,7 @@ function scrollToSection(target, behavior) {
   window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset), behavior });
 }
 
-export default function CourseSectionNav({ scopeKey }) {
+export default function CourseSectionNav({ scopeKey, onExpand }) {
   const [active, setActive] = useState(SECTIONS[0].id);
   const [open, setOpen] = useState(false);
   const root = useRef(null);
@@ -91,8 +91,13 @@ export default function CourseSectionNav({ scopeKey }) {
     setOpen(false);
   };
 
+  const toggleMenu = () => {
+    if (!open) onExpand?.();
+    setOpen(!open);
+  };
+
   return <nav ref={root} className={`learn-section-nav${open ? " is-open" : ""}`} aria-label="学习页快捷导航">
-    <button ref={toggle} className="learn-section-toggle" type="button" aria-expanded={open} aria-controls="learn-section-menu" onClick={() => setOpen(value => !value)}>
+    <button ref={toggle} className="learn-section-toggle" type="button" aria-expanded={open} aria-controls="learn-section-menu" onClick={toggleMenu}>
       {open ? <X size={17} /> : <List size={17} />}页面导航
     </button>
     <div className="learn-section-menu" id="learn-section-menu">

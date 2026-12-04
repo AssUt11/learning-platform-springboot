@@ -1,5 +1,7 @@
 # 圆体网页字体
 
+当前版本使用系统字体。未被页面引用的旧 WOFF2 已移至本地 `.runtime/review-unused-assets/` 备份，不再随网页发布。以下保留历史来源与授权信息。
+
 `zhidu-rounded.woff2` 基于 [ChillRoundM 寒蝉半圆体](https://github.com/Warren2060/ChillRound) 的 `v1.805` 版本，作者 ChillType，按随附 [SIL OFL 1.1](OFL.txt) 分发。
 
 - 来源：`https://raw.githubusercontent.com/Warren2060/ChillRound/v1.805/ChillRound/ChillRoundM.ttf`
@@ -8,4 +10,4 @@
 - 因格式转换属于派生版本，字体内部名称改为 `Zhidu Rounded` / `ZhiduRounded-Regular`，遵守保留字体名条款。
 - 这是 400 字重字体，标题使用浏览器合成粗体。代码区域继续使用等宽字体。
 
-字体随站点本地部署，使用 `font-display: swap` 和本地字体回退；不依赖第三方字体 CDN。
+网页不依赖第三方字体 CDN。

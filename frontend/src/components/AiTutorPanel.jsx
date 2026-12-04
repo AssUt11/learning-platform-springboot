@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, BrainCircuit, Send, Square, ThumbsDown, ThumbsUp, UserRound } from "lucide-react";
+import { Bot, BrainCircuit, Send, Square, ThumbsDown, ThumbsUp, UserRound, X } from "lucide-react";
 import { cancelAiTutorRequest, sendAiTutorFeedback, streamAiTutor } from "../api/aiTutor";
 import InkResponse from "./InkResponse";
 import CoursewareSources from "./CoursewareSources";
 import useTranscriptScroll from "../utils/useTranscriptScroll";
 import AIModelSelector from "./AIModelSelector";
 
-export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTitle, sectionId }) {
+export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTitle, open, onClose }) {
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -19,7 +19,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
   const abortRef = useRef(null);
   const completedRef = useRef(false);
   const requestIdRef = useRef(null);
-  const transcript = useTranscriptScroll();
+  const transcript = useTranscriptScroll(open && messages.length > 0);
 
   useEffect(() => {
     const activeRequest = requestIdRef.current;
@@ -31,6 +31,8 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
     setMessages([]);
     setInput("");
     setError("");
+    setKnowledgeSource("mysql");
+    setFeedback({});
     setStreaming(false);
     setRequestId(null);
     transcript.followLatest();
@@ -177,21 +179,24 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
   };
 
   return (
-    <section id={sectionId} tabIndex={sectionId ? -1 : undefined} className="ai-tutor-panel" aria-label="AI 伴学">
+    <div className="ai-tutor-panel">
       <header className="ai-tutor-head">
-        <div className="ai-tutor-mark">
-          <BrainCircuit size={20} />
-        </div>
+        <BrainCircuit className="ai-tutor-mark" size={20} aria-hidden="true" />
         <div>
-          <strong>AI 伴学</strong>
-          <span>围绕“{lessonTitle || "当前课时"}”答疑</span>
+          <h2>AI 伴学</h2>
+          <span title={lessonTitle}>{lessonTitle || "当前课时"}</span>
         </div>
+        <button className="ai-tutor-dismiss" type="button" aria-label="收起 AI 伴学" onClick={onClose}>
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+
+      <div className="ai-tutor-modelbar">
+        <AIModelSelector compact disabled={streaming} onStatusChange={setModelStatus} />
         <small className={knowledgeSource.includes("neo4j") ? "graph-on" : ""}>
           {knowledgeSource.includes("neo4j") ? "Neo4j 图谱增强" : "课程资料模式"}
         </small>
-      </header>
-
-      <div className="ai-feature-modelbar"><AIModelSelector compact disabled={streaming} onStatusChange={setModelStatus} /></div>
+      </div>
 
       <div
         className="ai-tutor-messages"
@@ -203,7 +208,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
         <div ref={transcript.contentRef}>
           {!messages.length && (
             <div className="ai-tutor-empty">
-              <Bot size={25} />
+              <Bot size={24} aria-hidden="true" />
               <div>
                 <strong>有什么没听懂？</strong>
                 <p>我会结合 {courseTitle || "本课程"} 的当前课时和知识图谱给出提示与例子。</p>
@@ -254,7 +259,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
         </div>
       </div>
 
-      {error && <p className="ai-tutor-error">{error}</p>}
+      {error && <p className="ai-tutor-error" role="alert">{error}</p>}
       <form className="ai-tutor-form" onSubmit={submit}>
         <textarea
           value={input}
@@ -265,7 +270,10 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
               event.currentTarget.form?.requestSubmit();
             }
           }}
-          placeholder="针对当前课时提问，Enter 发送，Shift+Enter 换行"
+          placeholder="针对当前课时提问"
+          aria-label="针对当前课时提问"
+          title="Enter 发送，Shift+Enter 换行"
+          rows={2}
           disabled={streaming}
           maxLength={1000}
         />
@@ -282,9 +290,9 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
         )}
       </form>
       <p className="ai-tutor-disclaimer">
-        AI 内容可能有误，请结合课件和教师讲解判断；AI 不会修改成绩或学习记录。
+        AI 内容可能有误，请结合课件和教师讲解判断。AI 不会修改成绩或学习记录。
       </p>
-    </section>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 /* 全站的颜色、动效与圆角来源；兼容变量让旧模块渐进使用同一套色阶。 */
 :root {
-  --font-ui: "Zhidu Rounded", "YouYuan", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-ui: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --color-ground: #f5f7fb;
   --color-surface: #ffffff;
   --color-section: #f8fafc;

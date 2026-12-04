@@ -3,9 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
     <meta name="theme-color" content="#0f2c25" />
     <meta
       name="description"
@@ -13,10 +10,25 @@
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>知度课堂｜智慧学习平台</title>
-    <script type="module" crossorigin src="/assets/index-vdBi2WVh.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-YGtPZyuT.css">
+    <style>
+      .boot-shell{box-sizing:border-box;max-width:1100px;margin:48px auto;padding:32px;font:16px/1.6 "Microsoft YaHei",sans-serif;color:#142d53}.boot-shell h1{font-size:24px}.boot-shell p{color:#526987}.boot-shell>div{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:28px 0}.boot-shell i{height:140px;background:#edf2f8;border-radius:8px}.boot-shell a{color:#265fe8}
+    </style>
+    <script>
+      let needsHero = location.pathname === "/login" || location.pathname === "/";
+      try { needsHero = needsHero || !localStorage.getItem("learning_token"); } catch {}
+      if (needsHero) {
+        const image = document.createElement("link");
+        image.rel = "preload"; image.as = "image"; image.href = "/campus-learning.jpg"; image.fetchPriority = "high";
+        document.head.appendChild(image);
+      }
+    </script>
+    <script type="module" crossorigin src="/assets/index-CNJ38oI1.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-pBCLV848.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="boot-shell" role="status"><h1>知度课堂</h1><p>正在准备学习空间…</p><div aria-hidden="true"><i></i><i></i><i></i></div><a href="">重新加载页面</a></main>
+    </div>
+    <noscript>请启用浏览器的 JavaScript 后使用知度课堂。</noscript>
   </body>
 </html>

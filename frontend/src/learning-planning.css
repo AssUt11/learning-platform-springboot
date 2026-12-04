@@ -543,22 +543,6 @@
   color: var(--paper-muted, #5f6e83);
   font-size: 13px;
 }
-.home-plan-stages {
-  display: flex;
-  gap: 8px;
-  margin: 20px 0 16px;
-}
-.home-plan-stages > span {
-  font-size: 12px;
-  color: var(--paper-muted, #5f6e83);
-  background: var(--paper-inset, #ebeff3);
-  padding: 8px 12px;
-  border-radius: 8px;
-}
-.home-plan-stages > span.current {
-  background: var(--paper-inset, #ebeff3);
-  color: var(--ui-accent, #426a87);
-}
 .home-plan-next h3 {
   margin: 6px 0;
   font-size: 17px;
@@ -575,6 +559,214 @@
 }
 .home-plan-next > div:last-child {
   flex-shrink: 0;
+}
+/* 学习路径：按路径顺序平铺全部步骤，用虚线和箭头表达先后，不隐藏任何一步。 */
+/* 「我的学习」页是 grid 布局，步骤多时必须允许卡片自身不撑开网格轨道，否则会横向溢出整页。 */
+.learning-plan-disclosure,
+.home-learning-plan {
+  min-width: 0;
+}
+.home-plan-chain-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin: 20px 0 10px;
+}
+.home-plan-chain-head > span {
+  color: var(--paper-ink, #253247);
+  font-size: 13px;
+  font-weight: 600;
+}
+.home-plan-chain-head > small {
+  color: var(--paper-muted, #5f6e83);
+  font-size: 12px;
+}
+.home-plan-chain {
+  display: flex;
+  align-items: stretch;
+  margin: 0 0 20px;
+  padding: 2px 2px 8px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.home-plan-chain > li {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 0;
+  min-width: 190px;
+  max-width: 340px;
+}
+.home-plan-connector {
+  position: relative;
+  flex: 0 0 40px;
+  align-self: center;
+  height: 2px;
+}
+.home-plan-connector::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 1px;
+  right: 10px;
+  border-top: 2px dashed #b3c1d2;
+}
+.home-plan-connector::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid #b3c1d2;
+  border-right: 2px solid #b3c1d2;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.home-learning-plan .home-plan-step {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px 10px;
+  border: 1px solid var(--paper-border, #dce2e8);
+  border-radius: 12px;
+  background: var(--color-surface, #fff);
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.home-learning-plan .home-plan-step:hover {
+  border-color: var(--color-control-border, #b7c5d8);
+}
+.home-learning-plan .home-plan-step:focus-visible {
+  outline: 2px solid var(--color-accent, #2563eb);
+  outline-offset: 2px;
+}
+.home-plan-step-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.home-plan-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--paper-inset, #ebeff3);
+  color: var(--paper-muted, #5f6e83);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+.home-plan-step-top em {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--paper-muted, #5f6e83);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.home-plan-step > strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--paper-ink, #253247);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.home-plan-step-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  font-size: 11px;
+  color: var(--paper-muted, #5f6e83);
+}
+.home-plan-step-percent {
+  font-variant-numeric: tabular-nums;
+}
+.home-plan-step-meter {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--paper-inset, #ebeff3);
+}
+.home-plan-step-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-accent, #2563eb);
+  transition: width 200ms ease;
+}
+.home-learning-plan .home-plan-step.is-done .home-plan-step-index {
+  background: var(--color-success-soft, #edf5f0);
+  color: var(--color-success, #3f6e5c);
+}
+.home-learning-plan .home-plan-step.is-done .home-plan-step-meter > i {
+  background: var(--color-success, #3f6e5c);
+}
+.home-learning-plan .home-plan-step.is-done .home-plan-step-state {
+  color: var(--color-success, #3f6e5c);
+}
+.home-learning-plan .home-plan-step.is-active .home-plan-step-index,
+.home-learning-plan .home-plan-step.is-next .home-plan-step-index {
+  background: var(--color-accent, #2563eb);
+  color: #fff;
+}
+.home-learning-plan .home-plan-step.is-untested .home-plan-step-index {
+  background: var(--color-warning-soft, #fff3e8);
+  color: var(--color-warning, #c2410c);
+}
+.home-learning-plan .home-plan-step.is-untested .home-plan-step-state {
+  color: var(--color-warning, #c2410c);
+}
+.home-learning-plan .home-plan-step.is-alert {
+  border-color: var(--color-danger-border, #efccc9);
+}
+.home-learning-plan .home-plan-step.is-alert .home-plan-step-index {
+  background: var(--color-danger-soft, #fff3f2);
+  color: var(--color-danger, #a52d29);
+}
+.home-learning-plan .home-plan-step.is-alert .home-plan-step-state {
+  color: var(--color-danger, #a52d29);
+}
+.home-learning-plan .home-plan-step.is-alert .home-plan-step-meter > i {
+  background: var(--color-danger, #a52d29);
+}
+.home-learning-plan .home-plan-step.is-next {
+  border-color: var(--color-accent, #2563eb);
+  box-shadow: 0 0 0 3px var(--color-accent-soft, #edf4ff);
+}
+.home-learning-plan .home-plan-step.is-next .home-plan-step-state {
+  color: var(--color-accent, #2563eb);
+  font-weight: 600;
+}
+.home-learning-plan .home-plan-step.is-muted {
+  opacity: 0.62;
+  cursor: default;
 }
 .home-learning-plan .primary-btn {
   background: var(--ui-accent, #426a87);
@@ -696,6 +888,37 @@
     align-items: start;
     flex-direction: column;
   }
+  /* 窄屏改成竖排步骤条：横向滑动会藏住后面的步骤，这里直接全部展开。 */
+  .home-plan-chain {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+  .home-plan-chain > li {
+    flex: none;
+    max-width: none;
+  }
+  .home-plan-connector {
+    flex: 0 0 22px;
+    align-self: flex-start;
+    width: 2px;
+    height: 22px;
+    margin-left: 21px;
+  }
+  .home-plan-connector::before {
+    top: 0;
+    right: auto;
+    bottom: 6px;
+    left: 0;
+    border-top: 0;
+    border-left: 2px dashed var(--color-control-border, #b7c5d8);
+  }
+  .home-plan-connector::after {
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: -3px;
+    transform: rotate(135deg);
+  }
   .graph-stage-filter > span {
     display: none;
   }
@@ -736,9 +959,6 @@
   }
   .home-learning-plan {
     padding: 18px;
-  }
-  .home-plan-stages {
-    flex-wrap: wrap;
   }
 }
 

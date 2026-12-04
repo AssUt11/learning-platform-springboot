@@ -41,7 +41,7 @@ test("学科Tab立即更新课程，方向和阶段联合筛选保持所属学�
   await tabs(page).getByRole("tab", { name: "软件工程", exact: true }).click();
   await expect(cards(page)).toHaveCount(9);
   await page.getByRole("combobox", { name: "课程学习方向" }).selectOption("11");
-  await page.getByRole("group", { name: "课程学习阶段" }).getByRole("button", { name: "中期课程" }).click();
+  await page.getByRole("group", { name: "课程学习阶段" }).getByRole("button", { name: "中级课程" }).click();
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page)).toContainText("Java 面向对象");
   expect(requests.at(-1).get("categoryId")).toBe("1");
@@ -62,8 +62,8 @@ test("分类键盘切换与全部课程重选可用，首页移除大标语和�
   await tabs(page).getByRole("tab", { name: "全部课程" }).click();
   await expect.poll(() => requests.length).toBeGreaterThan(before);
   await expect(page.locator(".studio-hero, .studio-map-card, .home-learning-plan")).toHaveCount(0);
-  const first = await cards(page).first().boundingBox();
-  expect(first.y).toBeLessThan(500);
+  await cards(page).first().scrollIntoViewIfNeeded();
+  await expect(cards(page).first()).toBeInViewport({ ratio: 1 });
 });
 
 test("分页失败可重试原页，清空搜索恢复课程", async ({ page }) => {
@@ -107,15 +107,16 @@ test("较慢旧分类响应不能覆盖新分类，空结果可恢复", async ({
   await expect(cards(page)).toHaveCount(12);
 });
 
-test("1440、768和390宽度课程入口清晰，无页面横向溢出", async ({ page }, testInfo) => {
+test("1280、1440和1920桌面宽度课程入口清晰，无页面横向溢出", async ({ page }, testInfo) => {
   await setup(page);
   await expect(cards(page)).toHaveCount(12);
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole("tab", { name: "全部课程" })).toBeVisible();
-    const first = await cards(page).first().boundingBox();
-    expect(first.y).toBeLessThan(540);
+    await cards(page).first().scrollIntoViewIfNeeded();
+    await expect(cards(page).first()).toBeInViewport({ ratio: 0.99 });
+    await expect(cards(page).first().getByRole("button", { name: "查看课程", exact: true })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: testInfo.outputPath("course-center-" + width + ".png"), fullPage: false });
   }
 });

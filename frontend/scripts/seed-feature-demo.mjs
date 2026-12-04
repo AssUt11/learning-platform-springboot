@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 import { demoAvatar } from './demo-avatar.mjs';
+import { seedStudentDemo } from './seed-student-demo.mjs';
 
 // Explicit, additive demo data. A second run preserves everything the user has done in the demo.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -210,4 +211,5 @@ try {
       console.log(JSON.stringify({ addedAccounts: Object.keys(manifest.accounts).length, addedCourses: manifest.courses.length, publicCourses: manifest.courses.filter(course => course.published).length, mainCourseId: main.id, lessonsPerCourse: manifest.courses.map(course => ({ key: course.key, count: course.lessons.length })), manifest: manifestPath }, null, 2));
     } catch (error) { await db.rollback(); manifest.courses = []; manifest.datasetCreated = false; await saveManifest(); throw error; }
   }
+  if (manifest?.datasetCreated) await seedStudentDemo(db, manifest, { apply, root });
 } finally { await db.end(); }

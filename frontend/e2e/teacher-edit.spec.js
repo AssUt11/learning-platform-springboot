@@ -51,6 +51,7 @@ test("课程列表点击编辑后显示并聚焦表单，可保存和取消编�
     await route.fulfill({ json: { code: 200, data } });
   });
   await page.goto("/teacher");
+  await page.getByRole("tab", { name: "课程管理", exact: true }).click();
   const title = page.getByPlaceholder("课程或资源标题");
   const first = page.locator(".teacher-resource-item").filter({ hasText: "Java基础课程" });
   await first.getByRole("button", { name: "编辑", exact: true }).click();

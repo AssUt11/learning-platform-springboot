@@ -3,15 +3,43 @@ import { expect, test } from "@playwright/test";
 const categories = [
   { id: 1, name: "软件工程", directions: [{ id: 10, name: "Java" }, { id: 11, name: "Python" }, { id: 12, name: "C#" }] },
   { id: 2, name: "人工智能", directions: [{ id: 20, name: "机器学习" }] },
-  ...["大数据", "云计算", "网络安全", "移动与物联网", "考研备考"].map((name, index) => ({ id: index + 3, name, directions: [] }))
+  ...["大数据", "云计算", "网络安全", "移动与物联网", "考研备考"].map((name, index) => ({ id: index + 3, name, directions: name === "考研备考" ? ["考研数学","考研英语","考研政治","计算机408"].map((name,index) => ({id:70+index,name})) : [] }))
 ];
 const courses = [
   ...Array.from({ length: 10 }, (_, index) => ({ id: index + 101, title: index === 0 ? "变量入门" : `Java 基础练习 ${index + 1}`, categoryId: 1, directionId: 10, learningStage: "foundation" })),
   { id: 201, title: "Java 接口实战", categoryId: 1, directionId: 10, learningStage: "intermediate" },
   { id: 301, title: "Java 并发进阶", categoryId: 1, directionId: 10, learningStage: "advanced" },
-  { id: 401, title: "Python 变量入门", categoryId: 1, directionId: 11, learningStage: "foundation" }
+  { id: 401, title: "Python 变量入门", categoryId: 1, directionId: 11, learningStage: "foundation" },
+  { id: 501, title: "高等数学", categoryId: 7, directionId: 70, categoryName: "考研备考", directionName:"考研数学", learningStage:"foundation" },
+  { id: 502, title: "线性代数综合题", categoryId: 7, directionId: 70, categoryName: "考研备考", directionName:"考研数学", learningStage:"advanced" },
+  { id: 503, title: "数据结构与计算机组成", categoryId: 7, directionId: 73, categoryName: "考研备考", directionName:"计算机408", learningStage:"intermediate" }
 ];
 const canvas = page => page.locator(".public-course-canvas");
+
+test("公共目录和 Neo4j 列表可逐级进入，目录请求合并缓存", async ({ page }) => {
+  const state = await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let categoryRequests = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname === "/api/categories") categoryRequests += 1; });
+  await page.goto("/graph?view=catalog");
+  await page.getByRole("button", { name: "列表视图", exact: true }).click();
+  const list = page.getByRole("list", { name: "当前图谱节点" });
+  await list.getByRole("button", { name: /^软件工程/ }).click();
+  await list.getByRole("button", { name: /^Java/ }).click();
+  await list.getByRole("button", { name: /^中级课程/ }).click();
+  await list.getByRole("button", { name: /^Java 接口实战/ }).click();
+  await expect(page).toHaveURL(/\/course\/201$/);
+  expect(categoryRequests).toBe(1);
+  await page.goto("/graph?view=path");
+  await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "Neo4j 知识图谱", exact: true }).click();
+  const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("list", { name: "当前图谱节点" }).getByRole("button", { name: /^软件工程/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("软件工程");
+  await graph.getByRole("button", { name: "图谱视图", exact: true }).click();
+  await expect(graph.locator(".graph-stage")).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
 const center = page => canvas(page).getByRole("heading", { level: 2 });
 const clickNode = (page, name) => canvas(page).getByRole("button", { name: `打开：${name}`, exact: true }).click();
 
@@ -30,7 +58,13 @@ async function setup(page, { failCategories = false, delayedCourses = false } = 
       if (state.failCategories) return route.fulfill({ status: 503, json: { code: 503, message: "分类暂不可用" } });
       data = categories;
     }
-    if (path === "/api/knowledge/categories/tree") data = { categories: [{ label: "软件工程", children: [{ label: "Java", children: [{ label: "变量" }] }] }] };
+    if (path === "/api/knowledge/categories/tree") data = { categories: categories.map(category => ({
+      label: category.name,
+      children: category.directions.map(direction => ({
+        label: direction.name,
+        children: direction.name === "Java" ? [{ label: "变量" }] : []
+      }))
+    })) };
     if (path === "/api/knowledge-graph") { state.knowledgeCalls++; data = { source: "category", nodes: [], links: [] }; }
     if (path === "/api/learning/knowledge-map") data = { version: 1, path: { available: false }, courses: [], availableCourses: [], topics: [], relations: [], recommendation: {}, unmappedSteps: [] };
     if (path === "/api/courses") {
@@ -91,6 +125,47 @@ test("独立总分类按钮、上一级和面包屑都能返回正确层级", as
   await page.getByRole("button", { name: "返回总分类", exact: true }).click();
   await expect(center(page)).toHaveText("知度课程");
   await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+});
+
+test("考研图谱按科目直接展开课程，不出现阶段且兼容旧阶段链接", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/graph?view=catalog");
+  await clickNode(page,"考研备考");
+  await expect(canvas(page).locator("[data-catalog-kind=direction]")).toHaveCount(4);
+  await expect(canvas(page)).toContainText("专业课（408）");
+  await clickNode(page,"数学");
+  await expect(center(page)).toHaveText("数学");
+  await expect(canvas(page).locator("[data-catalog-kind=stage]")).toHaveCount(0);
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(2);
+  expect(state.queries.at(-1)).toMatchObject({categoryId:"7",directionId:"70"});
+  expect(state.queries.at(-1)).not.toHaveProperty("learningStage");
+  await page.goto("/graph?view=catalog&categoryId=7&directionId=70&stage=advanced");
+  await expect(page).not.toHaveURL(/stage=/);
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(2);
+  await page.getByRole("button",{name:"返回上一级",exact:true}).click();
+  await expect(center(page)).toHaveText("考研备考");
+  await clickNode(page,"专业课（408）");
+  await expect(canvas(page).locator("[data-catalog-kind=course]")).toHaveCount(1);
+  await canvas(page).getByRole("button",{name:"进入课程：数据结构与计算机组成",exact:true}).click();
+  await expect(page).toHaveURL(/\/course\/503$/);
+});
+
+test("首页考研按科目筛选，清除先前阶段限制，课程标签显示科目", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/home");
+  await page.getByRole("group",{name:"课程学习阶段"}).getByRole("button",{name:"进阶课程",exact:true}).click();
+  await page.getByRole("tab",{name:"考研备考",exact:true}).click();
+  await expect(page.getByRole("group",{name:"课程学习阶段"})).toHaveCount(0);
+  const subjects=page.getByRole("group",{name:"考研课程科目"});
+  await subjects.getByRole("button",{name:"数学",exact:true}).click();
+  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(2);
+  expect(state.queries.at(-1)).not.toHaveProperty("learningStage");
+  await expect(page.locator(".studio-course-grid .course-level-row > span:first-child")).toHaveText(["数学","数学"]);
+  await subjects.getByRole("button",{name:"专业课（408）",exact:true}).click();
+  await expect(page.locator(".studio-course-grid .resource-card")).toHaveCount(1);
+  await expect(page.locator(".studio-course-grid .course-level-row")).toContainText("专业课（408）");
+  await page.getByRole("tab",{name:"软件工程",exact:true}).click();
+  await expect(page.getByRole("group",{name:"课程学习阶段"})).toBeVisible();
 });
 
 test("阶段范围和实际课程分页准确，搜索不混入别的方向或阶段", async ({ page }) => {
@@ -156,14 +231,46 @@ test("从个人路径和知识点视图也可一键返回课程总分类", async
   await expect(center(page)).toHaveText("知度课程");
   await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
   await expect(page).toHaveURL(/mode=knowledge/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("全部大类");
+  await expect(page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "公共知识图谱", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "返回总分类", exact: true }).click();
   await expect(center(page)).toHaveText("知度课程");
   await expect(page.locator(".graph-stage")).toHaveCount(0);
 });
 
-test("各层在桌面、平板、手机下圆形节点不碰撞、不溢出", async ({ page }, testInfo) => {
+test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/graph?view=path");
+  await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "Neo4j 知识图谱", exact: true }).click();
+  const title = page.getByRole("heading", { level: 1 });
+  const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  const category = page.getByRole("combobox", { name: "课程大类" });
+  await expect(title).toHaveText("全部大类");
+  await expect(category).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "学习方向" })).toBeDisabled();
+  await expect(graph.locator(".graph-node .neo4j-node-label")).toHaveText(categories.map(item => item.name));
+  expect(state.knowledgeCalls).toBe(0);
+
+  await graph.getByRole("button", { name: /^软件工程，/ }).click();
+  await expect(title).toHaveText("软件工程");
+  await graph.getByRole("button", { name: /^Java，/ }).click();
+  await expect(title).toHaveText("软件工程 / Java");
+  await expect(page.getByRole("group", { name: "图谱学习阶段" })).toBeVisible();
+  await category.selectOption({ label: "全部大类" });
+  await page.getByRole("button", { name: "确认查看" }).click();
+  await expect(title).toHaveText("全部大类");
+
+  await page.getByRole("textbox", { name: "搜索大类" }).fill("人工智能");
+  await expect(graph.locator(".graph-node .neo4j-node-label")).toHaveText(["人工智能"]);
+  await graph.getByRole("button", { name: /^人工智能，/ }).click();
+  await expect(title).toHaveText("人工智能");
+  await page.getByRole("button", { name: "上一级", exact: true }).click();
+  await expect(graph.locator(".graph-node .neo4j-node-label")).toHaveText(categories.map(item => item.name));
+});
+
+test("各层在不同电脑分辨率下圆形节点不碰撞、不溢出", async ({ page }, testInfo) => {
   await setup(page);
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1920, 1440, 1280]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/graph?view=catalog");
     for (const level of ["root", "category", "direction", "courses"]) {

@@ -64,17 +64,25 @@ class AssessmentGenerationServiceTest {
             int call=calls.incrementAndGet();models.add(AiModelContext.current());
             List<Map<String,Object>> input=invocation.getArgument(0);prompts.add(String.valueOf(input.get(1).get("content")));
             if(call==failAt)throw new java.io.IOException("temporary fixture failure");
-            if(hold!=null&&call==3)hold.await(5,TimeUnit.SECONDS);
-            return reply("在第"+call+"个事务案例中，事务用于什么？",phrase(input));
+            if(hold!=null&&call==2)hold.await(5,TimeUnit.SECONDS);
+            var drafts = new ArrayList<>(slotNumbers(input).stream().map(slot -> draft(slot, "在第"+slot+"个事务案例中，事务用于什么？")).toList());
+            Collections.reverse(drafts);
+            return reply(drafts);
         });
     }
-    com.fasterxml.jackson.databind.JsonNode reply(String stem){
-        return reply(stem,"保证一致性");
+    List<Integer> slotNumbers(List<Map<String,Object>> messages) {
+        return String.valueOf(messages.get(1).get("content")).lines().filter(line -> line.startsWith("题号："))
+            .map(line -> Integer.valueOf(line.substring("题号：".length()))).toList();
     }
-    String phrase(List<Map<String,Object>> messages){String prefix="指定的正确选项（逐字，不带编号）：";return String.valueOf(messages.get(1).get("content")).lines().filter(line->line.startsWith(prefix)).map(line->line.substring(prefix.length())).findFirst().orElse("保证一致性");}
-    com.fasterxml.jackson.databind.JsonNode reply(String stem,String phrase){
-        var question=Map.of("stem",stem,"options",List.of(phrase,"更换字体","隐藏课程","关闭窗口"),"answer",0,"explanation","依据当前课时的实际讲义。","reference","事务用于保证一致性。");
-        return mapper.valueToTree(Map.of("message",Map.of("content",store.encode(Map.of("questions",List.of(question))))));
+    Map<String,Object> draft(int slot, String stem) {
+        return Map.of("slot", slot, "stem", stem, "distractors", List.of("更换字体", "隐藏课程", "关闭窗口"), "explanation", "依据当前课时的实际讲义。");
+    }
+    com.fasterxml.jackson.databind.JsonNode reply(List<Map<String,Object>> drafts) {
+        return mapper.valueToTree(Map.of("message", Map.of("content", store.encode(Map.of("questions", drafts)))));
+    }
+    @SuppressWarnings("unchecked") List<Integer> answers(String id) {
+        var questions = (List<Map<String,Object>>) store.owned(1, 10, id).get("questions");
+        return questions.stream().map(question -> ((Number) question.get("answer")).intValue()).toList();
     }
     Map<String,Object> waitJob(String id)throws Exception{
         long deadline=System.currentTimeMillis()+10000;
@@ -88,16 +96,18 @@ class AssessmentGenerationServiceTest {
         String id=String.valueOf(jobOf(response).get("id"));var job=waitJob(id);
         assertEquals("completed",job.get("status"),String.valueOf(job.get("error")));
         var state=service.state(1,10);var quiz=(Map<?,?>)state.get("quiz");var questions=(List<Map<String,Object>>)quiz.get("questions");
-        assertEquals(15,questions.size());assertEquals(15,calls.get());assertEquals(Set.of("model-A"),new HashSet<>(models));
+        assertEquals(15,questions.size());assertEquals(8,calls.get());assertEquals(Set.of("model-A"),new HashSet<>(models));
+        assertTrue(String.valueOf(questions.get(0).get("stem")).contains("第1个"));
+        assertTrue(String.valueOf(questions.get(1).get("stem")).contains("第2个"));
         assertEquals(15,questions.stream().map(q->q.get("stem")).distinct().count());
         assertEquals(2,questions.stream().map(q->q.get("sourceLessonId")).distinct().count());
         for(var question:questions){assertFalse(question.containsKey("answer"));assertFalse(question.containsKey("reference"));assertFalse(question.containsKey("explanation"));}
         assertTrue(prompts.stream().allMatch(prompt->prompt.contains("事务隔离")&&prompt.contains("希望加强")));
         assertTrue(prompts.stream().noneMatch(prompt->prompt.contains("秘密问题")||prompt.contains("秘密")));
         assertFalse(jobOf(state).containsKey("questions"));assertFalse(jobOf(state).containsKey("prepared"));
-        assertEquals(id,service.start(1,10,"基础",10,"").get("quizId"));assertEquals(15,calls.get());
+        assertEquals(id,service.start(1,10,"基础",10,"").get("quizId"));assertEquals(8,calls.get());
         assertThrows(BusinessException.class,()->practice.submit(1,id,Collections.nCopies(14,0)));
-        var graded=practice.submit(1,id,Collections.nCopies(15,0));assertEquals(100,graded.get("score"));
+        var graded=practice.submit(1,id,answers(id));assertEquals(100,graded.get("score"));
         assertEquals("巩固",service.state(1,10).get("nextDifficulty"));
         assertThrows(BusinessException.class,()->practice.submit(2,id,Collections.nCopies(15,0)));
     }
@@ -105,21 +115,21 @@ class AssessmentGenerationServiceTest {
         hold=new CountDownLatch(1);
         var response=service.start(1,10,"基础",10,"");String id=String.valueOf(jobOf(response).get("id"));
         long deadline=System.currentTimeMillis()+5000;
-        while(calls.get()<3&&System.currentTimeMillis()<deadline)Thread.sleep(10);
-        var state=service.state(1,10);assertEquals(true,state.get("generating"));assertNull(state.get("quiz"));assertEquals(2,((Number)jobOf(state).get("completedQuestions")).intValue());
+        while(calls.get()<2&&System.currentTimeMillis()<deadline)Thread.sleep(10);
+        var state=service.state(1,10);assertEquals(true,state.get("generating"));assertNull(state.get("quiz"));assertEquals(1,((Number)jobOf(state).get("completedQuestions")).intValue());
         assertEquals(id,jobOf(service.start(1,10,"基础",15,"换一套")).get("id"));
         assertEquals(0,jdbc.queryForObject("select count(*) from ai_practice_sessions",Integer.class));
         hold.countDown();assertEquals("completed",waitJob(id).get("status"));
     }
     @Test void failureResumesSavedQuestionsAndKeepsOriginalModelAfterSelectionChanges()throws Exception{
-        normalModel(3);
+        normalModel(2);
         var response=AiModelContext.withModel("model-A",()->service.start(1,10,"基础",10,"事务",new AssessmentScope(1000L,"normal")));String id=String.valueOf(jobOf(response).get("id"));
-        var failed=waitJob(id);assertEquals("failed",failed.get("status"));assertEquals(2,((Number)failed.get("completedQuestions")).intValue());
+        var failed=waitJob(id);assertEquals("failed",failed.get("status"));assertEquals(1,((Number)failed.get("completedQuestions")).intValue());
         assertNull(service.state(1,10).get("quiz"));
         assertThrows(BusinessException.class,()->service.retry(2,10,id));
         jdbc.update("delete from lesson_progress where user_id=1");
         AiModelContext.withModel("model-B",()->service.retry(1,10,id));
-        assertEquals("completed",waitJob(id).get("status"));assertEquals(11,calls.get());assertEquals(Set.of("model-A"),new HashSet<>(models));
+        assertEquals("completed",waitJob(id).get("status"));assertEquals(7,calls.get());assertEquals(Set.of("model-A"),new HashSet<>(models));
         assertEquals("normal",waitJob(id).get("mode"));assertEquals(1000L,((Number)waitJob(id).get("chapterId")).longValue());
         assertEquals(1,jdbc.queryForObject("select count(*) from ai_practice_sessions",Integer.class));
     }
@@ -134,7 +144,8 @@ class AssessmentGenerationServiceTest {
         assertEquals(0,jdbc.queryForObject("select count(*) from ai_assessment_generations",Integer.class));verifyNoInteractions(provider);
     }
     @Test void duplicateQuestionsCannotBeUsedToFillTheRequiredCount()throws Exception{
-        when(provider.chatTurn(anyList(),anyList(),eq(true),any())).thenAnswer(invocation->reply("事务用于什么？",phrase(invocation.getArgument(0))));
+        when(provider.chatTurn(anyList(),anyList(),eq(true),any())).thenAnswer(invocation ->
+            reply(slotNumbers(invocation.getArgument(0)).stream().map(slot -> draft(slot, "事务用于什么？")).toList()));
         var response=service.start(1,10,"基础",12,"");var failed=waitJob(String.valueOf(jobOf(response).get("id")));
         assertEquals("failed",failed.get("status"));assertEquals(1,((Number)failed.get("completedQuestions")).intValue());
         assertEquals(0,jdbc.queryForObject("select count(*) from ai_practice_sessions",Integer.class));
@@ -156,7 +167,7 @@ class AssessmentGenerationServiceTest {
         assertNull(service.state(1,10,new AssessmentScope(1000L,"normal")).get("quiz"));
         assertNull(service.state(1,10,new AssessmentScope(1001L,"adaptive")).get("quiz"));
         assertEquals(id,service.start(1,10,"基础",15,"",scope).get("quizId"));
-        assertEquals(100,practice.submit(1,id,Collections.nCopies(10,0)).get("score"));
+        assertEquals(100,practice.submit(1,id,answers(id)).get("score"));
         assertEquals(0,service.state(1,10,scope).get("completedLessons"));
         assertNull(((Map<?,?>)((List<?>)service.state(1,10,new AssessmentScope(1000L,"normal")).get("stages")).get(2)).get("bestScore"));
     }
@@ -181,10 +192,11 @@ class AssessmentGenerationServiceTest {
         jdbc.update("delete from ai_message");jdbc.update("delete from course_questions");
         var response=service.start(1,10,"基础",12,"",new AssessmentScope(null,"adaptive"));
         String id=String.valueOf(jobOf(response).get("id"));assertEquals("completed",waitJob(id).get("status"));
+        assertEquals(7,calls.get());
         var state=service.state(1,10);var quiz=(Map<?,?>)state.get("quiz");
         var summary=(Map<?,?>)quiz.get("personalization");assertNull(summary.get("recentAccuracy"));
         assertTrue(summary.get("reason").toString().contains("诊断"));
-        assertEquals(100,practice.submit(1,id,Collections.nCopies(12,0)).get("score"));
+        assertEquals(100,practice.submit(1,id,answers(id)).get("score"));
         assertEquals(0,jdbc.queryForObject("select count(*) from lesson_progress where user_id=1",Integer.class));
     }
 
@@ -203,8 +215,25 @@ class AssessmentGenerationServiceTest {
 
     @Test void withdrawnCourseCannotPublishASetWhileGenerationIsInFlight()throws Exception{
         hold=new CountDownLatch(1);var response=service.start(1,10,"基础",10,"");String id=String.valueOf(jobOf(response).get("id"));
-        long deadline=System.currentTimeMillis()+5000;while(calls.get()<3&&System.currentTimeMillis()<deadline)Thread.sleep(10);
+        long deadline=System.currentTimeMillis()+5000;while(calls.get()<2&&System.currentTimeMillis()<deadline)Thread.sleep(10);
         jdbc.update("update resources set status=0 where id=10");hold.countDown();
         assertEquals("failed",waitJob(id).get("status"));assertEquals(0,jdbc.queryForObject("select count(*) from ai_practice_sessions",Integer.class));
+    }
+
+    @Test void incompleteBatchRetriesOnlyTheMissingSlotAndKeepsTheValidDraft() throws Exception {
+        List<List<Integer>> requests = new ArrayList<>();
+        when(provider.chatTurn(anyList(), anyList(), eq(true), any())).thenAnswer(invocation -> {
+            var slots = slotNumbers(invocation.getArgument(0));
+            requests.add(slots);
+            var returned = requests.size() == 2 ? List.of(3) : slots;
+            return reply(returned.stream().map(slot -> draft(slot, "案例" + slot + "中如何使用事务？")).toList());
+        });
+        var response = service.start(1, 10, "基础", 12, "");
+        String id = String.valueOf(jobOf(response).get("id"));
+        var job = waitJob(id);
+        assertEquals("completed", job.get("status"), String.valueOf(job.get("error")));
+        assertEquals(8, requests.size());
+        assertEquals(List.of(List.of(1), List.of(2, 3), List.of(2), List.of(4, 5)), requests.subList(0, 4));
+        assertEquals(100, practice.submit(1, id, answers(id)).get("score"));
     }
 }

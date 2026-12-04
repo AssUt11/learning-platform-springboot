@@ -14,9 +14,11 @@ export default function LearningPathGraph({ selection, setPage, children }) {
   const [activeId, setActiveId] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const markerId = useId().replaceAll(":", "");
-  const personal = selection.view !== "catalog";
+  const knowledge = selection.mode === "knowledge";
+  const personal = !knowledge && selection.view !== "catalog";
   const canvasRef = useRef(null);
   const [canvasWidth, setCanvasWidth] = useState(0);
+  const curriculumScope = useRef("");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -29,8 +31,12 @@ export default function LearningPathGraph({ selection, setPage, children }) {
   useEffect(() => {
     if (!personal) return;
     let cancelled = false;
-    setPath(null);
-    setCurriculum(null);
+    const scope = `${personal}/${selection.pathId || "latest"}`;
+    if (curriculumScope.current !== scope) {
+      setPath(null);
+      setCurriculum(null);
+      curriculumScope.current = scope;
+    }
     setLoading(true);
     setError("");
     const query = new URLSearchParams();
@@ -90,23 +96,29 @@ export default function LearningPathGraph({ selection, setPage, children }) {
   const placed = Object.fromEntries(nodes.map((node, i) => [node.id, positions[i]]));
   const active = nodes.find((node) => node.id === activeId) || nodes[0];
   const Title = curriculum ? "h1" : "h2";
+  const pathSelection = { pathId: selection.pathId, courseId: selection.courseId, lessonId: selection.lessonId, topicId: selection.topicId };
+  const focusCourse = curriculum?.courses.find(course => course.courseId === curriculum.focusCourseId);
 
   return (
     <div className="learning-graph-hub">
       <nav className="learning-graph-tabs" aria-label="图谱视图">
         <button
+          type="button"
+          className={knowledge ? "active" : "graph-live-action"}
+          aria-current={knowledge ? "page" : undefined}
+          onClick={() => setPage("graph", { ...pathSelection, view: "catalog", mode: "knowledge", subject: personal && selection.courseId ? focusCourse?.directionName : selection.subject })}
+        >
+          <GitBranch size={16} aria-hidden="true" />Neo4j 知识图谱
+        </button>
+        <button
+          type="button"
           className={personal ? "active" : ""}
-          onClick={() => setPage("graph", { view: "path", pathId: selection.pathId })}
+          aria-current={personal ? "page" : undefined}
+          onClick={() => setPage("graph", { ...pathSelection, view: "path" })}
         >
           我的学习路径
         </button>
-        <button
-          className={!personal ? "active" : ""}
-          onClick={() => setPage("graph", { view: "catalog" })}
-        >
-          公共知识图谱
-        </button>
-        <button className="graph-home-action" onClick={() => setPage("graph", { view: "catalog" })}><House size={16} aria-hidden="true" />返回总分类</button>
+        <button type="button" className="graph-home-action" aria-label="返回总分类" title="返回总分类" onClick={() => setPage("graph", { view: "catalog" })}><House size={16} aria-hidden="true" /><span>返回总分类</span></button>
       </nav>
       {!personal ? (
         children
@@ -114,12 +126,14 @@ export default function LearningPathGraph({ selection, setPage, children }) {
         <main className={`content personal-path-page${curriculum ? " has-curriculum" : ""}`}>
           <header className="personal-path-heading">
             <div>
-              <span className="eyebrow">个人学习路径 · 智慧图谱</span>
               <Title>{path?.title || "我的课程知识路径"}</Title>
               <p>{curriculum ? "从课程到知识点，再到具体课时。沿着先修关系学习，用实际进度和自测反馈检验理解。" : path?.summary || "将学习路径分析生成的步骤连接成你的学习路线。"}</p>
-              <button className="path-refresh-action" disabled={loading} onClick={() => setReload((value) => value + 1)}>
-                <RefreshCcw size={14} />刷新路径
-              </button>
+              <div className="path-heading-actions">
+                <button className="path-refresh-action" disabled={loading} onClick={() => setReload((value) => value + 1)}>
+                  <RefreshCcw size={14} aria-hidden="true" />刷新路径
+                </button>
+                {curriculum?.graphAvailable === true && <span className="path-graph-source"><i aria-hidden="true" />Neo4j 已连接</span>}
+              </div>
             </div>
             <LearningPathPlannerEntry hasPath={!!path} onPlan={() => setPage("planning")} />
           </header>
@@ -131,7 +145,7 @@ export default function LearningPathGraph({ selection, setPage, children }) {
               </button>
             </div>
           )}
-          {loading && <p role="status">正在加载你的学习路径…</p>}
+          {loading && !curriculum && <p role="status">正在加载你的学习路径…</p>}
           {!loading && !error && !path && !curriculum && (
             <section className="personal-path-empty">
               <GitBranch size={40} />

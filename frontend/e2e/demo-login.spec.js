@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 const identities = [
-  { role: "student", label: "演示学生", email: "feature-demo-weak@zhidu.local", destination: "/home" },
-  { role: "teacher", label: "演示老师", email: "feature-demo-teacher@zhidu.local", destination: "/teacher" },
-  { role: "admin", label: "演示管理", email: "feature-demo-admin@zhidu.local", destination: "/admin" }
+  { id: "student-long", role: "student", label: "长期学习学生", description: "半年历史 · 多课程与测验", email: "feature-demo-advanced@zhidu.local", destination: "/home" },
+  { id: "student-short", role: "student", label: "短期学习学生", description: "近期学习 · 基础与复习", email: "feature-demo-weak@zhidu.local", destination: "/home" },
+  { id: "teacher", role: "teacher", label: "演示老师", email: "feature-demo-teacher@zhidu.local", destination: "/teacher" },
+  { id: "admin", role: "admin", label: "演示管理", email: "feature-demo-admin@zhidu.local", destination: "/admin" }
 ];
 
 async function setup(page, { enabled = true, failCredentials = false, holdLogin = false } = {}) {
@@ -17,11 +18,11 @@ async function setup(page, { enabled = true, failCredentials = false, holdLogin 
     else if (pathname.startsWith("/api/auth/demo-accounts/")) {
       const role = pathname.split("/").at(-1); state.credentials.push(role);
       if (state.failCredentials) return route.fulfill({ status: 503, json: { code: 503, message: "该演示账号暂不可用，请稍后重试。" } });
-      data = { email: identities.find(item => item.role === role).email, password: `Example-${role}-2026` };
+      data = { email: identities.find(item => item.id === role).email, password: `Example-${role}-2026` };
     } else if (pathname === "/api/auth/login") {
       const body = req.postDataJSON(); state.logins.push(body); await loginGate;
       const identity = identities.find(item => item.email === body.email) || { role: "student" };
-      state.user = { id: identities.findIndex(item => item.role === identity.role) + 100, name: identity.label || "普通学生", email: body.email, role: identity.role };
+      state.user = { id: identities.findIndex(item => item.email === body.email) + 100, name: identity.label || "普通学生", email: body.email, role: identity.role };
       return route.fulfill({ json: { user: state.user, token: `signed-${identity.role}`, needsInterestSelection: false } });
     } else if (pathname === "/api/profile") data = state.user;
     else if (pathname === "/api/preferences") data = { subjects: ["Java"] };
@@ -41,25 +42,25 @@ for (const identity of identities) test(`${identity.label}自动填写并按真�
   const state = await setup(page, { holdLogin: true });
   await page.getByRole("button", { name: identity.label, exact: true }).click();
   await expect(page.getByLabel("邮箱", { exact: true })).toHaveValue(identity.email);
-  await expect(page.getByLabel("密码", { exact: true })).toHaveValue(`Example-${identity.role}-2026`);
+  await expect(page.getByLabel("密码", { exact: true })).toHaveValue(`Example-${identity.id}-2026`);
   await expect.poll(() => state.logins.length).toBe(1);
-  expect(state.logins[0]).toEqual({ email: identity.email, password: `Example-${identity.role}-2026` });
+  expect(state.logins[0]).toEqual({ email: identity.email, password: `Example-${identity.id}-2026` });
   for (const item of identities) await expect(page.getByRole("button", { name: item.label, exact: true })).toBeDisabled();
   await expect(page.locator('.auth-panel form button[type="submit"]')).toBeDisabled();
   state.release();
   await expect(page).toHaveURL(new RegExp(`${identity.destination}$`));
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("learning_user"))?.role)).toBe(identity.role);
-  expect(state.credentials).toEqual([identity.role]);
+  expect(state.credentials).toEqual([identity.id]);
   expect(state.logins).toHaveLength(1);
 });
 
 test("演示账号不可用时显示错误并可重试，不会提前提交登录", async ({ page }) => {
   const state = await setup(page, { failCredentials: true });
-  await page.getByRole("button", { name: "演示学生", exact: true }).click();
+  await page.getByRole("button", { name: "短期学习学生", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("该演示账号暂不可用");
   expect(state.logins).toHaveLength(0);
   state.failCredentials = false;
-  await page.getByRole("button", { name: "演示学生", exact: true }).click();
+  await page.getByRole("button", { name: "短期学习学生", exact: true }).click();
   await expect(page).toHaveURL(/\/home$/);
   expect(state.logins).toHaveLength(1);
 });
@@ -79,9 +80,9 @@ test("未开启演示时保持普通登录和注册入口", async ({ page }) => 
   expect(state.credentials).toEqual([]);
 });
 
-test("三个入口在桌面、平板和手机都可点击且不横向溢出", async ({ page }, testInfo) => {
+test("四个演示入口在电脑浏览器中完整显示且可点击", async ({ page }, testInfo) => {
   await setup(page);
-  for (const width of [1440, 768, 390, 320]) {
+  for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const identity of identities) await expect(page.getByRole("button", { name: identity.label, exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

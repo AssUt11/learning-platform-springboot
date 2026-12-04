@@ -1,6 +1,7 @@
 import axios from "axios";
 import { isAuthExpiredError, notifyUnauthorized } from "./auth";
 import { aiModelHeaders } from "./aiModels";
+import { clearReferenceCache } from "./referenceCache";
 
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || "/api",
@@ -71,5 +72,8 @@ export default function request(path, options = {}) {
       data = body;
     }
   }
-  return client.request({ url: path, method, data, headers, ...rest });
+  return client.request({ url: path, method, data, headers, ...rest }).then(result => {
+    if (method.toUpperCase() !== "GET" && /\/(?:categories|directions)(?:\/|$)/.test(path)) clearReferenceCache();
+    return result;
+  });
 }

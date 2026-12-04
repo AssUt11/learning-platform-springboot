@@ -1052,17 +1052,6 @@ textarea:focus {
   height: 100%;
 }
 
-.graph-canvas line {
-  stroke: rgba(37, 99, 235, 0.62);
-  stroke-width: 0.42;
-  stroke-linecap: round;
-  stroke-dasharray: 1.6 1.2;
-  filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.22));
-  animation: none;
-  opacity: 0.92;
-  vector-effect: non-scaling-stroke;
-}
-
 .center-node,
 .graph-node {
   position: absolute;
@@ -2855,12 +2844,6 @@ textarea:focus {
   color: #9a3412;
   background: rgba(255, 247, 237, 0.96);
   box-shadow: none;
-}
-
-.graph-canvas line {
-  stroke: rgba(37, 99, 235, 0.55);
-  filter: none;
-  animation: none;
 }
 
 .center-node {
@@ -7369,76 +7352,7 @@ body,
   background: #d8f5e9;
 }
 
-.ai-tutor-panel {
-  margin-top: 18px;
-  overflow: hidden;
-  border: 1px solid var(--color-control-border);
-  border-radius: 10px;
-  color: var(--color-text);
-  background: #fff;
-  box-shadow: none;
-}
-.ai-tutor-head {
-  min-height: 68px;
-  padding: 13px 16px;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  border-bottom: 1px solid #dbe3f3;
-  background: var(--color-accent-soft);
-}
-.ai-tutor-mark {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: 9px;
-  color: #fff;
-  background: var(--color-accent);
-}
-.ai-tutor-head > div:nth-child(2) {
-  min-width: 0;
-}
-.ai-tutor-head strong,
-.ai-tutor-head span {
-  display: block;
-}
-.ai-tutor-head strong {
-  color: var(--color-text);
-  font-size: 15px;
-}
-.ai-tutor-head span {
-  margin-top: 3px;
-  overflow: hidden;
-  color: var(--color-muted-on-inset);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ai-tutor-head small {
-  margin-left: auto;
-  padding: 5px 8px;
-  border: 1px solid var(--color-control-border);
-  border-radius: 99px;
-  color: var(--color-muted-on-inset);
-  background: #fff;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.ai-tutor-head small.graph-on {
-  border-color: #a7d8c7;
-  color: #065f46;
-  background: #ecfdf5;
-}
-.ai-tutor-messages {
-  max-height: 430px;
-  min-height: 126px;
-  overflow-y: auto;
-  padding: 16px;
-}
 .ai-tutor-empty {
-  min-height: 94px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -7484,9 +7398,6 @@ body,
 .ai-tutor-message.user > div {
   color: #fff;
   background: var(--color-accent);
-}
-.ai-tutor-message > section {
-  max-width: min(82%, 820px);
 }
 .ai-tutor-message.user > section {
   text-align: right;
@@ -7758,18 +7669,6 @@ body,
   }
   .learn-controls > div {
     display: none;
-  }
-  .ai-tutor-head small {
-    display: none;
-  }
-  .ai-tutor-messages {
-    padding: 12px;
-  }
-  .ai-tutor-message > section {
-    max-width: 88%;
-  }
-  .ai-tutor-form {
-    margin: 0 12px;
   }
 }
 

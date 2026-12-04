@@ -2,11 +2,14 @@ import { expect, test } from "@playwright/test";
 
 const topic = "期望与方差：平均值和波动";
 const scope = ["考研备考", "考研数学"];
+const graphUrl = (selection = {}) =>
+  `/graph?${new URLSearchParams({ view: "catalog", mode: "knowledge", subject: scope[1], ...selection })}`;
+const graphNode = (page, title = topic) => page.locator(`.graph-stage [data-knowledge-name="${title}"]`);
 const target = (courseId = 21, lessonId = 302, courseTitle = "考研概率统计：条件概率与随机变量") => ({
   courseId, lessonId, courseTitle, lessonTitle: topic
 });
 
-async function setup(page, matches, { delayTarget } = {}) {
+async function setup(page, matches, { delayTarget, selection } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem("learning_user", JSON.stringify({ id: 61, name: "图谱学生", role: "student" }));
     localStorage.setItem("learning_token", "graph-scope-token");
@@ -23,21 +26,34 @@ async function setup(page, matches, { delayTarget } = {}) {
     else if (url.pathname === "/api/learning/profile") data = { needsPlanning: false };
     else if (url.pathname === "/api/learning/knowledge-progress") data = [];
     else if (url.pathname === "/api/knowledge-graph") {
-      data = { source: "neo4j", nodes: [
+      const topicScope = url.searchParams.get("subject") === topic;
+      data = { source: "neo4j", nodes: topicScope ? [
+        { id: "expectation", label: topic, type: "root", path: [...scope, topic] }
+      ] : [
         { id: "math-root", label: scope[1], type: "root", path: scope },
         { id: "expectation", label: topic, type: "knowledge", path: [...scope, topic] },
         { id: "conditional", label: "条件概率", type: "knowledge", path: [...scope, "条件概率"] }
-      ], links: [{ source: "math-root", target: "expectation" }, { source: "math-root", target: "conditional" }] };
+      ], links: topicScope ? [] : [
+        { source: "math-root", target: "expectation" },
+        { source: "math-root", target: "conditional" }
+      ] };
     } else if (url.pathname === "/api/knowledge/course-targets") {
-      targetQueries.push(Object.fromEntries(url.searchParams));
-      if (delayTarget) await delayTarget;
-      data = matches;
+      const query = Object.fromEntries(url.searchParams);
+      targetQueries.push(query);
+      if (query.title === topic) {
+        if (delayTarget) await delayTarget;
+        data = matches;
+      } else {
+        data = [];
+      }
     } else if (/^\/api\/courses\/\d+$/.test(url.pathname)) {
       const courseId = Number(url.pathname.split("/").at(-1));
-      const lessonId = courseId === 21 ? 302 : 401;
-      data = { id: courseId, title: matches.find(item => item.courseId === courseId)?.courseTitle || "考研课程", subject: scope[1], content: "学习材料。", outline: { chapters: [{ id: 1, title: "随机变量", lessons: [
+      const linkedLessons = matches.filter(item => item.courseId === courseId);
+      data = { id: courseId, title: linkedLessons[0]?.courseTitle || "考研课程", subject: scope[1], content: "学习材料。", outline: { chapters: [{ id: 1, title: "随机变量", lessons: [
         { id: 301, title: "条件概率", lessonType: "article", contentText: "第一课材料。" },
-        { id: lessonId, title: topic, lessonType: "article", contentText: "期望与方差的公式与例题。" }
+        ...linkedLessons.map(({ lessonId, lessonTitle }) => ({
+          id: lessonId, title: lessonTitle, lessonType: "article", contentText: "期望与方差的公式与例题。"
+        }))
       ] }] } };
     } else if (/^\/api\/learning\/courses\/\d+\/progress$/.test(url.pathname)) {
       data = { totalLessons: 2, completedLessons: 0, lessons: [] };
@@ -45,29 +61,29 @@ async function setup(page, matches, { delayTarget } = {}) {
     else if (url.pathname === "/api/categories") data = [];
     await route.fulfill({ json: { code: 200, data } });
   });
-  await page.goto("/graph?view=catalog&mode=knowledge");
-  await page.locator('.graph-stage [data-knowledge-name="期望与方差：平均值和波动"]').press("Enter");
-  await expect(page.locator(".node-detail h3")).toHaveText(topic);
+  await page.goto(graphUrl(selection));
+  await expect(graphNode(page)).toBeVisible();
   return targetQueries;
 }
 
-test("图谱知识点直接进入同名课时，刷新仍显示该课时而非第一课", async ({ page }) => {
+test("单击图谱知识点直接进入同名课时，刷新仍显示该课时", async ({ page }) => {
   const queries = await setup(page, [target()]);
-  await page.getByRole("button", { name: "学习该知识点", exact: true }).click();
+  await graphNode(page).click();
   await expect(page).toHaveURL(/\/learn\/21\/302$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
   expect(queries).toEqual([{ category: scope[0], direction: scope[1], title: topic }]);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
   await page.goBack();
-  await expect(page).toHaveURL(/\/graph\?view=catalog&mode=knowledge$/);
+  await expect(page).toHaveURL(graphUrl());
 });
 
-test("多个同名课时保留所属课程选择，不能自动跳第一个结果", async ({ page }) => {
+test("多个同名课时在手机上立即显示所属课程选择", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await setup(page, [target(), target(22, 401, "概率论进阶")]);
-  await page.getByRole("button", { name: "学习该知识点", exact: true }).click();
+  await graphNode(page).click();
   const list = page.getByRole("list", { name: "包含当前知识点的课程" });
-  await expect(list).toBeVisible();
+  await expect(list).toBeInViewport();
   await expect(page).toHaveURL(/\/graph/);
   const chosen = list.locator("li").filter({ hasText: "所属课程：概率论进阶" });
   await chosen.getByRole("button").click();
@@ -75,33 +91,139 @@ test("多个同名课时保留所属课程选择，不能自动跳第一个结�
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
 });
 
+test("全屏画布可点击知识点并显示多个关联课时", async ({ page }) => {
+  await setup(page, [target(), target(22, 401, "概率论进阶")]);
+  test.skip(!await page.evaluate(() => document.fullscreenEnabled), "浏览器未启用全屏");
+  await page.getByRole("button", { name: "切换全屏", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await graphNode(page).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await expect(page.getByRole("list", { name: "包含当前知识点的课程" })).toBeInViewport();
+});
+
+test("从课程进入图谱时，可直接定位该课程的唯一关联课时", async ({ page }) => {
+  await setup(page, [target(), target(22, 401, "概率论进阶")], { selection: { courseId: 22 } });
+  await graphNode(page).press("Enter");
+  await expect(page).toHaveURL(/\/learn\/22\/401$/);
+});
+
+test("从课时进入图谱时，优先返回已定位的关联课时", async ({ page }) => {
+  await setup(page, [target(), target(21, 303)], { selection: { courseId: 21, lessonId: 303 } });
+  await graphNode(page).click();
+  await expect(page).toHaveURL(/\/learn\/21\/303$/);
+});
+
+test("下钻筛选后点击中心知识点也能进入对应课时", async ({ page }) => {
+  await setup(page, [target()], { selection: { subject: topic } });
+  await expect(graphNode(page)).toHaveClass(/center-node/);
+  await graphNode(page).click();
+  await expect(page).toHaveURL(/\/learn\/21\/302$/);
+});
+
 test("没有关联时留在当前节点，清楚区分未配置课时与方向课程", async ({ page }) => {
   await setup(page, []);
-  await page.getByRole("button", { name: "学习该知识点", exact: true }).click();
+  await graphNode(page).click();
   await expect(page.locator(".knowledge-course-targets")).toContainText("这个知识点还没有关联到已发布的课程课时");
   await expect(page.locator(".node-detail h3")).toHaveText(topic);
-  await expect(page).toHaveURL(/\/graph\?view=catalog&mode=knowledge$/);
+  await expect(page).toHaveURL(graphUrl());
   await expect(page.getByRole("button", { name: "查看方向课程", exact: true })).toBeVisible();
 });
 
 test("知识点可通过明确关联进入不同标题的实际课时", async ({ page }) => {
-  await setup(page, [{ ...target(), lessonTitle: "估计量与抽样波动", topicTitle: topic, matchType: "mapped" }]);
-  await page.getByRole("button", { name: "学习该知识点", exact: true }).click();
+  const lessonTitle = "估计量与抽样波动";
+  await setup(page, [{ ...target(), lessonTitle, topicTitle: topic, matchType: "mapped" }]);
+  await graphNode(page).click();
   await expect(page).toHaveURL(/\/learn\/21\/302$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(lessonTitle);
 });
 
 test("查找途中切换节点不会被旧请求带离新节点", async ({ page }) => {
   let release;
   const held = new Promise(resolve => { release = resolve; });
   await setup(page, [target()], { delayTarget: held });
-  const lookupResponse = page.waitForResponse(response =>
-    new URL(response.url()).pathname === "/api/knowledge/course-targets"
-  );
-  await page.getByRole("button", { name: "学习该知识点", exact: true }).click();
-  await page.locator('.graph-stage [data-knowledge-name="条件概率"]').press("Enter");
-  release();
-  await lookupResponse;
-  await expect(page.locator(".node-detail h3")).toHaveText("条件概率");
-  await expect(page).toHaveURL(/\/graph\?view=catalog&mode=knowledge$/);
-  await expect(page.getByRole("button", { name: "学习该知识点", exact: true })).toBeEnabled();
+  try {
+    const request = page.waitForRequest(request => new URL(request.url()).pathname === "/api/knowledge/course-targets");
+    await graphNode(page).click();
+    const oldLookup = await request;
+    await expect(page.getByRole("button", { name: "正在查找对应课时…" })).toBeDisabled();
+    const cancelled = page.waitForEvent("requestfailed", request => request === oldLookup);
+    await graphNode(page, "条件概率").press("Enter");
+    await cancelled;
+    await expect(page.getByRole("button", { name: "查看方向课程", exact: true })).toBeVisible();
+    await expect(page.locator(".node-detail h3")).toHaveText("条件概率");
+    await expect(page).toHaveURL(graphUrl());
+  } finally {
+    release();
+  }
+});
+
+test("拖拽知识点只移动节点，松开时不会跳转", async ({ page }) => {
+  const queries = await setup(page, [target()]);
+  const node = graphNode(page);
+  await node.hover();
+  const box = await node.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const start = await node.evaluate(element => element.style.left);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => node.evaluate(element => element.style.left)).not.toBe(start);
+  expect(queries).toEqual([]);
+  await expect(page).toHaveURL(graphUrl());
+  await node.click();
+  await expect(page).toHaveURL(/\/learn\/21\/302$/);
+});
+
+test("展开后节点持续浮动，直线跟随节点边缘并可暂停动效", async ({ page }) => {
+  await setup(page, []);
+  const stage = page.locator(".graph-stage");
+  const node = graphNode(page);
+  await expect.poll(() => stage.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+  const position = () => node.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+  });
+  const initial = await position();
+  await expect.poll(async () => {
+    const current = await position();
+    return Math.hypot(current.x - initial.x, current.y - initial.y);
+  }).toBeGreaterThan(1);
+  const geometry = await node.evaluate(element => {
+    const stage = element.parentElement;
+    const edge = [...stage.querySelectorAll("[data-graph-target]")].find(edge =>
+      edge.dataset.graphTarget === element.dataset.graphNodeId
+    ).querySelector(".neo4j-edge");
+    const length = edge.getTotalLength();
+    const matrix = edge.getScreenCTM();
+    const start = edge.getPointAtLength(0).matrixTransform(matrix);
+    const middle = edge.getPointAtLength(length / 2).matrixTransform(matrix);
+    const end = edge.getPointAtLength(length).matrixTransform(matrix);
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const radiusAtEnd = Math.hypot(end.x - left - width / 2, end.y - top - height / 2);
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    return {
+      rimError: Math.abs(radiusAtEnd - (width / 2 - 1)),
+      lineOffset: Math.abs(dx * (middle.y - start.y) - dy * (middle.x - start.x)) / Math.hypot(dx, dy)
+    };
+  });
+  expect(geometry.rimError).toBeLessThan(.5);
+  expect(geometry.lineOffset).toBeLessThan(.01);
+
+  await page.getByRole("button", { name: "暂停动效", exact: true }).click();
+  const paused = await position();
+  await page.waitForTimeout(250);
+  expect(await position()).toEqual(paused);
+  await page.getByRole("button", { name: "继续动效", exact: true }).click();
+  await expect.poll(async () => {
+    const current = await position();
+    return Math.hypot(current.x - paused.x, current.y - paused.y);
+  }).toBeGreaterThan(1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reduced = await position();
+  await page.waitForTimeout(250);
+  expect(await position()).toEqual(reduced);
 });

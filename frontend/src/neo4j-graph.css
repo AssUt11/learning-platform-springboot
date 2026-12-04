@@ -1,0 +1,382 @@
+.graph-page.neo4j-graph-page {
+  width: min(1440px, calc(100% - 64px));
+  min-height: 0;
+  margin: 0 auto;
+  padding: 20px 0 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
+  grid-template-rows: auto auto auto;
+  grid-template-areas: "title title" "filters filters" "plot detail";
+  align-items: start;
+  gap: 14px 18px;
+  background: transparent;
+  overflow: visible;
+}
+
+.neo4j-graph-page .graph-toolbar-top {
+  grid-area: title;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 0;
+  gap: 8px 16px;
+}
+
+.neo4j-graph-page h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.neo4j-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.neo4j-header-actions .graph-source-status {
+  margin: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.neo4j-header-actions .graph-source-status.loading {
+  border-color: var(--color-border);
+  background: var(--color-section);
+  color: var(--color-muted);
+}
+
+.neo4j-header-actions button,
+.neo4j-graph-notice button,
+.neo4j-plot-pages button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-control-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.neo4j-graph-filters {
+  grid-area: filters;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.neo4j-graph-filters .graph-toolbar-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 224px) auto auto;
+  gap: 8px;
+  justify-content: stretch;
+}
+
+.neo4j-graph-filters .graph-filter-confirm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+  gap: 8px;
+}
+
+.neo4j-graph-filters .graph-filter-confirm .category-cascader {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  gap: 8px;
+}
+
+.neo4j-graph-filters .graph-toolbar-actions button,
+.neo4j-graph-filters .category-cascader select,
+.neo4j-graph-filters .graph-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.neo4j-graph-filters .category-cascader select {
+  min-width: 0;
+  padding-right: 4px;
+  text-overflow: ellipsis;
+}
+
+.neo4j-graph-filters .graph-search input {
+  min-width: 0;
+  font-size: 14px;
+}
+
+.neo4j-graph-filters .neo4j-progress-total {
+  box-sizing: border-box;
+  width: auto;
+  min-height: 0;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.neo4j-graph-page .graph-stage-filter {
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.neo4j-graph-page .graph-stage-filter button {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.neo4j-graph-page .graph-stage-filter button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.neo4j-graph-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+  color: var(--color-complement-ink);
+  font-size: 13px;
+}
+
+.neo4j-graph-plot {
+  grid-area: plot;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.neo4j-graph-page .graph-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  height: 450px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-section);
+}
+
+.neo4j-canvas-message {
+  margin: 0;
+  padding: 22px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.neo4j-graph-page .graph-stage {
+  container-type: size;
+  touch-action: pan-y;
+}
+.neo4j-graph-page .graph-stage > svg { pointer-events: none; }
+
+.neo4j-graph-page .graph-stage :is(.neo4j-edge, .neo4j-edge-trace) {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.neo4j-graph-page .graph-stage .neo4j-edge {
+  stroke: #8ba1bf;
+  stroke-width: 1.65;
+  transition: stroke var(--motion-fast) ease, stroke-width var(--motion-fast) ease;
+}
+
+.neo4j-graph-page .graph-stage .neo4j-edge.knowledge-link-completed { stroke: var(--color-knowledge-completed); }
+.neo4j-graph-page .graph-stage .neo4j-edge.is-related { stroke: var(--color-accent); stroke-width: 2.1; }
+.neo4j-graph-page .graph-stage .neo4j-edge.is-stage-group { stroke-dasharray: 4 4; }
+.neo4j-graph-page .graph-stage .neo4j-edge-trace {
+  stroke: var(--color-accent);
+  stroke-width: 2.6;
+  stroke-dasharray: 16 100;
+  opacity: 0;
+}
+
+.neo4j-graph-page .graph-stage button:is(.center-node, .graph-node) {
+  box-sizing: border-box;
+  width: clamp(68px, 22vw, 98px);
+  height: clamp(68px, 22vw, 98px);
+  min-height: 0;
+  padding: 8px;
+  border-radius: 50%;
+  align-content: center;
+  gap: 4px;
+  font-weight: 600;
+  translate: var(--graph-drift-x, 0px) var(--graph-drift-y, 0px);
+  transform: translate(-50%, -50%);
+  transition: transform 180ms var(--ease-out), background 180ms ease;
+}
+
+.neo4j-graph-page .graph-stage button.center-node {
+  z-index: 1;
+  width: clamp(90px, 28vw, 122px);
+  height: clamp(90px, 28vw, 122px);
+  border: 1px solid var(--color-dark);
+  background: var(--color-dark);
+  color: #fff;
+}
+
+.neo4j-graph-page .graph-stage button .neo4j-node-label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.36;
+}
+
+.neo4j-graph-page .graph-stage button small { font-size: 11px; font-weight: 400; line-height: 1.25; }
+.neo4j-graph-page .graph-stage button.center-node .neo4j-node-label { font-size: 16px; font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .neo4j-graph-page .graph-stage button.graph-node {
+    animation: neo4j-branch-enter 520ms var(--ease-out) var(--enter-delay) backwards;
+  }
+
+  .neo4j-graph-page .graph-stage button.graph-node:is(:hover, :focus-visible) {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+
+  .neo4j-graph-page .graph-stage button.graph-node:active {
+    transform: translate(-50%, -50%) scale(.97);
+  }
+
+  .neo4j-graph-page .graph-stage .neo4j-edge {
+    transform-origin: var(--edge-origin);
+    animation: neo4j-edge-enter 520ms var(--ease-out) var(--enter-delay) backwards;
+  }
+
+  .neo4j-graph-page .graph-stage .neo4j-edge-trace {
+    animation: neo4j-edge-trace 850ms ease-out;
+  }
+}
+
+@keyframes neo4j-branch-enter {
+  from {
+    translate: calc(var(--enter-x) + var(--graph-drift-x, 0px)) calc(var(--enter-y) + var(--graph-drift-y, 0px));
+    transform: translate(-50%, -50%) scale(.48);
+    opacity: 0;
+  }
+  to {
+    translate: var(--graph-drift-x, 0px) var(--graph-drift-y, 0px);
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes neo4j-edge-enter {
+  from { transform: scale(.04); opacity: 0; }
+  to { transform: scale(1); opacity: .92; }
+}
+
+@keyframes neo4j-edge-trace {
+  from { stroke-dashoffset: 16; opacity: 1; }
+  to { stroke-dashoffset: -100; opacity: .55; }
+}
+
+.neo4j-plot-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.neo4j-plot-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.neo4j-plot-pages button { padding: 5px 8px; }
+.neo4j-plot-pages button:disabled { opacity: .45; }
+
+.neo4j-plot-footer .graph-tools,
+.neo4j-graph-page .neo4j-plot-footer .graph-legend {
+  position: static;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+.neo4j-plot-footer .graph-tools button,
+.neo4j-plot-footer .graph-zoom-value { background: var(--color-section); }
+.neo4j-plot-footer .graph-legend .neo4j-stage-line { width: 16px; height: 0; border-top: 1px dashed var(--color-accent); }
+
+.neo4j-graph-plot:fullscreen { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.neo4j-graph-plot:fullscreen .graph-canvas { grid-row: 1; height: 100%; }
+
+.neo4j-graph-page .node-detail {
+  grid-area: detail;
+  align-self: start;
+  min-width: 0;
+  padding: 18px;
+  gap: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.neo4j-graph-page .node-detail h3 { font-size: 20px; font-weight: 700; letter-spacing: 0; }
+.neo4j-graph-page .node-detail p { font-size: 14px; }
+.neo4j-node-caption { color: var(--color-muted); font-size: 13px; }
+
+@media (max-width: 900px) {
+  .graph-page.neo4j-graph-page {
+    width: calc(100% - 48px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "title" "filters" "plot" "detail";
+  }
+  .neo4j-graph-filters .graph-toolbar-actions { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .neo4j-graph-filters .graph-filter-confirm { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .graph-page.neo4j-graph-page { width: calc(100% - 32px); padding-top: 14px; gap: 10px; }
+  .neo4j-graph-page h1 { font-size: 23px; }
+  .neo4j-graph-filters { padding: 10px; }
+  .neo4j-graph-filters .graph-toolbar-actions { grid-template-columns: minmax(0, 1fr) auto; }
+  .neo4j-graph-filters .graph-filter-confirm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .neo4j-graph-filters .graph-filter-confirm .category-cascader { display: contents; }
+  .neo4j-graph-filters .neo4j-progress-total { grid-column: 1 / -1; padding: 0; }
+  .neo4j-graph-page .graph-canvas { height: 390px; }
+  .neo4j-graph-page .graph-stage button .neo4j-node-label { font-size: 12px; }
+  .neo4j-plot-footer .graph-tools button, .neo4j-plot-pages button { min-height: 44px; }
+}

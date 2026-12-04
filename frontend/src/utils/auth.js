@@ -1,6 +1,8 @@
 import { clearAgentAnalysisSession } from "./agentAnalysisStore";
+import { clearReferenceCache } from "./referenceCache";
 
 export function clearAuthStorage() {
+  clearReferenceCache();
   clearAgentAnalysisSession();
   localStorage.removeItem("learning_user");
   localStorage.removeItem("learning_token");

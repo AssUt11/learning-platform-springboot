@@ -87,6 +87,18 @@ class CourseKnowledgeMapServiceTest {
         assertNull(topic.get("quizScore"));
     }
 
+    @Test void choosingAnotherLinkedCourseChangesFocusWithoutReorderingTheCourseCards() {
+        catalog.set(1, Map.of("courseId", 13L, "title", "Java实践", "categoryName", "软件工程", "directionName", "Java"));
+        mappings.set(3, mapping(201, "Java", "对象"));
+        var saved = Map.<String,Object>of("nodes", List.of(Map.of("id", "step-1", "courseId", 12L, "title", "Java课程")));
+        var first = service.build(7, saved, 12L);
+        var second = service.build(7, saved, 13L);
+        assertEquals(12L, first.get("focusCourseId"));
+        assertEquals(13L, second.get("focusCourseId"));
+        assertEquals(List.of(12L,13L), list(first,"courses").stream().map(course -> number(course.get("courseId"))).toList());
+        assertEquals(List.of(12L,13L), list(second,"courses").stream().map(course -> number(course.get("courseId"))).toList());
+    }
+
     @Test void oneCompletedAlternativeCourseIsEnoughToCoverTheSameConcept() {
         var topic = topic(101L, 201L);
         CourseKnowledgeMapService.summarizeTopic(topic, Map.of(101L, lesson(12, 101, 100, true, 90), 201L, lesson(13, 201, 0, false, null)));

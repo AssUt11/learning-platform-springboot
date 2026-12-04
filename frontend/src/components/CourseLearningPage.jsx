@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Circle,
@@ -15,10 +16,9 @@ import {
 import { getCourseDetail } from "../api/course";
 import { getCourseLearningProgress, getLessonPlayback, saveLessonProgress } from "../api/learning";
 import CourseVideo from "./CourseVideo";
-import AiTutorPanel from "./AiTutorPanel";
 import PracticePanel from "./PracticePanel";
 import CourseLoading from "./CourseLoading";
-import CourseSectionNav from "./CourseSectionNav";
+import CourseLearningTools from "./CourseLearningTools";
 import CourseKnowledgeBridge from "./CourseKnowledgeBridge";
 import LessonReading from "./LessonReading";
 import "../course-assessment.css";
@@ -48,6 +48,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
   });
   const [saving, setSaving] = useState(false);
   const [playbackReload, setPlaybackReload] = useState(0);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const videoRef = useRef(null);
   const playbackAbortRef = useRef(null);
   const playbackRequestRef = useRef(0);
@@ -405,6 +406,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
     persistLesson(activeLesson, "switch", true);
     cancelPlayback();
     clearVideo();
+    setOutlineOpen(false);
     setPage("learn", { courseId, lessonId: lesson.id });
   };
 
@@ -460,6 +462,18 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
     );
   }
 
+  const lessonControls = <footer className="learn-controls">
+    <button disabled={!previousLesson} onClick={() => switchLesson(previousLesson)}>
+      <ChevronLeft size={18} aria-hidden="true" />
+      <span><small>上一节</small>{previousLesson?.title || "已经是第一节"}</span>
+    </button>
+    <div><Clock3 size={15} aria-hidden="true" /><span>本节 {activeLesson?.lessonType === "video" ? formatDuration(activeLesson.durationSeconds) : "图文学习"}</span></div>
+    <button className="next" disabled={!nextLesson} onClick={() => switchLesson(nextLesson)}>
+      <span><small>下一节</small>{nextLesson?.title || "已经是最后一节"}</span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>
+  </footer>;
+
   return (
     <main id="course-learning-start" tabIndex={-1} className={`course-learn-page${activeLesson ? " has-section-nav" : ""}`}>
       <header className="learn-topbar">
@@ -483,7 +497,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
       </header>
 
       <div className="learn-workspace">
-        <aside className="learn-outline">
+        <aside className={`learn-outline${outlineOpen ? " is-open" : ""}`}>
           <div className="learn-outline-head">
             <ListVideo size={18} />
             <div>
@@ -491,6 +505,10 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
               <span>{lessons.length} 个课时</span>
             </div>
           </div>
+          <button type="button" className="learn-outline-toggle" aria-expanded={outlineOpen} aria-controls="learn-outline-contents" onClick={() => setOutlineOpen(open => !open)}>
+            <ListVideo size={17} aria-hidden="true" /><strong>课程目录</strong><span>{lessons.length} 个课时</span><ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <div id="learn-outline-contents">
           <a className="learn-assessment-link" href="#course-assessment">课程测试 · 基础到进阶</a>
           <div className="learn-chapter-list">
             {chapters.map((chapter, chapterIndex) => (
@@ -507,6 +525,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
                   return (
                     <button
                       className={selected ? "active" : ""}
+                      aria-current={selected ? "page" : undefined}
                       key={lesson.id}
                       onClick={() => switchLesson(lesson)}
                     >
@@ -532,6 +551,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
               </section>
             ))}
           </div>
+          </div>
         </aside>
 
         <section className="learn-stage">
@@ -547,9 +567,9 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
           </div>
 
           <CourseKnowledgeBridge courseId={courseId} lessonId={activeLesson?.id} setPage={setPage} refreshKey={progress.completedLessons} />
-          <div id="lesson-content" tabIndex={-1} className="learn-content-stage">
+          <div id="lesson-content" tabIndex={-1} className={`learn-content-stage${playback.status === "article" ? " is-reading" : ""}`}>
             {temporaryVideo && (
-              <p className="learn-demo-video-notice" role="note">临时演示视频，后续替换为本课录播。</p>
+              <p className="learn-demo-video-notice" role="note">此视频用于演示学习操作，本节知识内容请结合下方讲义阅读。</p>
             )}
             {playback.status === "loading" && (
               <div className="learn-stage-state">
@@ -672,29 +692,24 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
                     <LessonReading text={articleText || "本课时内容正在整理，请先结合课程目标完成自主学习与笔记。"} />
                   </div>
                 )}
-                <button
-                  disabled={
-                    lessonProgress?.completed ||
-                    saving ||
-                    (activeLesson?.lessonType === "document" && !activeLesson.playbackUrl)
-                  }
-                  onClick={completeArticle}
-                >
-                  {lessonProgress?.completed ? (
-                    <>
-                      <CheckCircle2 size={17} />
-                      本课时已完成
-                    </>
-                  ) : (
-                    <>
-                      <Circle size={17} />
-                      完成本课
-                    </>
-                  )}
-                </button>
+                <div className="learn-reading-actions">
+                  <button
+                    disabled={
+                      lessonProgress?.completed ||
+                      saving ||
+                      (activeLesson?.lessonType === "document" && !activeLesson.playbackUrl)
+                    }
+                    onClick={completeArticle}
+                  >
+                    {lessonProgress?.completed ? <CheckCircle2 size={17} aria-hidden="true" /> : <Circle size={17} aria-hidden="true" />}
+                    {lessonProgress?.completed ? "本课时已完成" : "完成本课"}
+                  </button>
+                  <a href="#lesson-practice">本节自测<ChevronRight size={15} aria-hidden="true" /></a>
+                </div>
               </article>
             )}
           </div>
+          {playback.status === "article" && lessonControls}
 
           <PracticePanel
             key={`assessment-${courseId}`}
@@ -702,14 +717,6 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
             courseAssessment
             progressVersion={progress.completedLessons || 0}
             setPage={setPage}
-          />
-
-          <AiTutorPanel
-            sectionId="lesson-ai-tutor"
-            courseId={courseId}
-            lessonId={activeLesson?.id}
-            courseTitle={course.title}
-            lessonTitle={activeLesson?.title}
           />
 
           {notice && (
@@ -728,38 +735,15 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
             />
           )}
 
-          <footer className="learn-controls">
-            <button disabled={!previousLesson} onClick={() => switchLesson(previousLesson)}>
-              <ChevronLeft size={18} />
-              <span>
-                <small>上一节</small>
-                {previousLesson?.title || "已经是第一节"}
-              </span>
-            </button>
-            <div>
-              <Clock3 size={15} />
-              <span>
-                本节{" "}
-                {activeLesson?.lessonType === "video"
-                  ? formatDuration(activeLesson.durationSeconds)
-                  : "图文学习"}
-              </span>
-            </div>
-            <button
-              className="next"
-              disabled={!nextLesson}
-              onClick={() => switchLesson(nextLesson)}
-            >
-              <span>
-                <small>下一节</small>
-                {nextLesson?.title || "已经是最后一节"}
-              </span>
-              <ChevronRight size={18} />
-            </button>
-          </footer>
+          {playback.status !== "article" && lessonControls}
         </section>
       </div>
-      {activeLesson && <CourseSectionNav scopeKey={`${courseId}:${activeLesson.id}`} />}
+      {activeLesson && <CourseLearningTools
+        courseId={courseId}
+        lessonId={activeLesson.id}
+        courseTitle={course.title}
+        lessonTitle={activeLesson.title}
+      />}
     </main>
   );
 }

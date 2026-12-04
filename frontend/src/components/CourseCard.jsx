@@ -1,8 +1,9 @@
+import { prefetchPage } from "../utils/pageModules";
 import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, GitBranch, Heart, Users } from "lucide-react";
 import request from "../utils/request";
 import { handleActionError } from "../utils/auth";
-import { inferLearningStage, stageLabel } from "../utils/learningStages";
+import { courseGroupLabel } from "../utils/courseCategories";
 import { buildResourceTextContent } from "../utils/format";
 import CourseCardPreview from "./CourseCardPreview";
 import CourseCover from "./CourseCover";
@@ -40,6 +41,8 @@ export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse }
         className={`course-cover course-cover-button course-cover-artwork${item.type === "video" && (item.fileUrl || item.previewLessonId) ? " has-video" : ""}`}
         onClick={() => onOpenCourse?.(item)}
         aria-label={`查看课程：${item.title}`}
+        onMouseEnter={() => prefetchPage("course")}
+        onFocus={() => prefetchPage("course")}
       >
         <CourseCover item={item} />
         {item.type === "video" && (item.fileUrl || item.previewLessonId) && <CourseCardPreview item={item} />}
@@ -48,8 +51,7 @@ export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse }
       <div className="course-card-body">
         <div className="course-level-row">
           <span>
-            {item.stageLabel ||
-              stageLabel(item.learningStage || inferLearningStage(item.title, item.level))}
+            {courseGroupLabel(item)}
           </span>
           <span>
             <Users size={14} /> {item.learnerCount || 0} 人在学
@@ -81,8 +83,9 @@ export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse }
             <button
               className="graph-link-button"
               disabled={!!busyAction}
-              onClick={() => onOpenGraph(item.directionName || item.subject)}
-              title="查看关联知识图谱"
+              onClick={() => onOpenGraph(item)}
+              aria-label={`查看知识图谱：${item.title}`}
+              title="查看本课程的知识图谱"
             >
               <GitBranch size={16} />
             </button>

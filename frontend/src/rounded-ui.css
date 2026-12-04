@@ -1,13 +1,3 @@
-/* Softer letterforms and corners; the course name carries the page hierarchy. */
-@font-face {
-  font-family: "Zhidu Rounded";
-  src: url("/fonts/zhidu-rounded.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-body, button, input, select, textarea { font-family: var(--font-ui); }
 .app-shell :is(h1, h2, h3, h4) { letter-spacing: 0; }
 .course-detail-hero .course-hero-copy h1 {
   margin: 12px 0 16px;
@@ -31,7 +21,7 @@ body, button, input, select, textarea { font-family: var(--font-ui); }
 .app-shell :is(.assessment-request-controls, .practice-personalization,
   .learn-content-stage, .learn-outline, .course-home-search) { border-radius: 16px; }
 
-button:not(.public-course-node):not(.course-cover-button):not(.course-enroll-visual),
+button:not(.public-course-node):not(.course-cover-button):not(.course-enroll-visual):where(:not(.curriculum-root, .curriculum-topic)),
 select, textarea,
 input:not([type="radio"]):not([type="checkbox"]):not([type="range"]) {
   border-radius: var(--radius-control);

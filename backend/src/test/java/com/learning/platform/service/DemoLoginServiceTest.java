@@ -28,9 +28,10 @@ class DemoLoginServiceTest {
     @BeforeEach void setup() throws Exception {
         accounts = directory.resolve("accounts.json");
         Map<String, Object> saved = new LinkedHashMap<>();
-        for (String role : List.of("student", "teacher", "admin")) {
-            String email = "feature-demo-" + (role.equals("student") ? "weak" : role) + "@zhidu.local";
-            saved.put(role, Map.of("email", email, "password", PASSWORD));
+        for (String identity : List.of("student-long", "student-short", "teacher", "admin")) {
+            String role = identity.startsWith("student-") ? "student" : identity;
+            String email = "feature-demo-" + (identity.equals("student-long") ? "advanced" : identity.equals("student-short") ? "weak" : identity) + "@zhidu.local";
+            saved.put(identity, Map.of("email", email, "password", PASSWORD));
             when(jdbc.queryForList(anyString(), eq(email), eq(role))).thenReturn(List.of(Map.of("id", 9L, "password_hash", HASH)));
         }
         Files.writeString(accounts, mapper.writeValueAsString(saved));
@@ -54,11 +55,27 @@ class DemoLoginServiceTest {
     @Test void publicListContainsOnlyRoleLabelsAndEmails() throws Exception {
         var state = service.available(local());
         assertEquals(true, state.get("enabled"));
-        assertEquals(3, ((List<?>) state.get("accounts")).size());
+        assertEquals(4, ((List<?>) state.get("accounts")).size());
         String json = mapper.writeValueAsString(state);
         assertTrue(json.contains("演示管理"));
+        assertTrue(json.contains("长期学习学生"));
+        assertTrue(json.contains("短期学习学生"));
         assertFalse(json.contains(PASSWORD));
         assertFalse(json.contains("password"));
+    }
+
+    @Test void studentProfilesHaveDistinctIdentitiesAndKeepTheStudentRole() {
+        var entries = (List<Map<String, String>>) service.available(local()).get("accounts");
+        assertEquals(2, entries.stream().filter(entry -> "student".equals(entry.get("role"))).count());
+        assertEquals("feature-demo-advanced@zhidu.local", service.credentials(local(), "student-long").get("email"));
+        assertEquals("feature-demo-weak@zhidu.local", service.credentials(local(), "student-short").get("email"));
+        assertEquals(service.credentials(local(), "student-short"), service.credentials(local(), "student"));
+    }
+
+    @Test void oldStudentConfigurationStillProvidesTheShortTermEntry() throws Exception {
+        Files.writeString(accounts, mapper.writeValueAsString(Map.of("student", Map.of("email", "feature-demo-weak@zhidu.local", "password", PASSWORD))));
+        assertEquals("feature-demo-weak@zhidu.local", service.credentials(local(), "student-short").get("email"));
+        assertEquals(1, ((List<?>) service.available(local()).get("accounts")).size());
     }
 
     @Test void credentialsAreOnlyForTheFixedDemoIdentityAndStillRequireAnExistingMatchingPassword() {

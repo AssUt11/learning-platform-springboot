@@ -8,6 +8,19 @@ final class AssessmentEvidenceAnchor {
     record Anchor(String phrase,String reference) {}
     private AssessmentEvidenceAnchor() {}
     static Anchor choose(String evidence,List<Map<String,Object>> previous,int variant){
+        return choose(evidence, usedPhrases(previous), variant);
+    }
+    static Set<String> usedPhrases(List<Map<String,Object>> previous) {
+        Set<String> used = new HashSet<>();
+        for (var question : previous) {
+            Object options = question.get("options"), answer = question.get("answer");
+            if (options instanceof List<?> list && answer instanceof Number index && index.intValue() >= 0 && index.intValue() < list.size()) {
+                used.add(normalize(String.valueOf(list.get(index.intValue()))));
+            }
+        }
+        return used;
+    }
+    static Anchor choose(String evidence, Set<String> used, int variant) {
         List<Anchor> candidates=new ArrayList<>();
         for(String raw:evidence.split("(?<=[。！？!?])|\\n+")){
             String sentence=raw.trim();
@@ -27,8 +40,6 @@ final class AssessmentEvidenceAnchor {
             }
         }
         if(candidates.isEmpty())throw new BusinessException(409,"当前讲义片段缺少可核对的知识陈述，请教师补充讲解后再生成测试。");
-        Set<String> used=new HashSet<>();
-        for(var question:previous){Object options=question.get("options"),answer=question.get("answer");if(options instanceof List<?> list&&answer instanceof Number index&&index.intValue()>=0&&index.intValue()<list.size())used.add(normalize(String.valueOf(list.get(index.intValue()))));}
         List<Anchor> fresh=candidates.stream().filter(anchor->!used.contains(normalize(anchor.phrase()))).toList();
         List<Anchor> pool=fresh.isEmpty()?candidates:fresh;
         return pool.get(Math.floorMod(variant,pool.size()));

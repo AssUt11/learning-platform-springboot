@@ -395,9 +395,13 @@ public class PracticeService {
     }
 
     void requireAssessmentSources(long userId, long courseId, AssessmentScope scope, List<Map<String, Object>> slots) {
-        requireAssessmentAvailable(userId, courseId, scope);
+        requirePublicCourse(courseId);
         Set<Long> allowed = new HashSet<>();
         for (var lesson : assessmentLessons(userId, courseId)) if (scope.chapterId() == null || Objects.equals(((Number) lesson.get("chapterId")).longValue(), scope.chapterId())) allowed.add(((Number) lesson.get("lessonId")).longValue());
+        if (allowed.isEmpty()) {
+            if (scope.chapterId() != null) throw new BusinessException(404, "章节不存在、尚未发布或不属于当前课程。");
+            throw new BusinessException(409, "当前范围暂无可用于测试的已发布课时。");
+        }
         if (slots.stream().anyMatch(slot -> !(slot.get("lessonId") instanceof Number n) || !allowed.contains(n.longValue()))) throw new BusinessException(409, "本次出题依据中的课时已调整或撤回，请按当前章节重新出题。");
     }
 

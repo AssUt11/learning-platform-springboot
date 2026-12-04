@@ -1,0 +1,206 @@
+.route-loading,
+.page-recovery {
+  width: min(1100px, calc(100% - 64px));
+  margin: 36px auto;
+  padding: 28px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.route-loading p,
+.page-recovery p,
+.page-recovery small {
+  color: var(--color-muted);
+}
+.route-loading > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.route-loading i {
+  display: block;
+  height: 140px;
+  background: var(--color-ground);
+  border-radius: 8px;
+}
+.page-recovery h1 {
+  font-size: 24px;
+}
+.page-recovery > div {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin: 24px 0;
+}
+.page-recovery button {
+  min-height: 38px;
+  padding: 8px 16px;
+  color: white;
+  background: var(--color-accent);
+  border: 0;
+  border-radius: 6px;
+}
+.my-learning-page .activity-item > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.my-learning-page .favorite-mini-row > div { display: grid; gap: 4px; min-width: 0; }
+.my-learning-page .favorite-mini-row strong { line-height: 1.5; overflow-wrap: anywhere; }
+.my-learning-page .favorite-mini-row span { display: block; font-size: 12px; line-height: 1.5; }
+.my-learning-page .activity-item strong {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.my-learning-page .activity-item span {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.my-learning-page .activity-item time {
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.teacher-workspace-tabs {
+  display: flex;
+  gap: 24px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+.teacher-workspace-tabs button {
+  padding: 12px 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--color-muted);
+  background: transparent;
+}
+.teacher-workspace-tabs button[aria-selected="true"] {
+  color: var(--color-text);
+  border-bottom-color: var(--color-accent);
+  font-weight: 600;
+}
+.teacher-page [hidden] {
+  display: none;
+}
+.teacher-page .teacher-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.teacher-workspace-panel > section + section {
+  margin-top: 24px;
+}
+.teacher-course-list {
+  align-items: start;
+}
+.teacher-page .teacher-overview {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.teacher-page .analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  padding: 16px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.teacher-page .analytics-grid .analytics-card {
+  min-height: 88px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.teacher-page .analytics-grid .analytics-card + .analytics-card {
+  border-left: 1px solid var(--color-border);
+}
+.teacher-page .analytics-grid .analytics-card > svg {
+  display: none;
+}
+.teacher-page .teacher-insights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 24px;
+}
+.teacher-page .teacher-insights .analytics-panel {
+  min-height: 0;
+}
+.agent-chat-history .conversation-demo-label {
+  display: inline;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+.graph-view-toggle {
+  display: flex;
+  gap: 4px;
+  margin: 10px 16px;
+}
+.graph-view-toggle button {
+  padding: 7px 12px;
+  border: 1px solid var(--color-control-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.graph-view-toggle button[aria-pressed="true"] {
+  color: var(--color-text);
+  background: var(--color-selected);
+  border-color: var(--color-accent);
+}
+.graph-node-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
+  width: 100%;
+  max-height: 560px;
+  margin: 0;
+  padding: 16px;
+  overflow-y: auto;
+  list-style: none;
+}
+.graph-node-list li {
+  min-width: 0;
+}
+.graph-node-list button {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  text-align: left;
+  line-height: 1.6;
+  color: var(--color-text);
+}
+.graph-node-list button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.graph-node-list button span {
+  color: var(--color-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.graph-list-empty {
+  grid-column: 1 / -1;
+  padding: 24px;
+  color: var(--color-muted);
+}
+.curriculum-canvas[hidden],
+.graph-stage[hidden],
+.public-course-canvas[hidden] {
+  display: none;
+}

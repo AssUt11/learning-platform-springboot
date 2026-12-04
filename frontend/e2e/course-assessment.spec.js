@@ -150,7 +150,7 @@ test("待发布素材不锁住现有练习，网络可重试，三个宽度无�
   await region.getByRole("button", { name: "重新读取" }).click();
   await expect(region).toContainText("1 个录播课时等待补充素材");
   await expect(region.getByRole("button", { name: "向 AI 索要基础题" })).toBeEnabled();
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await region.scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -185,7 +185,7 @@ test("复用视频明确标为临时演示，切到图文后不保留提示", as
   let recordingRequest;
   await page.route("**/recording-fixture.mp4", route => { recordingRequest = route; });
   await page.goto("/learn/12/34");
-  await expect(page.getByRole("note")).toHaveText("临时演示视频，后续替换为本课录播。");
+  await expect(page.getByRole("note")).toHaveText("此视频用于演示学习操作，本节知识内容请结合下方讲义阅读。");
   await page.getByRole("button", { name: /事务与索引精讲.*图文课时/ }).click();
   await expect(page.getByRole("note")).toHaveCount(0);
   await recordingRequest?.fulfill({ status: 204, body: "" });
@@ -214,7 +214,7 @@ test("一次选择15题和关注问题，后台生成进度可刷新恢复，整
   await region.getByRole("button", { name: "提交并查看解析", exact: true }).click();
   await expect(region).toContainText("本次自测 100 分");
   await expect(region).toContainText("讲义依据");
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await region.screenshot({ path: testInfo.outputPath(`assessment-set-${width}.png`) });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Circle, LoaderCircle, Power, RefreshCw } from "lucide-react";
 import { getAiModels, startAiModel } from "../api/models";
-import { getSelectedModel, setSelectedModel } from "../utils/aiModels";
+import { getSelectedModel, setSelectedModel, modelDisplayName } from "../utils/aiModels";
 import "../model-selector.css";
 
 export default function AIModelSelector({ user, disabled = false, onChange, onStatusChange, compact = false }) {
@@ -61,6 +61,11 @@ export default function AIModelSelector({ user, disabled = false, onChange, onSt
     load();
     return () => { alive.current = false; epoch.current += 1; controller.abort(); window.clearTimeout(timer); window.removeEventListener("ai:model-change", changed); window.removeEventListener("ai:model-services-change", load); };
   }, [userId]);
+  const displayModels = models.map((item, index) => {
+    const name = modelDisplayName(item);
+    const same = models.filter(other => modelDisplayName(other) === name);
+    return { ...item, displayLabel: same.length > 1 ? `${name} · 方案 ${same.findIndex(other => other.id === item.id) + 1}` : name };
+  });
   const model = models.find(item => item.id === selected);
   useEffect(() => { statusCallback.current?.(model || null); }, [model]);
   const launch = async () => {
@@ -78,7 +83,7 @@ export default function AIModelSelector({ user, disabled = false, onChange, onSt
     <div className="ai-model-toolbar">
       <label className="ai-model-select"><span>模型</span><select aria-label="选择 AI 模型" disabled={disabled || loading || starting || !models.length} value={selected} onChange={event => { setSelected(event.target.value); setSelectedModel(event.target.value, userId); }}>
         {!models.some(item => item.id === selected) && <option value={selected}>{loading ? "正在读取模型…" : "请选择已安装模型"}</option>}
-        {models.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        {displayModels.map(item => <option key={item.id} value={item.id}>{item.displayLabel}</option>)}
       </select><ChevronDown size={13} /></label>
       {model && <span className={`ai-model-status ${model.available ? "is-ready" : ""}`} title={model.reason}>
         {model.status === "starting" || starting ? <LoaderCircle size={12} className="model-spin" /> : <Circle size={7} fill="currentColor" />}

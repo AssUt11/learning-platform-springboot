@@ -13,7 +13,7 @@ public final class LearningStages {
         String stage = Objects.toString(value, "").trim();
         if (!CODES.contains(stage)) throw new BusinessException(
             400,
-            "请选择基础课程、中期课程或进阶课程。"
+            "请选择基础课程、中级课程或进阶课程。"
         );
         return stage;
     }
@@ -21,7 +21,7 @@ public final class LearningStages {
     public static String label(String stage) {
         return switch (stage) {
             case "advanced" -> "进阶课程";
-            case "intermediate" -> "中期课程";
+            case "intermediate" -> "中级课程";
             default -> "基础课程";
         };
     }

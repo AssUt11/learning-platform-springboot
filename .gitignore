@@ -1,6 +1,7 @@
 # IDE
 .idea/
 .vscode/
+.workbuddy/
 
 # Java / Maven
 backend/target/
@@ -12,6 +13,8 @@ frontend/node_modules/
 frontend/dist/
 playwright-report/
 test-results/
+frontend/*.tmp.mjs
+evaluations/results/
 
 # Runtime files
 .runtime/

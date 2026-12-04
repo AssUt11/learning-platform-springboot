@@ -14,7 +14,7 @@ assert.equal(manifest.namespace, 'feature-demo-v1');
 assert.equal(manifest.datasetCreated, true, 'Prepare the feature demo data first.');
 const apply = process.argv.includes('--apply');
 if (!apply) {
-  console.log(JSON.stringify({ mode: 'dry-run', roles: ['演示学生', '演示老师', '演示管理'], existingAdmin: Boolean(manifest.accounts.admin?.id), credentialsFile: accountsFile, enabledByDefault: false }, null, 2));
+  console.log(JSON.stringify({ mode: 'dry-run', roles: ['长期学习学生', '短期学习学生', '演示老师', '演示管理'], existingAdmin: Boolean(manifest.accounts.admin?.id), credentialsFile: accountsFile, enabledByDefault: false }, null, 2));
 } else {
   const db = await mysql.createConnection({ host: '127.0.0.1', user: process.env.DB_USERNAME || 'root', password: process.env.DB_PASSWORD || 'root', database: process.env.DEMO_DATABASE || 'learning_platform' });
   try {
@@ -51,17 +51,19 @@ if (!apply) {
     await fs.writeFile(path.join(root, 'backend/uploads/avatars/feature-demo-v1-admin.png'), demoAvatar('A', '735344'));
     await db.query("update users set avatar_url=? where id=? and email=? and role='admin'", [admin.avatarUrl, admin.id, admin.email]);
     const configured = {};
-    for (const [role, key] of [['student', 'weak'], ['teacher', 'teacher'], ['admin', 'admin']]) {
+    for (const [identity, role, key] of [['student-long', 'student', 'advanced'], ['student-short', 'student', 'weak'], ['teacher', 'teacher', 'teacher'], ['admin', 'admin', 'admin']]) {
       const account = manifest.accounts[key];
       const [[current]] = await db.query('select id,role from users where id=? and email=?', [account.id, account.email]);
       assert.equal(current?.role, role);
-      configured[role] = { email: account.email, password: account.password };
+      configured[identity] = { email: account.email, password: account.password };
     }
+    // Keep the existing local /student entry usable while the backend is being updated.
+    configured.student = configured['student-short'];
     await fs.writeFile(accountsFile, JSON.stringify(configured, null, 2), { mode: 0o600 });
     await fs.writeFile(path.join(root, '.runtime/demo-login.local'),
       '# Local demo login, generated only after explicit setup.\napp.demo-login.enabled=${DEMO_LOGIN_ENABLED:true}\napp.demo-login.accounts-file=' + accountsFile.replaceAll('\\', '/') + '\n');
     manifest.demoLoginAccountsFile = accountsFile;
     await fs.writeFile(file, JSON.stringify(manifest, null, 2));
-    console.log(JSON.stringify({ roles: Object.keys(configured), adminAccountId: admin.id, credentialsFile: accountsFile, existingAccountPasswordsUnchanged: true }, null, 2));
+    console.log(JSON.stringify({ identities: Object.keys(configured).filter(key => key !== 'student'), adminAccountId: admin.id, credentialsFile: accountsFile, existingAccountPasswordsUnchanged: true }, null, 2));
   } finally { await db.end(); }
 }

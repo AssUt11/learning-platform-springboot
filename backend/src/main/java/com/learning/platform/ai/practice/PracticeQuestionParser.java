@@ -1,5 +1,6 @@
 package com.learning.platform.ai.practice;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learning.platform.ai.safety.ThinkingContentFilter;
@@ -13,34 +14,13 @@ public final class PracticeQuestionParser {
 
     public static List<Map<String, Object>> parse(String text, ObjectMapper mapper) {
         try {
-            ThinkingContentFilter filter = new ThinkingContentFilter();
-            String json = (filter.accept(text) + filter.finish())
-                .trim()
-                .replaceFirst("^```(?:json)?\\s*", "")
-                .replaceFirst("\\s*```$", "");
-            // A known delimiter typo puts ':' inside a field-name quote. Repair keys only,
-            // never alter question text, choices or answer values.
-            json = json.replaceAll("(?<=[{,])\\s*\"(stem|explanation|reference):\"", "\"$1\":\"");
-            JsonNode questions = mapper.readTree(removeSurplusClosers(json)).path("questions");
-            if (
-                !questions.isArray() || questions.isEmpty() || questions.size() > 2
-            ) throw new IllegalArgumentException();
+            JsonNode questions = readQuestions(text, mapper);
             List<Map<String, Object>> result = new ArrayList<>();
             Set<String> stems = new HashSet<>();
             for (JsonNode question : questions) {
                 String stem = required(question, "stem", 300);
                 if (!stems.add(stem)) throw new IllegalArgumentException();
-                JsonNode options = question.path("options");
-                if (!options.isArray() || options.size() != 4) throw new IllegalArgumentException();
-                List<String> choices = new ArrayList<>();
-                for (JsonNode option : options) {
-                    if (
-                        !option.isTextual() ||
-                        option.asText().isBlank() ||
-                        option.asText().length() > 160
-                    ) throw new IllegalArgumentException();
-                    choices.add(option.asText().trim());
-                }
+                List<String> choices = choices(question.path("options"), 4);
                 if (
                     new HashSet<>(choices).size() != 4 ||
                     !question.path("answer").isInt() ||
@@ -66,6 +46,67 @@ public final class PracticeQuestionParser {
         } catch (Exception invalid) {
             throw new BusinessException(502, "模型未返回完整、有效的练习题，请重新生成。");
         }
+    }
+
+    /** Match assessment drafts to their material by slot, including when the model changes their order. */
+    static Map<Integer, JsonNode> assessmentDrafts(String text, ObjectMapper mapper) {
+        try {
+            Map<Integer, JsonNode> drafts = new HashMap<>();
+            Set<Integer> seen = new HashSet<>();
+            for (JsonNode draft : readQuestions(text, mapper)) {
+                JsonNode slot = draft.path("slot");
+                if (!slot.isInt() || slot.intValue() < 1) continue;
+                if (seen.add(slot.intValue())) drafts.put(slot.intValue(), draft);
+                else drafts.remove(slot.intValue());
+            }
+            return drafts;
+        } catch (JsonProcessingException | IllegalArgumentException invalid) {
+            return Map.of();
+        }
+    }
+
+    static Map<String, Object> completeAssessmentDraft(JsonNode draft, AssessmentEvidenceAnchor.Anchor anchor, int answer) {
+        if (draft == null) throw new BusinessException(502, "模型未返回对应题号的完整题目。");
+        try {
+            List<String> options = choices(draft.path("distractors"), 3);
+            options.add(answer, anchor.phrase());
+            String stem = required(draft, "stem", 300);
+            if (!(stem.endsWith("？") || stem.endsWith("?")) ||
+                options.stream().map(AssessmentEvidenceAnchor::normalize).distinct().count() != 4) {
+                throw new IllegalArgumentException();
+            }
+            return Map.of("stem", stem, "options", options, "answer", answer,
+                "explanation", required(draft, "explanation", 500), "reference", anchor.reference());
+        } catch (IllegalArgumentException invalid) {
+            throw new BusinessException(502, "题目需要一个具体问句、三个不同的错误选项和简短解析。");
+        }
+    }
+
+    private static JsonNode readQuestions(String text, ObjectMapper mapper) throws JsonProcessingException {
+        ThinkingContentFilter filter = new ThinkingContentFilter();
+        String json = (filter.accept(text) + filter.finish())
+            .trim()
+            .replaceFirst("^```(?:json)?\\s*", "")
+            .replaceFirst("\\s*```$", "");
+        // Repair a known delimiter typo in keys while preserving question text and values.
+        json = json.replaceAll("(?<=[{,])\\s*\"(stem|explanation|reference):\"", "\"$1\":\"");
+        JsonNode root = mapper.readTree(removeSurplusClosers(json));
+        if (root == null) throw new IllegalArgumentException();
+        JsonNode questions = root.path("questions");
+        if (!questions.isArray() || questions.isEmpty() || questions.size() > 2) throw new IllegalArgumentException();
+        return questions;
+    }
+
+    private static List<String> choices(JsonNode options, int count) {
+        if (!options.isArray() || options.size() != count) throw new IllegalArgumentException();
+        List<String> values = new ArrayList<>();
+        for (JsonNode option : options) {
+            if (!option.isTextual() || option.asText().isBlank() || option.asText().length() > 160) {
+                throw new IllegalArgumentException();
+            }
+            values.add(option.asText().trim());
+        }
+        return values;
     }
 
     /** 原文依据必须来自当前资料，正确选项也必须能在该依据中直接找到。 */

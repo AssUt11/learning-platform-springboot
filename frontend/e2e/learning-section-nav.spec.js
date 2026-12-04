@@ -34,13 +34,18 @@ async function setup(page) {
 }
 
 const nav = page => page.getByRole("navigation", { name: "学习页快捷导航" });
+const tutorLauncher = page => page.getByRole("button", { name: "AI 伴学", exact: true });
+const tutorDialog = page => page.getByRole("dialog", { name: "AI 伴学", exact: true });
 
 test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题或学习写入", async ({ page }) => {
   const state = await setup(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/learn/12/34");
   await expect(nav(page)).toBeVisible();
-  for (const [label, id] of [["课程测试", "course-assessment"], ["AI 答疑", "lesson-ai-tutor"], ["智能出题", "lesson-practice"], ["课时内容", "lesson-content"]]) {
+  await expect(tutorLauncher(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(tutorDialog(page)).toBeHidden();
+  await expect(page.locator(".learn-stage .ai-tutor-panel")).toHaveCount(0);
+  for (const [label, id] of [["课程测试", "course-assessment"], ["智能出题", "lesson-practice"], ["课时内容", "lesson-content"]]) {
     const link = nav(page).getByRole("link", { name: label, exact: true });
     await link.click();
     await expect(page.locator(`#${id}`)).toBeFocused();
@@ -53,6 +58,23 @@ test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题�
   }
   const rail = await nav(page).boundingBox(), content = await page.locator(".learn-stage").boundingBox();
   expect(rail.x).toBeGreaterThanOrEqual(content.x + content.width + 8);
+  const scrollBefore = await page.evaluate(() => {
+    window.scrollTo({ top: 520, behavior: "instant" });
+    return window.scrollY;
+  });
+  const tutor = tutorDialog(page);
+  await tutorLauncher(page).click();
+  await expect(tutor).toBeFocused();
+  await expect(page).toHaveURL(/\/learn\/12\/34#lesson-content$/);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  const composer = tutor.getByRole("textbox", { name: "针对当前课时提问" });
+  await composer.fill("待发送的问题");
+  await page.keyboard.press("Escape");
+  await expect(tutor).toBeHidden();
+  await expect(tutorLauncher(page)).toBeFocused();
+  await tutorLauncher(page).click();
+  await expect(composer).toHaveValue("待发送的问题");
+  await tutor.getByRole("button", { name: "收起 AI 伴学" }).click();
   await nav(page).getByRole("link", { name: "返回顶部", exact: true }).click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   expect(state.writes).toEqual([]);
@@ -78,7 +100,34 @@ test("窄屏菜单可展开、键盘关闭、点击后收起，三个宽度无�
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(nav(page)).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath(`section-nav-${width}.png`) });
+    await tutorLauncher(page).click();
+    await expect.poll(() => tutorDialog(page).evaluate(panel => {
+      const bounds = panel.getBoundingClientRect();
+      const composer = panel.querySelector("textarea").getBoundingClientRect();
+      const controls = document.querySelector(".learn-side-tools").getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight &&
+        composer.bottom < bounds.bottom && (bounds.right <= controls.left || bounds.bottom <= controls.top);
+    })).toBe(true);
+    if (width < 1181) {
+      await toggle.click();
+      await expect(tutorDialog(page)).toBeHidden();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await toggle.click();
+    } else {
+      await tutorDialog(page).getByRole("button", { name: "收起 AI 伴学" }).click();
+    }
   }
+});
+
+test("旧 AI 伴学锚点打开弹层，收起后可刷新课程", async ({ page }) => {
+  await setup(page);
+  await page.goto("/learn/12/34#lesson-ai-tutor");
+  await expect(tutorDialog(page)).toBeVisible();
+  await tutorDialog(page).getByRole("button", { name: "收起 AI 伴学" }).click();
+  await expect(tutorLauncher(page)).toBeFocused();
+  await expect(page).toHaveURL(/\/learn\/12\/34$/);
+  await page.reload();
+  await expect(tutorLauncher(page)).toHaveAttribute("aria-expanded", "false");
 });
 
 test("跳转期间课时出题继续生成，减少动态效果和带锚点刷新均可用", async ({ page }) => {

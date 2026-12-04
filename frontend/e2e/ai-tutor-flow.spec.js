@@ -95,9 +95,10 @@ test("真实模型伴学：流式回答、会话、反馈、分析报告和学�
   await page.getByRole("button", { name: "登录系统" }).click();
   await expect(page.getByRole("heading", { name: "课程中心" })).toBeVisible();
   await page.goto(`/learn/${created.courseId}/${lessonId}`);
-  const panel = page.getByRole("region", { name: "AI 伴学", exact: true });
+  await page.getByRole("button", { name: "AI 伴学", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "AI 伴学", exact: true });
   await panel
-    .getByPlaceholder("针对当前课时提问，Enter 发送，Shift+Enter 换行")
+    .getByRole("textbox", { name: "针对当前课时提问" })
     .fill("请根据本课用两句话解释Java变量，并举一个简短例子。");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
   await expect(panel.getByRole("button", { name: "回答有帮助" })).toBeVisible({ timeout: 150_000 });

@@ -194,6 +194,7 @@ test("教师可从作品列表编排章节、添加PPT课时并上传资料", as
     await route.fulfill({ json: { code: 200, data } });
   });
   await page.goto("/teacher");
+  await page.getByRole("tab", { name: "课程管理", exact: true }).click();
   await page.getByRole("button", { name: "管理章节与资料" }).click();
   const editor = page.getByRole("region", { name: "课程目录编辑器" });
   await editor.getByLabel("新章节名称", { exact: true }).fill("第一章 数据库事务");

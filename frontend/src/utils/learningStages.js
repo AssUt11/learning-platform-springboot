@@ -1,6 +1,6 @@
 export const LEARNING_STAGES = [
   { code: "foundation", label: "基础课程", detail: "建立概念，打好学习基础", index: "01" },
-  { code: "intermediate", label: "中期课程", detail: "连接知识，在实践中巩固", index: "02" },
+  { code: "intermediate", label: "中级课程", detail: "连接知识，在实践中巩固", index: "02" },
   { code: "advanced", label: "进阶课程", detail: "深入原理，完成综合应用", index: "03" }
 ];
 export const stageLabel = (code) =>

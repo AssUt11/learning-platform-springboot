@@ -82,11 +82,11 @@ test("保存的学习路径可直接打开、点击步骤并刷新恢复", async
   await expect(page).toHaveURL(/\/course\/12$/);
 });
 
-test("智慧图谱默认显示当前学生最新路径并保留公共图谱入口", async ({ page }) => {
+test("智慧图谱默认显示当前学生最新路径，并可返回课程总分类", async ({ page }) => {
   await setup(page);
   await page.goto("/graph");
   await expect(page.getByRole("heading", { name: "Java 到接口开发" })).toBeVisible();
-  await page.getByRole("button", { name: "公共知识图谱", exact: true }).click();
+  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
   await expect(page.locator(".graph-toolbar-title")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Java 到接口开发" })).toBeVisible();

@@ -43,10 +43,6 @@
   padding: 1px;
   pointer-events: none;
 }
-.graph-page .graph-canvas line.knowledge-link-completed {
-  stroke: var(--color-knowledge-completed);
-  stroke-opacity: .65;
-}
 .graph-page .graph-legend {
   flex-wrap: wrap;
   max-width: calc(100% - 170px);

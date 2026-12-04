@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import GenerationStatus from "./GenerationStatus";
+const AiRichText = lazy(() => import("./AiRichText"));
 
 const segmenter =
   typeof Intl.Segmenter === "function"
@@ -91,13 +92,13 @@ export default function InkResponse({
       data-state={generating ? "generating" : status}
     >
       <GenerationStatus active={generating} label={label} />
-      <p className="ink-response-copy" aria-busy={generating}>
+      {!generating && text ? <div className="ink-response-copy"><Suspense fallback={<p>{text}</p>}><AiRichText content={text} /></Suspense></div> : <p className="ink-response-copy" aria-busy={generating}>
         {shown.settled}
         <span className="ink-arrival" key={shown.sequence}>
           {shown.arriving}
         </span>
         {!text && !generating && emptyMessage}
-      </p>
+      </p>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { modelDisplayName } from "../utils/aiModels";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, FileCheck2, FileText, LoaderCircle, RefreshCw, Upload, XCircle } from "lucide-react";
 import {
@@ -298,7 +299,7 @@ function AnalysisWorkspace({ task, selectedStudent, dates, source, pollError, on
         <dl><div><dt>分析对象</dt><dd>{selectedStudent?.name || "请选择学生"}</dd></div><div><dt>统计周期</dt><dd>{dates?.startDate} — {dates?.endDate}</dd></div><div><dt>数据来源</dt><dd>{SOURCE_LABELS[source]}</dd></div></dl>
         <div className="monitoring-report-outline"><h3>报告内容</h3><ul><li><span>学习投入</span><p>有记录的学习天数与活跃时长</p></li><li><span>课程进展</span><p>完成情况、测验表现与待巩固知识</p></li><li><span>下一步行动</span><p>推荐复习课时、学习资源和安排</p></li></ul></div>
       </div> : <>
-        <header className="monitoring-output-heading"><div><span className="monitoring-kicker">{taskName(task)} · {task.studentName}</span><h2>{task.status === "completed" ? "学习分析报告" : task.status === "failed" ? "本次分析尚未完成" : "正在分析学习情况"}</h2><p>{task.startDate} — {task.endDate}<span> · {SOURCE_LABELS[task.source]}</span></p>{task.model && <p className="monitoring-task-model">本次模型：{task.model} · 重试沿用本次模型与数据</p>}</div><span className={`monitoring-status ${task.status}`}>{STATUS_LABELS[task.status]}</span></header>
+        <header className="monitoring-output-heading"><div><span className="monitoring-kicker">{taskName(task)} · {task.studentName}</span><h2>{task.status === "completed" ? "学习分析报告" : task.status === "failed" ? "本次分析尚未完成" : "正在分析学习情况"}</h2><p>{task.startDate} — {task.endDate}<span> · {SOURCE_LABELS[task.source]}</span></p>{task.model && <p className="monitoring-task-model">本次模型：{modelDisplayName(task.model)} · 重试沿用本次模型与数据</p>}</div><span className={`monitoring-status ${task.status}`}>{STATUS_LABELS[task.status]}</span></header>
         {pollError && <div className="monitoring-error" role="alert"><span>{pollError}</span><button type="button" onClick={onRefresh} disabled={busy}>重新读取进度</button></div>}
         {isRunning(task) && <div className="monitoring-running" role="status"><LoaderCircle size={21} className="monitoring-spinner" /><div><strong>{activeStep?.title || "分析任务已保存"}</strong><p>{activeStep?.summary || "正在整理本次分析的学习数据。"}</p><span>可以切换页面，返回后继续查看。报告会自动保存。</span></div></div>}
         {task.status === "failed" && <div className="monitoring-task-error" role="alert"><XCircle size={22} /><div><strong>已保存完成的步骤和数据</strong><p>{task.error || "分析未能完成，请稍后重试。"}</p><button onClick={onRetry} disabled={busy}><RefreshCw size={15} />{busy ? "正在重试…" : "重试分析"}</button></div></div>}

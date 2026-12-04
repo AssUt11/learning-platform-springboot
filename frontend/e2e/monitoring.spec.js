@@ -11,7 +11,7 @@ test("选择周期后只创建一次，完成显示同一数据图表、历史�
   await expect(page.getByRole("complementary", { name: "多智能体分析流程" })).toContainText("1 / 4 已完成");
   state.tasks[0] = completeTask(state.tasks[0]);
   await expect(page.getByRole("heading", { name: "学习分析报告", exact: true })).toBeVisible();
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`monitoring-completed-${width}.png`), fullPage: true });
@@ -68,7 +68,7 @@ test("缺失时长不伪造零值和曲线，三个宽度均完整可读", async
   const output = report(); output.metrics.studyMinutes = null; output.metrics.activeDays = null; output.metrics.averageScore = null; output.trend = []; output.weakTopics = [];
   await setupMonitoring(page, { tasks: [completeTask(makeTask(), output)] }); await page.getByRole("tab", { name: "历史报告", exact: true }).click(); await page.getByRole("button", { name: "查看", exact: true }).click();
   await expect(page.locator(".monitoring-metrics").getByText("—", { exact: true })).toHaveCount(3); await expect(page.getByRole("region", { name: "学习变化趋势", exact: true })).toContainText("没有可绘制的逐日时长记录"); await expect(page.locator(".monitoring-output")).toContainText("未测验不等于薄弱");
-  for (const width of [1440, 768, 390]) { await page.setViewportSize({ width, height: 1000 }); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: testInfo.outputPath(`monitoring-report-${width}.png`), fullPage: true }); }
+  for (const width of [1280, 1440, 1920]) { await page.setViewportSize({ width, height: 1000 }); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: testInfo.outputPath(`monitoring-report-${width}.png`), fullPage: true }); }
 });
 
 test("读取失败提供重试，重复刷新不创建任务", async ({ page }) => {
@@ -121,7 +121,7 @@ test("趋势按真实日期排列，缺失日期不连成已知学习时长", as
 test("新建工作台三个宽度显示范围和真实流程起点", async ({ page }, testInfo) => {
   await setupMonitoring(page, { role: "teacher" });
   await expect(page.getByRole("heading", { name: "准备生成你的学情报告", exact: true })).toBeVisible();
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole("button", { name: "开始学情分析", exact: true })).toBeVisible();

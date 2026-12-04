@@ -221,28 +221,6 @@ body,
 .learn-controls > div {
   color: var(--color-muted-on-inset);
 }
-.ai-tutor-panel {
-  background: var(--paper-surface);
-  border-color: var(--paper-border);
-  box-shadow: none;
-}
-.ai-tutor-head {
-  background: var(--paper-inset);
-  border-bottom-color: var(--paper-border);
-}
-.ai-tutor-messages {
-  height: clamp(240px, 34vh, 380px);
-  min-height: 240px;
-  max-height: 380px;
-  background: var(--paper-section);
-  scrollbar-gutter: stable;
-  overflow-anchor: none;
-  overscroll-behavior: contain;
-  scroll-behavior: auto;
-}
-.ai-tutor-message.assistant > section {
-  width: min(82%, 820px);
-}
 .ai-tutor-message.user p {
   background: var(--color-accent-soft);
   border-color: var(--paper-border);
@@ -271,8 +249,7 @@ body,
 }
 
 @media (max-width: 640px) {
-  .agent-chat-message.assistant > section,
-  .ai-tutor-message.assistant > section {
+  .agent-chat-message.assistant > section {
     width: 88%;
     max-width: 88%;
   }

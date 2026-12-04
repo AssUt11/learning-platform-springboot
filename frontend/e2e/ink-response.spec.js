@@ -193,20 +193,27 @@ test("减少动态效果设置关闭水墨与打字延迟", async ({ page }) => 
   await finish(page);
 });
 
-test("课时答疑固定消息区高度，生成时输入框不下移，旧课时回复不串入新问题", async ({ page }) => {
+test("课时答疑收起时继续生成，输入框位置稳定且旧课时回复不串入新问题", async ({ page }) => {
   await setup(page, { ignoreAbort: true });
   await page.goto("/learn/12/34");
-  const panel = page.getByRole("region", { name: "AI 伴学", exact: true });
+  const launcher = page.getByRole("button", { name: "AI 伴学", exact: true });
+  const panel = page.getByRole("dialog", { name: "AI 伴学", exact: true });
+  await expect(panel).toBeHidden();
+  await launcher.click();
   await panel.locator("textarea").fill("解释事务");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
   await start(page);
   const position = await panel.locator(".ai-tutor-form").boundingBox();
+  await panel.getByRole("button", { name: "收起 AI 伴学" }).click();
+  await expect(panel).toBeHidden();
   await emit(page, 0, "message.delta", { content: "先理解一致性。".repeat(20) });
+  await launcher.click();
   await expect(panel.locator(".ink-response-copy")).toContainText("先理解");
+  await expect(panel.getByRole("button", { name: "停止", exact: true })).toBeVisible();
   expect(
     Math.abs((await panel.locator(".ai-tutor-form").boundingBox()).y - position.y)
   ).toBeLessThan(1);
-  await page.locator(".learn-controls button.next").click();
+  await page.locator(".learn-chapter-list").getByRole("button", { name: /索引与查询/ }).click();
   await panel.locator("textarea").fill("解释索引");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
   await start(page, 1);

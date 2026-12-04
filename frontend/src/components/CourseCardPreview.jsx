@@ -25,6 +25,6 @@ export default function CourseCardPreview({ item }) {
   }, [visible, item.id, item.previewLessonId, source, assetKey]);
   return <span ref={host} className="course-preview-host">
     {source && <CourseVideoPreview src={source} title={item.title} active={visible} />}
-    {item.previewVideoTemporary && <span className="course-preview-note">临时演示录播</span>}
+    {item.previewVideoTemporary && <span className="course-preview-note">示例视频</span>}
   </span>;
 }
