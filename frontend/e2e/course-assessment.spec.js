@@ -98,12 +98,12 @@ async function setup(page, { complete = false, pendingVideos = 0, failLoad = fal
   return state;
 }
 
-const panel = page => page.getByRole("region", { name: "AI 课程测试", exact: true });
+const panel = page => page.getByRole("region", { name: "整课测试", exact: true });
 
 test("零学习进度也可直接常规出题，未交卷刷新可恢复", async ({ page }) => {
   const state = await setup(page);
   await expect(page.getByRole("figure")).toContainText("定义事务");
-  await page.getByRole("link", { name: "课程测试 · 基础到进阶" }).click();
+  await page.locator(".learn-assessment-link").click();
   await expect(panel(page).getByRole("button", { name: "向 AI 索要基础题" })).toBeEnabled();
   await expect(panel(page)).toContainText("已完成 0/3");
   await panel(page).getByRole("button", { name: "向 AI 索要基础题" }).click();
@@ -226,6 +226,7 @@ test("生成失败保留已校验题量，继续生成沿用本次请求，数�
   const region = panel(page);
   await expect(region.getByLabel("课程测试题量")).toHaveValue("12");
   await region.getByRole("button", { name: "向 AI 索要基础题", exact: true }).click();
+  await expect(region.getByRole("progressbar", { name: "课程测试生成进度" })).toHaveAttribute("max", "12");
   state.generation.completedQuestions = 5; state.failBatch = true;
   await page.reload();
   await expect(region.getByRole("alert")).toContainText("已通过校验 5/12 题");

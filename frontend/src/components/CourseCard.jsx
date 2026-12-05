@@ -1,5 +1,5 @@
 import { prefetchPage } from "../utils/pageModules";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, GitBranch, Heart, Users } from "lucide-react";
 import request from "../utils/request";
 import { handleActionError } from "../utils/auth";
@@ -8,11 +8,34 @@ import { buildResourceTextContent } from "../utils/format";
 import CourseCardPreview from "./CourseCardPreview";
 import CourseCover from "./CourseCover";
 
-export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse }) {
+export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse, onResume }) {
   const [busyAction, setBusyAction] = useState("");
   const [status, setStatus] = useState("");
   const progress = Math.max(0, Math.min(Number(item.progress || 0), 100));
   const textContent = item.content || buildResourceTextContent(item);
+  const resumeRequest = useRef(null);
+  const canResume = Boolean(onResume && progress > 0 && progress < 100);
+  useEffect(() => () => resumeRequest.current?.abort(), []);
+
+  const openPrimaryAction = async () => {
+    if (!canResume) {
+      onOpenCourse?.(item);
+      return;
+    }
+    if (resumeRequest.current || busyAction) return;
+    const controller = new AbortController();
+    resumeRequest.current = controller;
+    setBusyAction("resume");
+    setStatus("");
+    try {
+      await onResume(item, { signal: controller.signal });
+    } catch {
+      if (!controller.signal.aborted) setStatus("暂时无法读取学习进度，请重试或点课程标题查看目录。");
+    } finally {
+      if (resumeRequest.current === controller) resumeRequest.current = null;
+      if (!controller.signal.aborted) setBusyAction("");
+    }
+  };
 
   useEffect(() => {
     if (!status) return undefined;
@@ -69,14 +92,14 @@ export default function CourseCard({ item, onUpdate, onOpenGraph, onOpenCourse }
           </span>
           <b>{progress}%</b>
         </div>
-        {status && <p className="resource-action-status">{status}</p>}
+        {status && <p className="resource-action-status" role="status">{status}</p>}
         <div className="resource-actions">
           <button
             className="course-start-button"
             disabled={!!busyAction}
-            onClick={() => onOpenCourse?.(item)}
+            onClick={openPrimaryAction}
           >
-            {progress > 0 ? "继续学习" : "查看课程"}
+            {busyAction === "resume" ? "正在打开…" : canResume ? "继续学习" : "查看课程"}
             <ArrowRight size={15} />
           </button>
           {onOpenGraph && (

@@ -39,7 +39,7 @@ async function setup(page, { eligible = true, advanced = false } = {}) {
     await route.fulfill({ json: { code: 200, data } });
   });
   await page.goto("/learn/12/35");
-  const region = page.getByRole("region", { name: "AI 课后练习", exact: true });
+  const region = page.getByRole("region", { name: "本节练习", exact: true });
   await region.getByRole("button", { name: "按学习情况", exact: true }).click();
   return { state, region };
 }
@@ -59,7 +59,7 @@ test("按近期错题选课时，保存后更新出题建议，刷新可恢复�
   await region.getByRole("button", { name: "按学习情况", exact: true }).click();
   await expect(region).toContainText("本次自测 100 分");
   expect(state.generated).toBe(1);
-  await expect(page.getByRole("region", { name: "AI 课程测试", exact: true }).getByRole("button", { name: "向 AI 索要基础题" })).toBeDisabled();
+  await expect(page.getByRole("region", { name: "整课测试", exact: true }).getByRole("button", { name: "向 AI 索要基础题" })).toBeDisabled();
 });
 
 test("没有可用讲义时说明原因并阻止无依据出题", async ({ page }) => {

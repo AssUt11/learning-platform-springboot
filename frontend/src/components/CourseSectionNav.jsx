@@ -5,8 +5,8 @@ import "../course-section-nav.css";
 const SECTIONS = [
   { id: "lesson-knowledge-map", label: "知识图谱", icon: GitBranch },
   { id: "lesson-content", label: "课时内容", icon: BookOpen },
-  { id: "course-assessment", label: "课程测试", icon: ClipboardCheck },
-  { id: "lesson-practice", label: "智能出题", icon: ListChecks }
+  { id: "course-assessment", label: "整课测试", icon: ClipboardCheck },
+  { id: "lesson-practice", label: "本节练习", icon: ListChecks }
 ];
 
 function scrollToSection(target, behavior) {

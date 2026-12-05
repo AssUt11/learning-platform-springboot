@@ -172,3 +172,31 @@
   .learn-tutor-dialog .ai-tutor-form textarea { height: 52px; }
   .learn-tutor-dialog .ai-tutor-disclaimer { margin-block: 5px 8px; }
 }
+
+/* Let the lesson and the open tutor sit side by side, never on top of one another on desktop. */
+@media (min-width: 1181px) {
+  .course-learn-page.has-section-nav:has(> .learn-tutor-dialog:not([hidden])) {
+    --learn-docked-tutor-width: clamp(320px, 30vw, 440px);
+    padding-right: calc(var(--learn-tools-right) + var(--learn-tools-width) + var(--learn-tools-gap) + var(--learn-docked-tutor-width) + 16px);
+  }
+  .course-learn-page.has-section-nav:has(> .learn-tutor-dialog:not([hidden])) .learn-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .course-learn-page.has-section-nav:has(> .learn-tutor-dialog:not([hidden])) .learn-outline {
+    display: none;
+  }
+  .course-learn-page.has-section-nav > .learn-tutor-dialog:not([hidden]) {
+    width: var(--learn-docked-tutor-width);
+  }
+}
+.ai-tutor-settings > summary { cursor: pointer; color: var(--color-accent-hover); font-weight: 600; font-size: 12px; }
+.ai-tutor-settings[open] > summary { margin-bottom: 6px; }
+.ai-tutor-starters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ai-tutor-starters button {
+  padding: 6px 9px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-accent-hover);
+  font-size: 12px;
+  text-align: left;
+}

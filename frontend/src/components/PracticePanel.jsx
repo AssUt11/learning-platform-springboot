@@ -150,10 +150,10 @@ export default function PracticePanel({ courseId, lessonId, setPage, courseAsses
   const profile = courseAssessment && (!quiz || generating) ? generation?.personalization : smartMode && (!quiz || quiz.submitted) ? smartPlan : quiz?.personalization;
   const pendingQuiz = quiz && !quiz.submitted;
   return (
-    <section id={courseAssessment ? "course-assessment" : sectionId} tabIndex={courseAssessment || sectionId ? -1 : undefined} className={`practice-panel${courseAssessment ? " course-assessment-panel" : ""}`} aria-label={courseAssessment ? "AI 课程测试" : "AI 课后练习"} aria-busy={Boolean(busy)}>
+    <section id={courseAssessment ? "course-assessment" : sectionId} tabIndex={courseAssessment || sectionId ? -1 : undefined} className={`practice-panel${courseAssessment ? " course-assessment-panel" : ""}`} aria-label={courseAssessment ? "整课测试" : "本节练习"} aria-busy={Boolean(busy)}>
       <header>
         <div>
-          <h2><Brain size={19} /> {courseAssessment ? "AI 课程测试" : "智能出题"}</h2>
+          <h2><Brain size={19} /> {courseAssessment ? "整课测试" : "本节练习"}</h2>
           {courseAssessment && <span className="assessment-sequence">基础 / 巩固 / 进阶 · 难度自选</span>}
         </div>
         <button

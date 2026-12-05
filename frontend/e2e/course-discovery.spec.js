@@ -18,7 +18,7 @@ const links = [
   { id: "linux/logs", title: "日志排查", lessonId: 702, lessonTitle: "日志与服务监听排查" }
 ];
 
-async function setup(page) {
+async function setup(page, { resumeAvailable = true, lastLessonId = 702 } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem("learning_user", JSON.stringify({ id: 85, name: "课程验证", role: "student" }));
     localStorage.setItem("learning_token", "course-discovery-token");
@@ -31,16 +31,16 @@ async function setup(page) {
     if (path === "/api/preferences") data = { subjects: ["Linux"] };
     if (path === "/api/learning/profile") data = { needsPlanning: false };
     if (path === "/api/categories") data = [];
-    if (path === "/api/courses") data = { list: [linux], total: 1, totalPages: 1 };
+    if (path === "/api/courses") data = { list: [{ ...linux, progress: resumeAvailable ? 40 : 0 }], total: 1, totalPages: 1 };
     if (path === "/api/courses/54") data = {
       ...linux,
       outline: { chapters: linux.outline.chapters.map(chapter => ({
         ...chapter, lessons: chapter.lessons.map(lesson => lesson.id === 702 ? { ...lesson, contentText: readingText } : lesson)
       })) }
     };
-    if (path === "/api/learning/courses/54/progress") data = { totalLessons: 2, completedLessons: 0, progressPercent: 0, lessons: [] };
+    if (path === "/api/learning/courses/54/progress") data = { totalLessons: 2, completedLessons: 0, progressPercent: 0, lastLessonId, lessons: [] };
     if (path === "/api/learning/summary") data = { summary: { learnedResourceCount: 3, completedResourceCount: 1, favoriteCount: 2 } };
-    if (path === "/api/learning/resume") data = { available: true, courseId: 54, lessonId: 702, lessonTitle: "日志与服务监听排查", courseTitle: linux.title };
+    if (path === "/api/learning/resume") data = resumeAvailable ? { available: true, courseId: 54, lessonId: 702, lessonTitle: "日志与服务监听排查", courseTitle: linux.title } : { available: false };
     if (path === "/api/learning/knowledge-map") data = {
       version: 1, focusCourseId: 54, availableCourses: [{ courseId: 54, title: linux.title }],
       courses: [{ courseId: 54, title: linux.title, directionName: "Linux", categoryName: "云计算", completedLessons: 0, totalLessons: 2, progressPercent: 0,
@@ -154,4 +154,26 @@ test("项目展示在三个电脑宽度下位于课程中心上方且可完整�
     expect(showcase.y + showcase.height).toBeLessThanOrEqual(heading.y);
     await page.screenshot({ path: testInfo.outputPath(`course-theme-${width}.png`) });
   }
+});
+
+test("学生首页首屏续学直达上次课时，课程卡续学也不绕过课程内容", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/home");
+  const resume = page.getByRole("region", { name: "学习概况" }).getByRole("button", { name: "接着上次学" });
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await resume.click();
+  await expect(page).toHaveURL(/\/learn\/54\/702$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("日志与服务监听排查");
+  await page.goto("/home");
+  await page.getByRole("region", { name: "课程列表" }).getByRole("button", { name: "继续学习", exact: true }).click();
+  await expect(page).toHaveURL(/\/learn\/54\/702$/);
+});
+
+test("没有学习记录时，课程卡明确进入课程详情", async ({ page }) => {
+  await setup(page, { resumeAvailable: false });
+  await page.goto("/home");
+  await expect(page.getByRole("region", { name: "学习概况" }).getByRole("button", { name: "查看我的学习" })).toBeVisible();
+  await page.getByRole("region", { name: "课程列表" }).getByRole("button", { name: "查看课程", exact: true }).click();
+  await expect(page).toHaveURL(/\/course\/54$/);
 });

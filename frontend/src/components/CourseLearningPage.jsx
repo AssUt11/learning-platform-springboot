@@ -134,7 +134,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
   useEffect(() => {
     if (loading || !lessons.length) return;
     if (activeLesson) return;
-    const fallbackId = progress.lastLessonId || lessons[0].id;
+    const fallbackId = lessons.find(item => Number(item.id) === Number(progress.lastLessonId))?.id || lessons[0].id;
     setPage("learn", { courseId, lessonId: fallbackId, replace: true });
   }, [loading, lessons.length, activeLesson?.id, progress.lastLessonId, courseId]);
 
@@ -509,7 +509,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
             <ListVideo size={17} aria-hidden="true" /><strong>课程目录</strong><span>{lessons.length} 个课时</span><ChevronDown size={16} aria-hidden="true" />
           </button>
           <div id="learn-outline-contents">
-          <a className="learn-assessment-link" href="#course-assessment">课程测试 · 基础到进阶</a>
+          <a className="learn-assessment-link" href="#course-assessment">整课测试</a>
           <div className="learn-chapter-list">
             {chapters.map((chapter, chapterIndex) => (
               <section key={chapter.id}>
@@ -704,7 +704,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
                     {lessonProgress?.completed ? <CheckCircle2 size={17} aria-hidden="true" /> : <Circle size={17} aria-hidden="true" />}
                     {lessonProgress?.completed ? "本课时已完成" : "完成本课"}
                   </button>
-                  <a href="#lesson-practice">本节自测<ChevronRight size={15} aria-hidden="true" /></a>
+                  <a href="#lesson-practice">本节练习<ChevronRight size={15} aria-hidden="true" /></a>
                 </div>
               </article>
             )}

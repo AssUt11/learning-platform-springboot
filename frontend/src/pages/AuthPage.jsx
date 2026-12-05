@@ -134,47 +134,6 @@ export default function AuthPage({ onDone, notice }) {
             <p>{mode === "login" ? "继续上次的学习进度。" : "只需一分钟，即可开始规划课程。"}</p>
           </div>
         </div>
-        {mode === "login" && demoAccounts.length > 0 && (
-          <section className="demo-login" aria-label="演示账号登录">
-            <h3>选择身份，快速体验</h3>
-            <div className="demo-login-options">
-              {demoAccounts.map((account) => {
-                const identity = account.id || account.role;
-                const Icon =
-                  account.role === "student"
-                    ? GraduationCap
-                    : account.role === "teacher"
-                      ? BookOpen
-                      : ShieldCheck;
-                return (
-                  <button
-                    type="button"
-                    key={identity}
-                    disabled={submitting}
-                    onClick={() => enterDemo(identity)}
-                    aria-label={account.label}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                    <strong>
-                      {submitting && demoRole === identity ? "登录中…" : account.label}
-                    </strong>
-                    <small>
-                      {account.description ||
-                        (account.role === "student"
-                          ? "学习与练习"
-                          : account.role === "teacher"
-                            ? "课程工作台"
-                            : "管理控制台")}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-            <p aria-live="polite">
-              {demoRole ? "正在自动填写并登录演示账号…" : "点击后自动填写账号和密码，并直接登录。"}
-            </p>
-          </section>
-        )}
         <div className="segmented">
           <button
             disabled={submitting}
@@ -283,6 +242,49 @@ export default function AuthPage({ onDone, notice }) {
             <ArrowRight size={18} />
           </button>
         </form>
+        {mode === "login" && demoAccounts.length > 0 && (
+          <details className="demo-login">
+            <summary>查看演示</summary>
+            <section aria-label="演示账号登录">
+              <div className="demo-login-options">
+                {demoAccounts.map((account) => {
+                  const identity = account.id || account.role;
+                  const Icon =
+                    account.role === "student"
+                      ? GraduationCap
+                      : account.role === "teacher"
+                        ? BookOpen
+                        : ShieldCheck;
+                  return (
+                    <button
+                      type="button"
+                      key={identity}
+                      disabled={submitting}
+                      onClick={() => enterDemo(identity)}
+                      aria-label={account.label}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      <strong>
+                        {submitting && demoRole === identity ? "登录中…" : account.label}
+                      </strong>
+                      <small>
+                        {account.description ||
+                          (account.role === "student"
+                            ? "学习与练习"
+                            : account.role === "teacher"
+                              ? "课程工作台"
+                              : "管理控制台")}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+              <p aria-live="polite">
+                {demoRole ? "正在自动填写并登录演示账号…" : "点击后自动填写账号和密码，并直接登录。"}
+              </p>
+            </section>
+          </details>
+        )}
       </section>
     </main>
   );

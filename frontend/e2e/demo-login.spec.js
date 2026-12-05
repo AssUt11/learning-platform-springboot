@@ -40,6 +40,8 @@ async function setup(page, { enabled = true, failCredentials = false, holdLogin 
 
 for (const identity of identities) test(`${identity.label}自动填写并按真实身份完成登录`, async ({ page }) => {
   const state = await setup(page, { holdLogin: true });
+  await expect(page.getByRole("button", { name: identity.label, exact: true })).toBeHidden();
+  await page.getByText("查看演示", { exact: true }).click();
   await page.getByRole("button", { name: identity.label, exact: true }).click();
   await expect(page.getByLabel("邮箱", { exact: true })).toHaveValue(identity.email);
   await expect(page.getByLabel("密码", { exact: true })).toHaveValue(`Example-${identity.id}-2026`);
@@ -56,6 +58,7 @@ for (const identity of identities) test(`${identity.label}自动填写并按真�
 
 test("演示账号不可用时显示错误并可重试，不会提前提交登录", async ({ page }) => {
   const state = await setup(page, { failCredentials: true });
+  await page.getByText("查看演示", { exact: true }).click();
   await page.getByRole("button", { name: "短期学习学生", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("该演示账号暂不可用");
   expect(state.logins).toHaveLength(0);
@@ -67,7 +70,7 @@ test("演示账号不可用时显示错误并可重试，不会提前提交登�
 
 test("未开启演示时保持普通登录和注册入口", async ({ page }) => {
   const state = await setup(page, { enabled: false });
-  await expect(page.getByRole("region", { name: "演示账号登录" })).toHaveCount(0);
+  await expect(page.getByText("查看演示", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "注册", exact: true }).click();
   await expect(page.getByLabel("姓名", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "演示管理", exact: true })).toHaveCount(0);
@@ -82,6 +85,7 @@ test("未开启演示时保持普通登录和注册入口", async ({ page }) => 
 
 test("四个演示入口在电脑浏览器中完整显示且可点击", async ({ page }, testInfo) => {
   await setup(page);
+  await page.getByText("查看演示", { exact: true }).click();
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const identity of identities) await expect(page.getByRole("button", { name: identity.label, exact: true })).toBeVisible();
