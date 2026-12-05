@@ -114,24 +114,27 @@ test("项目主题可键盘切换，功能入口可用且课程筛选不因查�
     if (new URL(request.url()).pathname.startsWith("/api/") && request.method() !== "GET") writes.push(request.url());
   });
   await page.goto("/home");
-  const theme = page.getByRole("region", { name: "知识图谱 × 多智能体" });
-  const agents = theme.getByRole("tab", { name: "多智能体协作" });
+  const theme = page.getByRole("region", { name: "知度学习工具" });
+  const agents = theme.getByRole("tab", { name: "多智能体" });
   await expect(agents).toHaveAttribute("aria-selected", "true");
-  await expect(theme.getByRole("listitem")).toHaveText(["01数据整理", "02学情诊断", "03学习规划", "04报告核验"]);
+  const stages = theme.getByRole("list", { name: "多智能体工作流程" });
+  await expect(stages).toBeHidden();
+  await theme.getByText("查看工作流程", { exact: true }).click();
+  await expect(stages.getByRole("listitem")).toHaveText(["数据整理", "学情诊断", "学习规划", "报告核验"]);
   await page.getByRole("textbox", { name: "搜索课程或知识点" }).fill("日志");
   await expect(page.locator("#course-catalog-results")).toHaveAttribute("aria-busy", "false");
   await agents.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(theme.getByRole("tab", { name: "个性化练习" })).toBeFocused();
-  await expect(theme.getByRole("tabpanel")).toContainText("10–15 题");
-  await theme.getByRole("button", { name: "选择课程练习" }).click();
+  await expect(theme.getByRole("tab", { name: "智能出题" })).toBeFocused();
+  await expect(theme.getByRole("tabpanel")).toContainText("按本节讲义出题");
+  await theme.getByRole("button", { name: "选一门课开始练习" }).click();
   await expect(page.getByRole("region", { name: "课程目录" })).toBeFocused();
   await expect(page.getByRole("textbox", { name: "搜索课程或知识点" })).toHaveValue("日志");
   await theme.getByRole("tab", { name: "知识图谱", exact: true }).click();
   await theme.getByRole("button", { name: "打开智慧图谱" }).click();
   await expect(page).toHaveURL(/\/graph\?view=catalog$/);
   await page.goto("/home");
-  await theme.getByRole("button", { name: "查看学情监测" }).click();
+  await theme.getByRole("button", { name: "查看学习分析" }).click();
   await expect(page).toHaveURL(/\/agents$/);
   await expect(page.getByRole("heading", { name: "学情监测", exact: true })).toBeVisible();
   expect(writes).toEqual([]);
@@ -140,11 +143,11 @@ test("项目主题可键盘切换，功能入口可用且课程筛选不因查�
 test("项目展示在三个电脑宽度下位于课程中心上方且可完整操作", async ({ page }, testInfo) => {
   await setup(page);
   await page.goto("/home");
-  const theme = page.getByRole("region", { name: "知识图谱 × 多智能体" });
+  const theme = page.getByRole("region", { name: "知度学习工具" });
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(theme).toBeVisible();
-    for (const name of ["知识图谱", "个性化练习", "多智能体协作"]) {
+    for (const name of ["知识图谱", "智能出题", "多智能体"]) {
       await theme.getByRole("tab", { name, exact: true }).click();
       await expect(theme.getByRole("tabpanel")).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -176,4 +179,21 @@ test("没有学习记录时，课程卡明确进入课程详情", async ({ page 
   await expect(page.getByRole("region", { name: "学习概况" }).getByRole("button", { name: "查看我的学习" })).toBeVisible();
   await page.getByRole("region", { name: "课程列表" }).getByRole("button", { name: "查看课程", exact: true }).click();
   await expect(page).toHaveURL(/\/course\/54$/);
+});
+
+test("首页首屏直接展示多智能体和智能出题的用途，流程默认收起", async ({ page }, testInfo) => {
+  await setup(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 720 });
+    await page.goto("/home");
+    const feature = page.getByRole("region", { name: "知度学习工具" });
+    for (const [label, hint] of [["多智能体", "找出薄弱点"], ["智能出题", "练本节内容"]]) {
+      const tab = feature.getByRole("tab", { name: label, exact: true });
+      await expect(tab).toBeInViewport({ ratio: 1 });
+      await expect(tab).toHaveAccessibleDescription(hint);
+    }
+    await expect(feature.getByRole("list", { name: "多智能体工作流程" })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`features-${width}.png`) });
+  }
 });
