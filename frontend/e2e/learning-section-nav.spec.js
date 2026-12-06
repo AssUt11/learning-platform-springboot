@@ -65,7 +65,10 @@ test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题�
   const tutor = tutorDialog(page);
   await tutorLauncher(page).click();
   await expect(tutor).toBeFocused();
-  await expect(page.locator(".learn-outline")).toBeHidden();
+  const outline = page.getByRole("button", { name: /课程目录/ });
+  await expect(outline).toBeVisible();
+  await expect(outline).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#learn-outline-contents")).toBeHidden();
   await expect.poll(async () => {
     const courseBody = await page.locator(".learn-stage").boundingBox();
     const tutorBox = await tutor.boundingBox();

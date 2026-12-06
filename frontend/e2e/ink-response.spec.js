@@ -213,7 +213,16 @@ test("课时答疑收起时继续生成，输入框位置稳定且旧课时回�
   expect(
     Math.abs((await panel.locator(".ai-tutor-form").boundingBox()).y - position.y)
   ).toBeLessThan(1);
-  await page.locator(".learn-chapter-list").getByRole("button", { name: /索引与查询/ }).click();
+  const outline = page.getByRole("button", { name: /课程目录/ });
+  const otherLesson = page.locator(".learn-chapter-list").getByRole("button", { name: /索引与查询/ });
+  await expect(outline).toHaveAttribute("aria-expanded", "false");
+  await expect(otherLesson).toBeHidden();
+  await outline.press("Enter");
+  await expect(outline).toHaveAttribute("aria-expanded", "true");
+  await otherLesson.press("Enter");
+  await expect(page.getByRole("heading", { name: "索引与查询", exact: true })).toBeVisible();
+  await expect(outline).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeVisible();
   await panel.locator("textarea").fill("解释索引");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
   await start(page, 1);
