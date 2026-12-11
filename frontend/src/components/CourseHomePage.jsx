@@ -117,7 +117,7 @@ export default function CourseHomePage({ user, resources = [], setResources, res
     <div className="course-home-about"><CourseThemeShowcase onOpenGraph={() => openGraph(category?.name || "软件工程")} onOpenMonitoring={() => setPage("agents")} onOpenCatalog={openCatalog} /></div>
     <header className="course-home-heading">
       <h1>课程中心</h1>
-      <nav className="course-home-shortcuts" aria-label="学习快捷入口"><button onClick={() => setPage("learning")}><BookOpen size={16} />我的学习</button><button onClick={() => openGraph(category?.name || "软件工程")}><GitBranch size={16} />知识图谱</button><button onClick={() => setPage("agents")}><BarChart3 size={16} />学情监测</button></nav>
+      <nav className="course-home-shortcuts" aria-label="学习快捷入口"><button type="button" onClick={() => setPage("learning")}>我的学习</button><button type="button" onClick={() => openGraph(category?.name || "软件工程")}>知识图谱</button><button type="button" onClick={() => setPage("agents")}>学情监测</button></nav>
       <form className="course-home-search" onSubmit={event => { event.preventDefault(); load({ ...selectionRef.current, keyword: query.trim() }); }}>
         <Search size={18} /><input aria-label="搜索课程或知识点" placeholder="搜索课程、方向或知识点" value={query} onChange={event => setQuery(event.target.value)} /><button type="submit" aria-label="搜索课程"><ArrowRight size={18} /></button>
       </form>

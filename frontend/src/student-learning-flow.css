@@ -49,8 +49,11 @@
 .learning-route-empty { padding:20px 0; }
 .learning-route-empty button { margin-right:16px; }
 .course-home .course-home-heading { margin-top:0; gap:24px; }
-.course-home-shortcuts { display:flex; gap:18px; margin-left:auto; }
-.course-home-shortcuts button { display:flex; align-items:center; gap:6px; padding:6px 0; border:0; background:transparent; color:var(--color-muted); font-size:13px; white-space:nowrap; }
+.course-home-shortcuts { --radius-control:999px; display:flex; flex-shrink:0; gap:8px; margin-left:auto; }
+.course-home-shortcuts button { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:7px 14px; border:1px solid var(--color-control-border); background:var(--color-surface); color:var(--color-text); font-size:13px; font-weight:500; line-height:20px; white-space:nowrap; transition:color var(--motion-fast) var(--ease-out),background-color var(--motion-fast) var(--ease-out),border-color var(--motion-fast) var(--ease-out); }
+.course-home-shortcuts button:hover { border-color:var(--color-accent); background:var(--color-accent); color:var(--color-inverse); }
+.course-home-shortcuts button:focus-visible { outline:2px solid var(--color-accent); outline-offset:3px; border-color:var(--color-accent); background:var(--color-accent-soft); color:var(--color-accent-hover); }
+.course-home-shortcuts button:active { border-color:var(--color-accent-hover); background:var(--color-accent-hover); color:var(--color-inverse); }
 .course-home .course-home-search { flex:0 1 360px; }
 .course-recommendation-heading { display:flex; align-items:baseline; gap:14px; margin:22px 0 16px; }
 .course-recommendation-heading h2 { margin:0; font-size:18px; }
