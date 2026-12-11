@@ -17,8 +17,10 @@ import { getCourseDetail } from "../api/course";
 import { getCourseLearningProgress, getLessonPlayback, saveLessonProgress } from "../api/learning";
 import CourseVideo from "./CourseVideo";
 import PracticePanel from "./PracticePanel";
+import PracticeDialog from "./PracticeDialog";
 import CourseLoading from "./CourseLoading";
 import CourseLearningTools from "./CourseLearningTools";
+import LessonActions from "./LessonActions";
 import CourseKnowledgeBridge from "./CourseKnowledgeBridge";
 import LessonReading from "./LessonReading";
 import "../course-assessment.css";
@@ -134,7 +136,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
   useEffect(() => {
     if (loading || !lessons.length) return;
     if (activeLesson) return;
-    const fallbackId = progress.lastLessonId || lessons[0].id;
+    const fallbackId = lessons.find(item => Number(item.id) === Number(progress.lastLessonId))?.id || lessons[0].id;
     setPage("learn", { courseId, lessonId: fallbackId, replace: true });
   }, [loading, lessons.length, activeLesson?.id, progress.lastLessonId, courseId]);
 
@@ -509,7 +511,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
             <ListVideo size={17} aria-hidden="true" /><strong>课程目录</strong><span>{lessons.length} 个课时</span><ChevronDown size={16} aria-hidden="true" />
           </button>
           <div id="learn-outline-contents">
-          <a className="learn-assessment-link" href="#course-assessment">课程测试 · 基础到进阶</a>
+          <a className="learn-assessment-link" href="#course-assessment" onClick={event => { event.preventDefault(); document.querySelector("#course-assessment [data-practice-open]")?.click(); }}>课程测试 · 基础到进阶</a>
           <div className="learn-chapter-list">
             {chapters.map((chapter, chapterIndex) => (
               <section key={chapter.id}>
@@ -567,6 +569,7 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
           </div>
 
           <CourseKnowledgeBridge courseId={courseId} lessonId={activeLesson?.id} setPage={setPage} refreshKey={progress.completedLessons} />
+          {activeLesson && <LessonActions course={course} lesson={activeLesson} setPage={setPage} />}
           <div id="lesson-content" tabIndex={-1} className={`learn-content-stage${playback.status === "article" ? " is-reading" : ""}`}>
             {temporaryVideo && (
               <p className="learn-demo-video-notice" role="note">此视频用于演示学习操作，本节知识内容请结合下方讲义阅读。</p>
@@ -704,20 +707,22 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
                     {lessonProgress?.completed ? <CheckCircle2 size={17} aria-hidden="true" /> : <Circle size={17} aria-hidden="true" />}
                     {lessonProgress?.completed ? "本课时已完成" : "完成本课"}
                   </button>
-                  <a href="#lesson-practice">本节自测<ChevronRight size={15} aria-hidden="true" /></a>
+                  <button onClick={() => setPage("quiz", { courseId, lessonId: activeLesson.id })}>本节自测<ChevronRight size={15} aria-hidden="true" /></button>
                 </div>
               </article>
             )}
           </div>
           {playback.status === "article" && lessonControls}
 
-          <PracticePanel
+          <PracticeDialog key={`assessment-${courseId}`} sectionId="course-assessment" title="AI 课程测试" courseAssessment><PracticePanel
             key={`assessment-${courseId}`}
+            sectionId="course-assessment-content"
+            embedded
             courseId={courseId}
             courseAssessment
             progressVersion={progress.completedLessons || 0}
             setPage={setPage}
-          />
+          /></PracticeDialog>
 
           {notice && (
             <p className="learn-notice" role="status">
@@ -725,14 +730,15 @@ export default function CourseLearningPage({ courseId, lessonId, setPage }) {
             </p>
           )}
           {activeLesson && (
-            <PracticePanel
-              sectionId="lesson-practice"
+            <PracticeDialog key={`${courseId}-${activeLesson.id}`} sectionId="lesson-practice" title="智能出题"><PracticePanel
+              sectionId="lesson-practice-content"
+              embedded
               key={`${courseId}-${activeLesson.id}`}
               courseId={courseId}
               lessonId={activeLesson.id}
               progressVersion={progress.lessons.reduce((sum, item) => sum + Number(item.progressPercent || 0), 0)}
               setPage={setPage}
-            />
+            /></PracticeDialog>
           )}
 
           {playback.status !== "article" && lessonControls}

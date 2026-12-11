@@ -83,4 +83,12 @@ class AdaptiveLearningServiceTest {
         AdaptiveLearningService.applyFeedback(node, List.of());
         assertEquals("课程已下架", node.get("learningState"));
     }
+
+    @Test
+    void finishedPathClearsSavedNextAction() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.queryForList(anyString(), eq(7L), eq(7L), eq(11L))).thenReturn(List.of(lesson(1, 100, 100)));
+        var snapshot = new HashMap<String,Object>(Map.of("nodes", List.of(Map.of("id","a","courseId",11L)), "nextAction", Map.of("courseId",11L)));
+        assertFalse(new AdaptiveLearningService(jdbc).enrich(7L, snapshot).containsKey("nextAction"));
+    }
 }

@@ -1,4 +1,6 @@
-import GraphNodeList, { GraphViewToggle } from "../components/GraphNodeList";
+import { GraphViewToggle } from "../components/GraphNodeList";
+import GraphHierarchyList from "../components/GraphHierarchyList";
+import { knowledgeHierarchy } from "../utils/knowledgeHierarchy";
 import {
   knowledgeCategories,
   findCategoryPath,
@@ -41,6 +43,7 @@ import {
   ZoomIn,
   RefreshCcw,
   Maximize,
+  Minimize,
   BookOpen
 } from "lucide-react";
 import CategoryCascader from "../components/CategoryCascader";
@@ -108,11 +111,18 @@ export default function KnowledgeGraph({
   );
   const [nodePositions, setNodePositions] = useState({});
   const [motionPaused, setMotionPaused] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const stageRef = useRef(null);
   const graphPlotRef = useRef(null);
   const draggingRef = useRef(null);
   const suppressClickRef = useRef(false);
   const graphRequestRef = useRef(null);
+
+  useEffect(() => {
+    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === graphPlotRef.current);
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    return () => document.removeEventListener("fullscreenchange", updateFullscreen);
+  }, []);
 
   const resetCourseTargets = () => {
     courseTargetRequestRef.current?.controller.abort();
@@ -327,7 +337,18 @@ export default function KnowledgeGraph({
     setPageIndex(0);
     setActiveId(null);
   };
-  const openKnowledgeCourse = async (node) => {
+  const goBack = () => {
+    if (stageFilter) selectStage("");
+    else if (!allCategories) showPath(categoryPath.slice(0, -1));
+  };
+  const rootProgress = useMemo(() => summarizeKnowledgeProgress(
+    knowledgeLeavesForPath(tree, []).map(node => nodeProgress(node, []))
+  ), [tree, nodeProgress]);
+  const hierarchy = useMemo(() => knowledgeHierarchy({
+    tree, path: categoryPath, viewport, graph: displayedGraph, nodeProgress, rootProgress,
+    active, courseTargets, openingCourse, courseTargetNotice, keyword
+  }), [tree, categoryPath, viewport, displayedGraph, nodeProgress, rootProgress, active, courseTargets, openingCourse, courseTargetNotice, keyword]);
+  const openKnowledgeCourse = async (node, { preview = false } = {}) => {
     if (courseTargetRequestRef.current?.nodeId === node.id) return;
     resetCourseTargets();
     setActiveId(node.id);
@@ -364,7 +385,7 @@ export default function KnowledgeGraph({
         currentLesson ||
         (inCurrentCourse.length === 1 ? inCurrentCourse[0] : null) ||
         (matches.length === 1 ? matches[0] : null);
-      if (linkedLesson) {
+      if (linkedLesson && !preview) {
         setPage?.("learn", {
           courseId: linkedLesson.courseId,
           lessonId: linkedLesson.lessonId
@@ -469,7 +490,7 @@ export default function KnowledgeGraph({
   };
 
   return (
-    <main className="graph-page neo4j-graph-page">
+    <main className={`graph-page neo4j-graph-page${presentation === "list" ? " is-hierarchy-view" : ""}`}>
       <header className="graph-toolbar-top">
         <div className="graph-toolbar-title">
           <h1>{allCategories ? ALL_CATEGORIES_LABEL : categoryPath.join(" / ")}</h1>
@@ -487,12 +508,6 @@ export default function KnowledgeGraph({
                   ? "Neo4j 实时数据"
                   : "备用数据"}
             </span>
-          )}
-          {!allCategories && (
-            <button type="button" onClick={() => showPath(categoryPath.slice(0, -1))}>
-              <ArrowLeft size={15} aria-hidden="true" />
-              上一级
-            </button>
           )}
         </div>
       </header>
@@ -524,7 +539,7 @@ export default function KnowledgeGraph({
               }}
             />
           </label>
-          <button
+          {presentation === "graph" && <button
             type="button"
             onClick={() => {
               setNodePositions({});
@@ -532,7 +547,7 @@ export default function KnowledgeGraph({
             }}
           >
             布局切换
-          </button>
+          </button>}
           <span className="neo4j-progress-total">
             {progressLoading
               ? "正在加载进度…"
@@ -565,12 +580,18 @@ export default function KnowledgeGraph({
         )}
       </section>
       <section
-        className="neo4j-graph-plot"
+        className={`neo4j-graph-plot${presentation === "list" ? " is-list-view" : ""}`}
         ref={graphPlotRef}
         aria-label="Neo4j 图谱画布"
         aria-busy={graphLoading}
       >
-        <GraphViewToggle value={presentation} onChange={setPresentation} />
+        <div className="knowledge-plot-toolbar">
+          <GraphViewToggle value={presentation} onChange={setPresentation} />
+          {presentation === "list" && progressError && <div className="inline-error-state" role="alert">{progressError}<button type="button" onClick={() => setProgressReload(value => value + 1)}>重新加载进度</button></div>}
+          <button className="knowledge-plot-back" type="button" disabled={allCategories && !stageFilter} onClick={goBack}>
+            <ArrowLeft size={15} aria-hidden="true" />返回上一级
+          </button>
+        </div>
         <div className="graph-canvas">
           {graphLoading ? (
             <p className="neo4j-canvas-message" role="status">
@@ -671,24 +692,24 @@ export default function KnowledgeGraph({
                 })}
               </div>
               {presentation === "list" && (
-                <GraphNodeList
-                  items={renderedNodes.map((node) => {
-                    const progress = nodeProgress(node, categoryPath);
-                    return {
-                      id: node.id,
-                      node,
-                      title: node.label,
-                      detail: `${knowledgeStatusLabel(progress.status)} · ${progress.progress}%${node.description ? ` · ${node.description}` : ""}`
-                    };
-                  })}
-                  selectedId={active?.id}
-                  onSelect={(node, event) => handleNodeClick(event, node)}
+                <GraphHierarchyList
+                  {...hierarchy}
+                  onSelect={(node, event) => {
+                    if (Array.isArray(node.hierarchyPath)) showPath(node.hierarchyPath);
+                    else if (node.type === "course") setPage?.("learn", { courseId: node.courseId, lessonId: node.lessonId });
+                    else if (node.hierarchyCatalog) {
+                      setSelectedSubject?.(node.path[1] || subject);
+                      setPage?.("catalog");
+                    } else if (canLearnNode(node)) openKnowledgeCourse(node, { preview: true });
+                    else handleNodeClick(event, node);
+                  }}
                 />
               )}
             </>
           )}
         </div>
         <footer className="neo4j-plot-footer">
+          <div className="knowledge-plot-navigation">
           <div className="neo4j-plot-pages">
             {viewport.pageCount > 1 && (
               <button
@@ -729,7 +750,9 @@ export default function KnowledgeGraph({
               </button>
             )}
           </div>
+          </div>
           <div className="graph-tools" role="group" aria-label="画布操作">
+            {presentation === "graph" && <>
             <button
               type="button"
               title={motionPaused ? "继续动效" : "暂停动效"}
@@ -747,7 +770,8 @@ export default function KnowledgeGraph({
               type="button"
               title="缩小"
               aria-label="缩小"
-              onClick={() => setZoom((value) => Math.max(value - 0.1, 0.5))}
+              disabled={zoom <= 0.5}
+              onClick={() => setZoom((value) => Math.max(Math.round((value - 0.1) * 10) / 10, 0.5))}
             >
               <ZoomOut size={17} aria-hidden="true" />
             </button>
@@ -756,7 +780,8 @@ export default function KnowledgeGraph({
               type="button"
               title="放大"
               aria-label="放大"
-              onClick={() => setZoom((value) => Math.min(value + 0.1, 1.3))}
+              disabled={zoom >= 1.3}
+              onClick={() => setZoom((value) => Math.min(Math.round((value + 0.1) * 10) / 10, 1.3))}
             >
               <ZoomIn size={17} aria-hidden="true" />
             </button>
@@ -771,8 +796,10 @@ export default function KnowledgeGraph({
             >
               <RefreshCcw size={17} aria-hidden="true" />
             </button>
-            <button type="button" title="切换全屏" aria-label="切换全屏" onClick={openFullscreen}>
-              <Maximize size={17} aria-hidden="true" />
+            </>}
+            <button type="button" className={presentation === "list" ? "graph-fullscreen-button" : undefined} title={isFullscreen ? "退出全屏" : "全屏查看"} aria-label="切换全屏" aria-pressed={isFullscreen} onClick={openFullscreen}>
+              {isFullscreen ? <Minimize size={17} aria-hidden="true" /> : <Maximize size={17} aria-hidden="true" />}
+              {presentation === "list" && <span>{isFullscreen ? "退出全屏" : "全屏查看"}</span>}
             </button>
           </div>
           <div className="graph-legend" aria-label="学习进度图例">
@@ -794,16 +821,11 @@ export default function KnowledgeGraph({
           </div>
         </footer>
       </section>
-      {!graphLoading && active && (
+      {presentation !== "list" && !graphLoading && active && (
         <aside className="node-detail" aria-label="当前节点详情">
           <span className="neo4j-node-caption">当前节点</span>
           <h3>{active?.label || subject}</h3>
-          <p>
-            {active?.description ||
-              (active.type === "root" && categoryPath.length < 3
-                ? "点击学习方向或阶段展开图谱，点击知识点进入课时。"
-                : "进度来自关联课时的学习记录。")}
-          </p>
+          {active.description && <p>{active.description}</p>}
           <div className="node-detail-meta">
             {!allCategories && (
               <span>

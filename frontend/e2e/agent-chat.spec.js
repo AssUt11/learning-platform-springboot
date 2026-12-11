@@ -110,7 +110,7 @@ test("独立聊天流式回答、切页继续、多轮追问、历史和刷新�
   expect(state.calls[1].conversationId).toBe(1);
   expect(state.calls[0]).not.toHaveProperty("courseId");
   await page.getByRole("button", { name: "新建对话", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "你好，有什么想一起探讨的？" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "开始对话" })).toBeVisible();
   await page
     .locator(".agent-chat-history")
     .getByRole("button", { name: /怎样学习Java变量/ })

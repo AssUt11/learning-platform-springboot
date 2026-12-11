@@ -197,13 +197,11 @@ test("首次进入首页前显示五问选项，预览确认后才采用路径�
   await page.getByRole("button", { name: "采用路径并进入首页", exact: true }).click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("region", { name: "我的学习计划" })).toHaveCount(0);
-  await page.getByRole("button", { name: "我的学习", exact: true }).click();
-  await page.locator(".learning-plan-disclosure > summary").click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "我的学习", exact: true }).click();
   await expect(page.getByRole("region", { name: "我的学习计划" })).toContainText("Java基础入门");
   expect(state.adopted).toBe(1);
   await page.reload();
   await expect(page).toHaveURL(/\/learning$/);
-  await page.locator(".learning-plan-disclosure > summary").click();
   await expect(page.getByRole("region", { name: "我的学习计划" })).toContainText("Java基础入门");
 });
 

@@ -236,7 +236,10 @@ public class ResourceController {
             "select r.id,r.title,r.subject,r.type,r.level,r.description,r.content,r.file_url fileUrl,s.stage_code learningStage," +
                 "r.estimated_minutes minutes,r.learner_count learnerCount,r.status," +
                 "r.review_status reviewStatus,r.review_feedback reviewFeedback,r.reviewed_at reviewedAt," +
-                "r.created_at createdAt,r.updated_at updatedAt " +
+                "r.created_at createdAt,r.updated_at updatedAt," +
+                "(select count(*) from course_chapters ch join courses c on c.id=ch.course_id where c.legacy_resource_id=r.id and ch.status<>'disabled') chapterCount," +
+                "(select count(*) from course_lessons l join course_chapters ch on ch.id=l.chapter_id join courses c on c.id=ch.course_id where c.legacy_resource_id=r.id and ch.status<>'disabled' and l.status<>'disabled') totalLessonCount," +
+                "(select count(*) from course_lessons l join course_chapters ch on ch.id=l.chapter_id join courses c on c.id=ch.course_id where c.legacy_resource_id=r.id and ch.status<>'disabled' and l.status<>'disabled' and not exists(select 1 from lesson_assets a where a.lesson_id=l.id and a.status=1 and a.transcoding_status='ready')) missingMaterialCount " +
                 "from resources r left join course_learning_stages s on s.resource_id=r.id where r.teacher_id=? order by r.updated_at desc,r.id desc",
             user.get("id")
         );
@@ -393,11 +396,58 @@ public class ResourceController {
         Map<String, Object> result = ApiResponses.ok();
         result.put("summary", studentSummary(studentId));
         result.put("subjectProgress", subjectProgress(studentId));
-        result.put("resourceRecords", resourceRecords(studentId));
+        List<Map<String, Object>> records = resourceRecords(studentId);
+        result.put("resourceRecords", records.stream().limit(8).toList());
         result.put("nodeRecords", nodeRecords(studentId));
         result.put("favorites", favoriteResources(studentId));
         result.put("recentRecords", recentRecords(studentId));
+        mergeLessonOverview(result, studentId, records);
         return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void mergeLessonOverview(Map<String, Object> result, Object studentId, List<Map<String, Object>> legacy) {
+        var modern = jdbcTemplate.queryForList("""
+            select r.id resourceId,r.title,r.subject,r.type,r.level,coalesce(u.name,'课程教师') teacher,
+              case when sum(coalesce(p.completed,0))=count(l.id) then 100
+                else least(99,round(avg(coalesce(p.progress_percent,0)))) end progress,
+              max(p.last_studied_at) lastLearnedAt
+            from resources r join courses c on c.legacy_resource_id=r.id
+            join course_chapters ch on ch.course_id=c.id and ch.status='published'
+            join course_lessons l on l.chapter_id=ch.id and l.status='published'
+            left join lesson_progress p on p.lesson_id=l.id and p.user_id=?
+            left join users u on u.id=r.teacher_id
+            where r.status=1 and r.review_status='approved' and r.lifecycle_status='active'
+            group by r.id,r.title,r.subject,r.type,r.level,u.name having max(p.last_studied_at) is not null
+            """, studentId);
+        if (modern.isEmpty()) return;
+        var courses = new java.util.LinkedHashMap<Object, Map<String,Object>>();
+        legacy.forEach(row -> courses.put(row.get("resourceId"), row));
+        modern.forEach(row -> { row.put("id", "course-" + row.get("resourceId")); row.put("recordSource", "lessons"); courses.put(row.get("resourceId"), row); });
+        var merged = new ArrayList<>(courses.values());
+        merged.sort((a,b) -> String.valueOf(b.get("lastLearnedAt")).compareTo(String.valueOf(a.get("lastLearnedAt"))));
+        result.put("resourceRecords", merged.stream().limit(8).toList());
+        var summary = (Map<String,Object>) result.get("summary");
+        summary.put("learnedResourceCount", merged.size());
+        summary.put("completedResourceCount", merged.stream().filter(row -> ((Number)row.get("progress")).intValue() >= 100).count());
+        summary.put("avgResourceProgress", Math.round(merged.stream().mapToDouble(row -> ((Number)row.get("progress")).doubleValue()).average().orElse(0)));
+        if (String.valueOf(merged.get(0).get("lastLearnedAt")).compareTo(String.valueOf(summary.get("lastActiveAt"))) > 0) summary.put("lastActiveAt", merged.get(0).get("lastLearnedAt"));
+        var subjects = new java.util.LinkedHashMap<String,List<Map<String,Object>>>();
+        merged.forEach(row -> subjects.computeIfAbsent(String.valueOf(row.get("subject")), key -> new ArrayList<>()).add(row));
+        var progress = new ArrayList<Map<String,Object>>();
+        subjects.forEach((subject, rows) -> progress.add(Map.of("subject",subject,"recordCount",rows.size(),
+            "completedCount",rows.stream().filter(row -> ((Number)row.get("progress")).intValue() >= 100).count(),
+            "avgProgress",Math.round(rows.stream().mapToDouble(row -> ((Number)row.get("progress")).doubleValue()).average().orElse(0)))));
+        result.put("subjectProgress", progress);
+        var activities = new ArrayList<>((List<Map<String,Object>>)result.get("recentRecords"));
+        for (var row : modern) {
+            var activity = new java.util.LinkedHashMap<String,Object>();
+            activity.put("id", row.get("id")); activity.put("recordType", "resource"); activity.put("title", row.get("title"));
+            activity.put("subject", row.get("subject")); activity.put("progress", row.get("progress")); activity.put("createdAt", row.get("lastLearnedAt"));
+            activities.add(activity);
+        }
+        activities.sort((a,b) -> String.valueOf(b.get("createdAt")).compareTo(String.valueOf(a.get("createdAt"))));
+        result.put("recentRecords", activities.stream().limit(10).toList());
     }
 
     private Map<String, Object> studentSummary(Object studentId) {
@@ -442,7 +492,7 @@ public class ResourceController {
                 "join resources r on r.id=lr.resource_id " +
                 "left join users u on u.id=r.teacher_id " +
                 "where lr.student_id=? and lr.resource_id is not null " +
-                "order by lr.created_at desc limit 8",
+                "order by lr.created_at desc",
             studentId
         );
     }

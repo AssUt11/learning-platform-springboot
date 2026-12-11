@@ -1,7 +1,7 @@
 const names = ["数据类型与变量", "面向对象", "继承", "多态", "封装", "异常处理", "集合框架", "接口"];
 const ids = names.map(name => `software_engineering/java/${name}`);
 
-export async function setupCurriculum(page, { available = true, fail = false, courseCards = false, extraCourses = [], associatedCourses = [] } = {}) {
+export async function setupCurriculum(page, { available = true, fail = false, courseCards = false, extraCourses = [], associatedCourses = [], extraRelations = [] } = {}) {
   const state = { writes: [], generationCalls: 0, failed: fail };
   const lessons = names.flatMap((name, index) => [0, 1].map(type => ({ lessonId: 101 + index * 2 + type, courseId: 12, title: `${name} · ${type ? "讲解视频" : "图文精讲"}`, lessonType: type ? "video" : "article", chapterId: 10 + Math.floor(index / 2), chapterTitle: `第${Math.floor(index / 2) + 1}章`, durationSeconds: 600, progressPercent: index === 0 ? 100 : 0, completed: index === 0, quizScore: index === 0 ? 90 : index === 3 && type === 0 ? 50 : null, topicIds: [ids[index]] })));
   const path = { available, pathId: "linked-path", title: "Java 学习规划", summary: "先补齐面向对象，再学习接口。", nodes: [{ id: "step-1", title: "补全面向对象系统分析与设计", courseId: 12, goal: "理解对象与继承", order: 1 }], links: [], createdAt: "2026-11-15T00:00:00Z", source: "neo4j", neo4jSynced: true };
@@ -21,6 +21,7 @@ export async function setupCurriculum(page, { available = true, fail = false, co
     if (pathName === "/api/learning/knowledge-map") {
       if (state.failed) return route.fulfill({ status: 503, json: { code: 503, message: "课程知识关联暂不可用" } });
       data = map(Number(url.searchParams.get("courseId")) || null);
+      data.relations.push(...extraRelations);
       if (courseCards) {
         const third = { ...other, courseId: 14, title: "Java 并发练习", learningStage: "advanced" };
         const fourth = { ...other, courseId: 15, title: "Java 语法基础", learningStage: "foundation" };

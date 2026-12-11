@@ -109,7 +109,6 @@ export default function AuthPage({ onDone, notice }) {
             <br />
             都有清晰的方向
           </h1>
-          <p>从课程体系到知识图谱，把分散的内容整理成一条看得见、走得通的学习路径。</p>
           <div className="auth-proof" aria-label="平台能力">
             <span>
               <b>6</b> 大学习领域
@@ -131,50 +130,8 @@ export default function AuthPage({ onDone, notice }) {
           <div>
             <span className="eyebrow">欢迎回来</span>
             <h2>{mode === "login" ? "登录学习空间" : "创建你的学习空间"}</h2>
-            <p>{mode === "login" ? "继续上次的学习进度。" : "只需一分钟，即可开始规划课程。"}</p>
           </div>
         </div>
-        {mode === "login" && demoAccounts.length > 0 && (
-          <section className="demo-login" aria-label="演示账号登录">
-            <h3>选择身份，快速体验</h3>
-            <div className="demo-login-options">
-              {demoAccounts.map((account) => {
-                const identity = account.id || account.role;
-                const Icon =
-                  account.role === "student"
-                    ? GraduationCap
-                    : account.role === "teacher"
-                      ? BookOpen
-                      : ShieldCheck;
-                return (
-                  <button
-                    type="button"
-                    key={identity}
-                    disabled={submitting}
-                    onClick={() => enterDemo(identity)}
-                    aria-label={account.label}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                    <strong>
-                      {submitting && demoRole === identity ? "登录中…" : account.label}
-                    </strong>
-                    <small>
-                      {account.description ||
-                        (account.role === "student"
-                          ? "学习与练习"
-                          : account.role === "teacher"
-                            ? "课程工作台"
-                            : "管理控制台")}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-            <p aria-live="polite">
-              {demoRole ? "正在自动填写并登录演示账号…" : "点击后自动填写账号和密码，并直接登录。"}
-            </p>
-          </section>
-        )}
         <div className="segmented">
           <button
             disabled={submitting}
@@ -283,6 +240,49 @@ export default function AuthPage({ onDone, notice }) {
             <ArrowRight size={18} />
           </button>
         </form>
+        {mode === "login" && demoAccounts.length > 0 && (
+          <details className="demo-login">
+            <summary>查看演示</summary>
+            <section aria-label="演示账号登录">
+              <div className="demo-login-options">
+                {demoAccounts.map((account) => {
+                  const identity = account.id || account.role;
+                  const Icon =
+                    account.role === "student"
+                      ? GraduationCap
+                      : account.role === "teacher"
+                        ? BookOpen
+                        : ShieldCheck;
+                  return (
+                    <button
+                      type="button"
+                      key={identity}
+                      disabled={submitting}
+                      onClick={() => enterDemo(identity)}
+                      aria-label={account.label}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      <strong>
+                        {submitting && demoRole === identity ? "登录中…" : account.label}
+                      </strong>
+                      <small>
+                        {account.description ||
+                          (account.role === "student"
+                            ? "学习与练习"
+                            : account.role === "teacher"
+                              ? "课程工作台"
+                              : "管理控制台")}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+              <p aria-live="polite">
+                {demoRole ? "正在自动填写并登录演示账号…" : "点击后自动填写账号和密码，并直接登录。"}
+              </p>
+            </section>
+          </details>
+        )}
       </section>
     </main>
   );
@@ -304,7 +304,7 @@ export function InterestSetupPage({ selected, catalogSubjects, onSave, logout })
         <div className="page-title">
           <span className="eyebrow">首次兴趣选择</span>
           <h2>选择你感兴趣的学习方向</h2>
-          <p>选择一到三个学习方向，首页会优先整理相关课程与知识节点。之后也可以随时调整。</p>
+          <p>选择 1–3 个学习方向</p>
         </div>
         <button className="preference-logout-react" onClick={logout}>
           退出登录

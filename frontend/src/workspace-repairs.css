@@ -157,6 +157,14 @@
   background: var(--color-selected);
   border-color: var(--color-accent);
 }
+.knowledge-plot-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
+.knowledge-plot-toolbar .graph-view-toggle { margin: 0; }
+.knowledge-plot-toolbar .knowledge-plot-back { margin-left: auto; }
+.knowledge-plot-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.knowledge-plot-back { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 7px 12px; border: 1px solid var(--color-control-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); font-size: 13px; white-space: nowrap; }
+.knowledge-plot-back:hover:not(:disabled) { border-color: var(--color-accent); background: var(--color-selected); color: var(--color-accent-hover); }
+.knowledge-plot-back:disabled { color: var(--color-muted); opacity: .5; cursor: default; }
+.knowledge-plot-back:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .graph-node-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -198,6 +206,138 @@
   grid-column: 1 / -1;
   padding: 24px;
   color: var(--color-muted);
+}
+.graph-node-list.is-path { display: flex; flex-direction: column; gap: 0; padding: 18px 22px; overscroll-behavior: contain; }
+.graph-node-list.is-path > li { flex: none; width: min(100%, 560px); margin-inline: auto; }
+.graph-node-list.is-path button { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 138px; padding: 15px 18px; background: var(--color-section); }
+.graph-node-list.is-path button.is-completed { background: var(--color-success-soft); }
+.graph-node-list.is-path button[aria-pressed="true"] { padding: 14px 17px; border-width: 2px; background: var(--color-accent-soft); }
+.graph-node-list.is-path button strong { margin: 3px 0; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.graph-node-list.is-path .graph-list-node-top, .graph-node-list.is-path .graph-list-node-progress { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: var(--color-muted); }
+.graph-node-list.is-path .graph-list-node-top > span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.graph-node-list.is-path .graph-list-node-progress { margin-top: auto; }
+.graph-node-list.is-path .graph-list-node-progress > span { font-size: 12px; }
+.graph-node-list.is-path .graph-list-node-detail { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 1.6; }
+.graph-node-list.is-path button[aria-pressed="true"] .graph-list-node-top, .graph-node-list.is-path button[aria-pressed="true"] .graph-list-node-top > span { color: var(--color-accent-hover); }
+.graph-node-list.is-path progress { appearance: none; display: block; width: 100%; height: 4px; margin: 0; overflow: hidden; border: 0; border-radius: 2px; accent-color: var(--color-accent); }
+.graph-node-list.is-path progress::-webkit-progress-bar { background: var(--color-border); }
+.graph-node-list.is-path progress::-webkit-progress-value { background: var(--color-accent); }
+.graph-node-list.is-path .is-completed progress::-webkit-progress-value { background: var(--color-success); }
+.graph-list-connector { position: relative; display: flex; align-items: center; justify-content: center; height: 34px; color: var(--color-muted); }
+.graph-list-connector small { position: absolute; left: calc(50% + 17px); font-size: 11px; }
+.graph-list-connector.is-prerequisite { color: var(--color-text); }
+.graph-node-list.is-path button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.graph-node-list.is-horizontal { flex-direction: row; align-items: stretch; max-height: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 22px; }
+.graph-node-list.is-horizontal > li { display: flex; align-items: stretch; flex: none; width: auto; margin: 0; }
+.graph-node-list.is-horizontal button { flex: none; width: 260px; min-height: 174px; height: auto; }
+.graph-node-list.is-horizontal .graph-list-connector { align-self: stretch; flex: none; width: 42px; height: auto; }
+.graph-node-list.is-horizontal .graph-list-connector small { top: calc(50% - 27px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.graph-node-list.is-horizontal > .graph-list-empty { width: 100%; }
+.neo4j-graph-page .neo4j-graph-plot.is-list-view .graph-canvas { height: auto; min-height: 0; }
+.graph-page.neo4j-graph-page.is-hierarchy-view { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "filters" "plot"; }
+.knowledge-hierarchy { box-sizing: border-box; width: 100%; height: 452px; padding: 18px 20px; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; }
+.knowledge-hierarchy-content { position: relative; width: max-content; min-width: 100%; height: 100%; }
+.knowledge-hierarchy-columns { position: relative; display: flex; align-items: center; gap: 40px; width: max-content; height: 100%; }
+.knowledge-hierarchy-column { position: relative; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; flex: 0 0 178px; width: 178px; height: 100%; }
+.knowledge-hierarchy-column.kind-root { position: sticky; z-index: 2; left: 20px; flex-basis: 154px; width: 154px; background: var(--color-section); }
+.knowledge-hierarchy-column.kind-category { position: sticky; z-index: 2; left: 214px; flex-basis: 160px; width: 160px; background: var(--color-section); }
+.knowledge-hierarchy-column.kind-stage { flex-basis: 164px; width: 164px; }
+.knowledge-hierarchy-column.kind-knowledge { flex-basis: 216px; width: 216px; }
+.knowledge-hierarchy-column.kind-course { flex-basis: 238px; width: 238px; }
+.knowledge-hierarchy-column h3 { position: absolute; inset: 0 0 auto; margin: 0; color: var(--color-muted); font-size: 12px; font-weight: 400; line-height: 20px; }
+.knowledge-hierarchy-column ul { display: flex; flex-direction: column; flex: 0 1 auto; gap: 8px; max-height: calc(100% - 42px); margin: 0; padding: 0; overflow-x: hidden; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+.knowledge-hierarchy-column li { flex: none; margin: 0; padding: 0; }
+.knowledge-hierarchy-node { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 100%; min-height: 42px; padding: 10px 11px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); text-align: left; }
+.knowledge-hierarchy-node-main { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.knowledge-hierarchy-node-main strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; font-weight: 600; }
+.knowledge-hierarchy-node-main svg { flex: none; color: var(--color-muted); }
+.knowledge-hierarchy-node .hierarchy-node-percent { flex: none; color: var(--color-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.hierarchy-status-dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--color-control-border); }
+.learning-in-progress .hierarchy-status-dot { background: var(--color-accent); }
+.learning-completed .hierarchy-status-dot { background: var(--color-success); }
+.knowledge-hierarchy-node.is-ancestor { border-color: var(--color-control-border); background: var(--color-accent-soft); }
+.knowledge-hierarchy-node[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent-hover); }
+.knowledge-hierarchy-node:hover { border-color: var(--color-accent); background: var(--color-selected); }
+.knowledge-hierarchy-node:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+.kind-root .knowledge-hierarchy-node { min-height: 86px; padding: 16px; }
+.kind-root .knowledge-hierarchy-node-main { flex-wrap: wrap; }
+.kind-root .knowledge-hierarchy-node-main strong { font-size: 16px; }
+.kind-root progress { appearance: none; width: 100%; height: 3px; margin: 0; overflow: hidden; border: 0; border-radius: 2px; accent-color: var(--color-accent); }
+.kind-root progress::-webkit-progress-bar { background: var(--color-border); }
+.kind-root progress::-webkit-progress-value { background: var(--color-accent); }
+.hierarchy-course-lesson { color: var(--color-muted); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.hierarchy-branch-message { margin: 0; padding: 12px 0; color: var(--color-muted); font-size: 13px; line-height: 1.7; }
+.hierarchy-branch-action { align-self: flex-start; padding: 7px 10px; border: 1px solid var(--color-control-border); background: var(--color-surface); color: var(--color-accent-hover); font-size: 13px; }
+.knowledge-hierarchy-lines { position: absolute; top: 0; left: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.knowledge-hierarchy-edge { fill: none; stroke: var(--color-control-border); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.knowledge-hierarchy-edge.is-active { stroke: var(--color-accent); }
+.knowledge-hierarchy-edge.is-course { stroke: var(--color-accent); }
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy {
+  --hierarchy-inline-padding: clamp(28px, 3.5vw, 72px);
+  --hierarchy-gap: clamp(36px, calc(12vw / var(--hierarchy-column-count)), 104px);
+  --hierarchy-node-width: clamp(164px, calc((100vw - 2 * var(--hierarchy-inline-padding) - (var(--hierarchy-column-count) - 1) * var(--hierarchy-gap)) / var(--hierarchy-column-count)), 320px);
+  --hierarchy-root-width: var(--hierarchy-node-width);
+  --radius-control: 20px;
+  height: 100%;
+  padding: clamp(32px, 4vh, 56px) var(--hierarchy-inline-padding);
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-columns {
+  gap: var(--hierarchy-gap);
+  margin-inline: auto;
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column {
+  flex-basis: var(--hierarchy-node-width);
+  width: var(--hierarchy-node-width);
+  height: auto;
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column.kind-root {
+  left: 0;
+  flex-basis: var(--hierarchy-root-width);
+  width: var(--hierarchy-root-width);
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column.kind-category {
+  left: calc(var(--hierarchy-root-width) + var(--hierarchy-gap));
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column h3 {
+  inset: auto 0 calc(100% + 16px) 14px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column ul {
+  gap: clamp(10px, 1.3vh, 16px);
+  max-height: calc(100dvh - 260px);
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-node {
+  min-height: clamp(56px, 6.1vh, 74px);
+  padding: 14px 18px;
+  border-radius: 20px;
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-node-main {
+  gap: 10px;
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-node-main strong {
+  font-size: clamp(15px, 1.05vw, 19px);
+  line-height: 1.5;
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-node .hierarchy-node-percent {
+  font-size: 13px;
+}
+.neo4j-graph-plot:fullscreen .hierarchy-status-dot {
+  width: 6px;
+  height: 6px;
+}
+.neo4j-graph-plot:fullscreen .kind-root .knowledge-hierarchy-node {
+  --radius-control: 28px;
+  min-height: clamp(120px, 13vh, 156px);
+  padding: 24px clamp(14px, 1vw, 24px);
+  gap: 16px;
+  border-radius: 28px;
+}
+.neo4j-graph-plot:fullscreen .kind-root .knowledge-hierarchy-node-main strong {
+  font-size: clamp(20px, 1.25vw, 25px);
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-edge {
+  stroke-width: 1.8;
 }
 .curriculum-canvas[hidden],
 .graph-stage[hidden],

@@ -39,27 +39,36 @@ public class MonitoringWordReport {
             para(doc,"学生："+task.get("studentName")+"    第 "+task.get("sequence")+" 次分析",false,12);
             para(doc,"分析周期："+task.get("startDate")+" — "+task.get("endDate"),false,11);
             para(doc,"生成时间："+DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Shanghai")).format(Instant.now())+"（北京时间）    数据来源："+source(text(task.get("source"))),false,10);
-            para(doc,"一、核心结论",true,15);para(doc,text(report.get("summary")),false,11);
+            para(doc,"一、学情结论",true,15);paragraphs(doc,text(report.get("conclusion")).isBlank()?text(report.get("summary")):text(report.get("conclusion")));
+            para(doc,"二、学习诊断与答题表现",true,15);paragraphs(doc,text(report.get("diagnosis")));
+            for(var topic:maps(report.get("weakTopics")))para(doc,"待巩固："+topic.get("title")+"。"+("assessment_average".equals(topic.get("measurement"))?"上传测验平均得分比例 ":"相关题目正确率 ")+topic.get("accuracy")+"%。"+text(topic.get("reason")),false,11);
+            para(doc,"三、学习安排与验证",true,15);paragraphs(doc,text(report.get("plan")));
+            for(var item:maps(report.get("recommendations")))para(doc,"可用资源："+item.get("title")+"。"+item.get("reason"),false,11);
+            para(doc,"四、学习表现六维分析",true,15);
+            image(doc,radar(report),"六维学习表现雷达图",420);
+            para(doc,"图 1：各轴范围为 0–100。缺失维度留空，不计算综合总分。测验稳定度衡量成绩波动，稳定不代表成绩优秀。",false,10);
+            XWPFTable quality=doc.createTable(1,3);quality.getRow(0).getCell(0).setText("指标");quality.getRow(0).getCell(1).setText("结果");quality.getRow(0).getCell(2).setText("记录与计算口径");
+            for(var dimension:maps(MonitoringLearningQuality.forReport(report).get("dimensions"))){var row=quality.createRow();row.getCell(0).setText(text(dimension.get("label")));row.getCell(1).setText(dimension.get("value")==null?"数据不足":value(dimension.get("value"))+text(dimension.get("unit")));row.getCell(2).setText(text(dimension.get("evidence"))+"\n"+text(dimension.get("formula")));}
+            formatTable(quality,true);
+            int[] qualityWidths={2000,1300,7140};var grid=quality.getCTTbl().getTblGrid();if(grid==null)grid=quality.getCTTbl().addNewTblGrid();while(grid.sizeOfGridColArray()>0)grid.removeGridCol(0);for(int width:qualityWidths)grid.addNewGridCol().setW(BigInteger.valueOf(width));for(var row:quality.getRows())for(int i=0;i<3;i++)row.getCell(i).setWidth(String.valueOf(qualityWidths[i]));quality.getRow(0).setRepeatHeader(true);
+            para(doc,"五、趋势与课程辅助信息",true,15);
             Map<String,Object> metrics=(Map<String,Object>)report.get("metrics");
             XWPFTable table=doc.createTable(4,4);
             String[][] fields={{"课程数","courseCount","已完成课程","completedCourses"},{"平均进度","averageProgress","活跃学习天数","activeDays"},{"前台活跃分钟","studyMinutes","有效测验次数","assessmentCount"},{"平均测验成绩","averageScore","统计口径",""}};
             for(int i=0;i<fields.length;i++)for(int j=0;j<4;j++)table.getRow(i).getCell(j).setText(j%2==0?fields[i][j]:fields[i][j].isBlank()?"实际记录":metric(fields[i][j],metrics.get(fields[i][j])));
             formatTable(table,false);
-            para(doc,"二、图形分析",true,15);
-            image(doc,trend(report),"学习活动与测验趋势");
-            para(doc,"图 1 · 仅绘制实际记录。左轴为已记录的前台活跃分钟；缺少时长时改用有效测验成绩（百分制）。空白日期不推算为零。",false,10);
+            image(doc,trend(report,"minutes"),"学习时长趋势");
+            para(doc,"图 2：学习时长单独按分钟展示，仅绘制实际记录，空白日期不推算为零。",false,10);
+            image(doc,trend(report,"score"),"测验成绩趋势");
+            para(doc,"图 3：测验成绩单独按百分制展示，纵轴固定为 0–100 分；没有成绩时留空，不使用学习时长代替。",false,10);
             image(doc,completion(report),"课程完成情况");
-            para(doc,"图 2 · 完成状态按课程进度统计，分母为本报告课程数；完成进度不等于知识掌握。",false,10);
+            para(doc,"图 4：完成状态按课程进度统计，分母为本报告课程数；完成进度不等于知识掌握。",false,10);
             image(doc,courses(report),"各课程进度");
-            para(doc,"图 3 · 各课程累计进度，展示最多 8 门；完整课程明细见下表。",false,10);
+            para(doc,"图 5：各课程累计进度，展示最多 8 门；完整课程明细见下表。",false,10);
             XWPFTable detail=doc.createTable(1,3);detail.getRow(0).getCell(0).setText("课程");detail.getRow(0).getCell(1).setText("进度");detail.getRow(0).getCell(2).setText("来源");
             for(var c:maps(report.get("courses"))){var row=detail.createRow();row.getCell(0).setText(text(c.get("title")));row.getCell(1).setText(value(c.get("progressPercent"))+"%");row.getCell(2).setText(source(text(c.get("source"))));}
             formatTable(detail,true);
-            para(doc,"三、学情诊断",true,15);paragraphs(doc,text(report.get("diagnosis")));
-            for(var topic:maps(report.get("weakTopics")))para(doc,"待巩固："+topic.get("title")+" · "+("assessment_average".equals(topic.get("measurement"))?"上传测验平均得分比例 ":"相关题目正确率 ")+topic.get("accuracy")+"% · "+text(topic.get("reason")),false,11);
-            para(doc,"四、下一步学习行动",true,15);paragraphs(doc,text(report.get("plan")));
-            for(var item:maps(report.get("recommendations")))para(doc,"可用资源："+item.get("title")+"。"+item.get("reason"),false,11);
-            para(doc,"五、数据范围与局限",true,15);
+            para(doc,"六、数据范围与局限",true,15);
             for(Object note:(List<?>)report.getOrDefault("dataNotes",List.of()))para(doc,"• "+note,false,10);
             para(doc,"报告由数据整理、学情诊断、学习规划与报告核验任务连续生成。数值由系统统计，AI 负责解释与建议，教学判断请结合实际课程和教师反馈。",false,10);
             var section=doc.getDocument().getBody().addNewSectPr();
@@ -70,18 +79,53 @@ public class MonitoringWordReport {
         } finally {Files.deleteIfExists(temporary);}
     }
     private void image(XWPFDocument doc,BufferedImage chart,String description)throws Exception {
+        image(doc,chart,description,450);
+    }
+    private void image(XWPFDocument doc,BufferedImage chart,String description,double width)throws Exception {
         ByteArrayOutputStream buffer=new ByteArrayOutputStream();ImageIO.write(chart,"png",buffer);
         XWPFParagraph paragraph=doc.createParagraph();paragraph.setSpacingAfter(80);paragraph.setKeepNext(true);
-        paragraph.createRun().addPicture(new ByteArrayInputStream(buffer.toByteArray()),Document.PICTURE_TYPE_PNG,description+".png",Units.toEMU(450),Units.toEMU(chart.getHeight()*450.0/chart.getWidth()));
+        paragraph.createRun().addPicture(new ByteArrayInputStream(buffer.toByteArray()),Document.PICTURE_TYPE_PNG,description+".png",Units.toEMU(width),Units.toEMU(chart.getHeight()*width/chart.getWidth()));
     }
     private BufferedImage canvas(String title,int height){BufferedImage image=new BufferedImage(1000,height,BufferedImage.TYPE_INT_RGB);Graphics2D g=image.createGraphics();g.setColor(Color.WHITE);g.fillRect(0,0,1000,height);quality(g);g.setColor(INK);g.setFont(new Font(font,Font.BOLD,24));g.drawString(title,35,38);g.dispose();return image;}
     private Graphics2D graphics(BufferedImage image){Graphics2D g=image.createGraphics();quality(g);g.setFont(new Font(font,Font.PLAIN,20));return g;}
     private void quality(Graphics2D g){g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);}
-    BufferedImage trend(Map<String,Object> report){
-        BufferedImage image=canvas("学习趋势",350);Graphics2D g=graphics(image);var rows=maps(report.get("trend"));
-        boolean minutes=rows.stream().anyMatch(d->d.get("minutes")!=null);String key=minutes?"minutes":"score";
+    BufferedImage radar(Map<String,Object> report){
+        BufferedImage image=canvas("学习表现六维分析",650);Graphics2D g=graphics(image);
+        var dimensions=maps(MonitoringLearningQuality.forReport(report).get("dimensions"));
+        int cx=500,cy=325;double radius=190;
+        for(int ring=1;ring<=5;ring++){
+            Path2D grid=new Path2D.Double();
+            for(int i=0;i<6;i++){double angle=-Math.PI/2+i*Math.PI/3,x=cx+Math.cos(angle)*radius*ring/5,y=cy+Math.sin(angle)*radius*ring/5;if(i==0)grid.moveTo(x,y);else grid.lineTo(x,y);}
+            grid.closePath();g.setColor(GRID);g.setStroke(new BasicStroke(1.5f));g.draw(grid);
+            g.setFont(new Font(font,Font.PLAIN,15));g.setColor(MUTED);g.drawString(String.valueOf(ring*20),cx+7,(int)(cy-radius*ring/5)+5);
+        }
+        boolean complete=dimensions.stream().allMatch(d->d.get("value") instanceof Number);
+        Point2D[] points=new Point2D[6];Path2D shape=new Path2D.Double();
+        for(int i=0;i<6;i++){
+            double angle=-Math.PI/2+i*Math.PI/3;
+            g.setColor(GRID);g.draw(new Line2D.Double(cx,cy,cx+Math.cos(angle)*radius,cy+Math.sin(angle)*radius));
+            var dimension=dimensions.get(i);
+            if(dimension.get("value") instanceof Number value){double scale=Math.max(0,Math.min(100,value.doubleValue()))/100;points[i]=new Point2D.Double(cx+Math.cos(angle)*radius*scale,cy+Math.sin(angle)*radius*scale);if(i==0)shape.moveTo(points[i].getX(),points[i].getY());else if(complete)shape.lineTo(points[i].getX(),points[i].getY());}
+        }
+        g.setStroke(new BasicStroke(2.5f));
+        if(complete){shape.closePath();g.setColor(new Color(37,99,235,24));g.fill(shape);g.setColor(BLUE);g.draw(shape);}
+        else for(int i=0;i<6;i++)if(points[i]!=null&&points[(i+1)%6]!=null){g.setColor(BLUE);g.draw(new Line2D.Double(points[i],points[(i+1)%6]));}
+        for(int i=0;i<6;i++){
+            double angle=-Math.PI/2+i*Math.PI/3;int x=(int)(cx+Math.cos(angle)*radius*1.3),y=(int)(cy+Math.sin(angle)*radius*1.3);
+            var dimension=dimensions.get(i);String label=text(dimension.get("label")),score=dimension.get("value")==null?"数据不足":value(dimension.get("value"))+text(dimension.get("unit"));
+            g.setFont(new Font(font,Font.PLAIN,21));g.setColor(INK);int anchor=i==0||i==3?0:i<3?1:-1;
+            int labelWidth=g.getFontMetrics().stringWidth(label);g.drawString(label,anchor==0?x-labelWidth/2:anchor<0?x-labelWidth:x,y-5);
+            g.setFont(new Font(font,Font.PLAIN,19));g.setColor(points[i]==null?MUTED:BLUE);int scoreWidth=g.getFontMetrics().stringWidth(score);g.drawString(score,anchor==0?x-scoreWidth/2:anchor<0?x-scoreWidth:x,y+21);
+            if(points[i]!=null){g.setColor(BLUE);g.fill(new Ellipse2D.Double(points[i].getX()-5,points[i].getY()-5,10,10));}
+        }
+        g.setFont(new Font(font,Font.PLAIN,19));g.setColor(MUTED);g.drawString("仅绘制有依据的指标，缺失维度留空，不计算综合总分。",180,625);g.dispose();return image;
+    }
+    BufferedImage trend(Map<String,Object> report){ return trend(report,"score"); }
+    BufferedImage trend(Map<String,Object> report,String key){
+        boolean minutes="minutes".equals(key);
+        BufferedImage image=canvas(minutes?"学习时长趋势":"测验成绩趋势",350);Graphics2D g=graphics(image);var rows=maps(report.get("trend"));
         var points=rows.stream().filter(d->d.get(key)!=null).toList();
-        if(points.isEmpty()){empty(g,"暂无可绘制的每日学习时长或测验记录");g.dispose();return image;}
+        if(points.isEmpty()){empty(g,minutes?"暂无可绘制的每日学习时长记录":"暂无可绘制的测验成绩记录");g.dispose();return image;}
         double observed=points.stream().mapToDouble(d->decimal(d.get(key))).max().orElse(1);
         double max=Math.max(1,Math.ceil(observed*1.15/4)*4);if(!minutes)max=100;
         g.setColor(MUTED);g.drawString(minutes?"前台活跃分钟":"测验成绩（百分制）",50,75);
@@ -112,7 +156,7 @@ public class MonitoringWordReport {
     private static String metric(String key,Object value){return value(value)+(value==null?"":key.equals("averageProgress")?"%":key.equals("averageScore")?" 分":"");}
     private static String source(String value){return switch(value){case "platform"->"平台记录";case "upload"->"教师上传";case "combined"->"平台记录＋教师上传";default->value;};}
     private static void paragraphs(XWPFDocument doc,String value){for(String line:value.split("\\n+"))if(!line.isBlank())para(doc,line,false,11);}
-    private static void para(XWPFDocument doc,String value,boolean bold,int size){XWPFParagraph p=doc.createParagraph();p.setSpacingAfter(120);if(bold&&size>=15){p.setStyle(size>=20?"Title":"Heading1");p.setKeepNext(true);}XWPFRun r=p.createRun();r.setFontFamily("Microsoft YaHei");r.setFontFamily("Microsoft YaHei",XWPFRun.FontCharRange.eastAsia);r.setFontSize(size);r.setBold(bold);r.setColor(bold?"142D53":"253247");r.setText(value);}
+    private static void para(XWPFDocument doc,String value,boolean bold,int size){XWPFParagraph p=doc.createParagraph();p.setSpacingAfter(120);p.getCTP().getPPr().addNewKeepLines().setVal(true);if(bold&&size>=15){p.setStyle(size>=20?"Title":"Heading1");p.setKeepNext(true);}XWPFRun r=p.createRun();r.setFontFamily("Microsoft YaHei");r.setFontFamily("Microsoft YaHei",XWPFRun.FontCharRange.eastAsia);r.setFontSize(size);r.setBold(bold);r.setColor(bold?"142D53":"253247");r.setText(value);}
     private static void addStyles(XWPFDocument doc){
         XWPFStyles styles=doc.createStyles();
         for(String[] definition:new String[][]{{"Title","Title","48"},{"Heading1","heading 1","30"}}){

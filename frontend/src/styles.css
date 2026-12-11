@@ -4847,7 +4847,7 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 0;
+  padding: 8px 10px;
   border: 0;
   color: #9eada7;
   background: transparent;
@@ -4857,8 +4857,10 @@ body,
 .course-back-button svg {
   transform: rotate(180deg);
 }
-.course-back-button:hover {
-  color: #fff;
+.course-back-button:hover,
+.course-back-button:focus-visible {
+  color: var(--color-accent-hover);
+  background: var(--color-selected);
 }
 
 .course-hero-layout {

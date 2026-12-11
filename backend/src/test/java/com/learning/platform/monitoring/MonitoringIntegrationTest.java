@@ -64,7 +64,7 @@ class MonitoringIntegrationTest {
     Map<String,Object> request(String source,Object target,String importId){return obj("studentId",target,"source",source,"importId",importId,"startDate",LocalDate.parse(day).minusDays(7).toString(),"endDate",day);}
     Map<String,Object> waitTask(Map<String,Object> actor,String id)throws Exception {long end=System.currentTimeMillis()+10000;Map<String,Object> value;do{value=service.task(actor,id);if(Set.of("completed","failed").contains(text(value.get("status"))))return value;Thread.sleep(20);}while(System.currentTimeMillis()<end);throw new AssertionError("Task did not finish");}
 
-    @Test void authorizedPlatformAnalysisRunsFourStepsAndEmbedsThreeCharts()throws Exception {
+    @Test void authorizedPlatformAnalysisRunsFourStepsAndEmbedsFiveCharts()throws Exception {
         long progressRows=jdbc.queryForObject("select count(*) from lesson_progress",Long.class);
         var task=service.create(alice,request("platform",1,null));var completed=waitTask(alice,text(task.get("id")));
         assertEquals("completed",completed.get("status"),text(completed.get("error")));
@@ -73,20 +73,27 @@ class MonitoringIntegrationTest {
         assertEquals(1,number(metrics.get("courseCount")));assertEquals(20.0,decimal(metrics.get("averageProgress")));
         assertEquals(10.0,decimal(metrics.get("studyMinutes")));assertEquals(1,number(metrics.get("activeDays")));
         assertEquals(50.0,decimal(maps(report.get("weakTopics")).get(0).get("accuracy")));
+        var quality=(Map<String,Object>)report.get("learningQuality");
+        assertEquals(2,number(quality.get("questionCount")));assertEquals(1,number(quality.get("correctCount")));
+        assertEquals(6,maps(quality.get("dimensions")).size());
+        assertEquals(1,number(quality.get("observedDays")),"Exclude dates before tracking began");
+        assertNull(maps(quality.get("dimensions")).stream().filter(d->"topicAttainment".equals(d.get("key"))).findFirst().orElseThrow().get("value"),"Two questions cannot establish topic attainment");
         assertTrue(maps(report.get("recommendations")).stream().allMatch(item -> number(item.get("courseId"))==10), "Do not pad a personal report with unrelated available courses");
         verify(provider,times(3)).chatTurn(anyList(),anyList(),eq(false),any());
         Path file=service.download(alice,text(task.get("id")));
         try(ZipFile zip=new ZipFile(file.toFile())) {
-            assertEquals(3,zip.stream().filter(e->e.getName().startsWith("word/media/")).count());
+            assertEquals(5,zip.stream().filter(e->e.getName().startsWith("word/media/")).count());
             String document=new String(zip.getInputStream(zip.getEntry("word/document.xml")).readAllBytes(),StandardCharsets.UTF_8);
             assertTrue(document.contains("小林"));assertTrue(document.contains("数据库"));assertTrue(document.contains("20.0%"));assertTrue(document.contains("分析周期"));
+            assertTrue(document.contains("学习表现六维分析"));assertTrue(document.contains("答题正确率"));
+            assertTrue(document.indexOf("学习诊断与答题表现")<document.indexOf("趋势与课程辅助信息"));
             assertTrue(document.contains("w:w=\"12240\""));assertTrue(document.contains("w:h=\"15840\""));
             assertTrue(document.contains("w:pStyle w:val=\"Title\""));assertTrue(document.contains("w:pStyle w:val=\"Heading1\""));
             assertTrue(document.contains("w:keepNext"));
             assertTrue(document.indexOf("<w:sectPr")>document.lastIndexOf("</w:p>"));
             try(var documentFile=new org.apache.poi.xwpf.usermodel.XWPFDocument(Files.newInputStream(file))){
                 long pictures=documentFile.getParagraphs().stream().flatMap(p->p.getRuns().stream()).flatMap(r->r.getEmbeddedPictures().stream()).count();
-                assertEquals(3,pictures);
+                assertEquals(5,pictures);
                 documentFile.getParagraphs().forEach(p->p.getRuns().forEach(r->r.getCTR().getDrawingList().forEach(d->d.getInlineList().forEach(inline->assertTrue(inline.getExtent().getCx()<=org.apache.poi.util.Units.toEMU(468))))));
             }
         }
@@ -99,6 +106,44 @@ class MonitoringIntegrationTest {
         assertEquals(List.of(1L),data.students(teacher).stream().map(s->number(s.get("id"))).toList());
         assertThrows(BusinessException.class,()->service.create(teacher,request("platform",2,null)));
         assertThrows(BusinessException.class,()->service.create(alice,request("platform",2,null)));
+    }
+    @Test void completedCoursesWithWrongAnswersStillProduceReviewActionsAndAllSixIndicators()throws Exception {
+        jdbc.update("update lesson_progress set progress_percent=100,completed=1 where user_id=1");
+        String questions="[{\"sourceLessonTitle\":\"事务与索引\",\"answer\":0},{\"sourceLessonTitle\":\"事务与索引\",\"answer\":1},{\"sourceLessonTitle\":\"事务与索引\",\"answer\":2}]";
+        jdbc.update("insert into ai_practice_sessions values(2,1,10,?,?,66,?)",questions,"[0,1,0]",day+" 13:00:00");
+        jdbc.update("insert into ai_practice_sessions values(3,1,10,?,?,100,?)",questions,"[0,1,2]",day+" 14:00:00");
+        var task=service.create(alice,request("platform",1,null));var completed=waitTask(alice,text(task.get("id")));
+        assertEquals("completed",completed.get("status"),text(completed.get("error")));
+        var report=(Map<String,Object>)completed.get("report");var quality=(Map<String,Object>)report.get("learningQuality");
+        assertEquals(8,number(quality.get("questionCount")));assertEquals(6,number(quality.get("correctCount")));
+        assertTrue(maps(quality.get("dimensions")).stream().allMatch(d->d.get("value") instanceof Number));
+        assertTrue(maps(report.get("recommendations")).stream().anyMatch(item->number(item.get("courseId"))==10&&text(item.get("reason")).contains("事务与索引")));
+        String artifactDir=System.getProperty("monitoring.artifacts");
+        if(artifactDir!=null){Path output=Path.of(artifactDir);Files.createDirectories(output);Files.copy(service.download(alice,text(task.get("id"))),output.resolve("full-quality-report.docx"),StandardCopyOption.REPLACE_EXISTING);javax.imageio.ImageIO.write(new MonitoringWordReport().radar(report),"png",output.resolve("radar.png").toFile());}
+    }
+    @Test void legacyReportsCanExportNewLayoutFromFrozenDataWithoutCallingModelAgain()throws Exception {
+        var task=service.create(alice,request("platform",1,null));var completed=waitTask(alice,text(task.get("id")));
+        assertEquals("completed",completed.get("status"));
+        var report=(Map<String,Object>)completed.get("report");report.remove("learningQuality");store.save(completed);
+        Path current=service.download(alice,text(task.get("id")));Files.delete(current);
+        Path original=current.getParent().resolve(task.get("id")+".docx");Files.writeString(original,"previous artifact");
+        var reloaded=service.task(alice,text(task.get("id")));
+        var quality=(Map<?,?>)((Map<?,?>)reloaded.get("report")).get("learningQuality");
+        assertEquals(Boolean.TRUE,quality.get("legacy"));assertNull(quality.get("questionCount"));
+        assertTrue(Files.size(service.download(alice,text(task.get("id"))))>0);
+        assertEquals("previous artifact",Files.readString(original));
+        verify(provider,times(3)).chatTurn(anyList(),anyList(),eq(false),any());
+    }
+    @Test void itemEvidenceDistinguishesMissingAnswersFromMissingHistoricalDetail(){
+        jdbc.update("update ai_practice_sessions set answers_json='[0]'");
+        var report=data.collect(alice,obj("id",1L),null,"platform",LocalDate.parse(day).minusDays(7),LocalDate.parse(day));
+        var quality=(Map<String,Object>)report.get("learningQuality");
+        assertEquals(2,number(quality.get("questionCount")));assertEquals(1,number(quality.get("answeredCount")));assertEquals(1,number(quality.get("correctCount")));
+        jdbc.update("update ai_practice_sessions set answers_json='null'");
+        report=data.collect(alice,obj("id",1L),null,"platform",LocalDate.parse(day).minusDays(7),LocalDate.parse(day));
+        quality=(Map<String,Object>)report.get("learningQuality");
+        assertEquals(0,number(quality.get("questionCount")));assertEquals(50.0,decimal(((Map<?,?>)report.get("metrics")).get("averageScore")));
+        assertTrue(maps(quality.get("dimensions")).stream().filter(d->"questionAccuracy".equals(d.get("key"))).allMatch(d->d.get("value")==null));
     }
     @Test void importedExternalStudentRequiresConfirmationAndNeverAltersPlatform()throws Exception {
         var preview=service.preview(teacher,List.of(csv("学生标识,学生姓名,课程,学习日期,学习分钟,进度,成绩,满分\nX-1,外部同学,Python,"+day+",20,70,16,20\nX-1,外部同学,Python,"+day+",20,70,16,20\n")),null);

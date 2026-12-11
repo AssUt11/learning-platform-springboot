@@ -192,7 +192,10 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
       </header>
 
       <div className="ai-tutor-modelbar">
-        <AIModelSelector compact disabled={streaming} onStatusChange={setModelStatus} />
+        <details className="ai-tutor-settings">
+          <summary>模型设置</summary>
+          <AIModelSelector compact disabled={streaming} onStatusChange={setModelStatus} />
+        </details>
         <small className={knowledgeSource.includes("neo4j") ? "graph-on" : ""}>
           {knowledgeSource.includes("neo4j") ? "Neo4j 图谱增强" : "课程资料模式"}
         </small>
@@ -212,6 +215,10 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
               <div>
                 <strong>有什么没听懂？</strong>
                 <p>我会结合 {courseTitle || "本课程"} 的当前课时和知识图谱给出提示与例子。</p>
+                <div className="ai-tutor-starters" aria-label="提问示例">
+                  <button type="button" disabled={streaming} onClick={() => setInput(`请解释「${lessonTitle || "本节课"}」的核心概念，并给一个例子。`)}>解释本节核心概念</button>
+                  <button type="button" disabled={streaming} onClick={() => setInput(`围绕「${lessonTitle || "本节课"}」给我一道练习题，先不要透露答案。`)}>给我一道练习题</button>
+                </div>
               </div>
             </div>
           )}

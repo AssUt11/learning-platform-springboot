@@ -17,7 +17,7 @@ if ((Test-Path -LiteralPath $packageRoot) -or (Test-Path -LiteralPath $zipPath))
 }
 $utf8 = New-Object Text.UTF8Encoding($false)
 $sourceFolders = @('backend', 'frontend', 'database', 'deploy', 'docs', 'evaluations', 'scripts', '.github')
-$rootFiles = @('README.md', 'CHANGELOG.md', 'docker-compose.yml', 'mvnw.cmd', '.env.example', '.gitignore', '.editorconfig', '.prettierrc.json')
+$rootFiles = @('README.md', 'CHANGELOG.md', 'mvnw.cmd', '.env.example', '.gitignore', '.editorconfig', '.prettierrc.json')
 $excludedFolders = @('.git', '.idea', '.vscode', '.run', '.runtime', '.tools', '.workbuddy', 'node_modules', 'target', 'dist', 'uploads', 'reports', 'backups', 'playwright-report', 'test-results', 'coverage', '.cache', '.venv', 'venv', '__pycache__', 'results')
 $excludedHistoricalRecords = @('database/teacher_ownership_candidates_20260804.md', 'database/database_table_audit_20260806.md')
 $files = New-Object 'System.Collections.Generic.List[System.IO.FileInfo]'
@@ -68,7 +68,7 @@ foreach ($privateFile in @('.runtime/feature-demo-manifest.json', '.runtime/demo
 $textExtensions = @('.java', '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.json', '.yml', '.yaml', '.md', '.sql', '.ps1', '.cmd', '.properties', '.example', '.xml', '.txt', '.csv', '.html', '.css')
 $tokenPattern = '(?m)-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bgithub_pat_[A-Za-z0-9_]{50,}\b|\bsk-(?:proj-)?[A-Za-z0-9_-]{40,}\b'
 foreach ($file in $files) {
-    if ($file.Extension.ToLowerInvariant() -notin $textExtensions -and $file.Name -ne 'Dockerfile') { continue }
+    if ($file.Extension.ToLowerInvariant() -notin $textExtensions) { continue }
     $content = [IO.File]::ReadAllText($file.FullName)
     $relative = $file.FullName.Substring($projectRoot.Length + 1)
     if ($content -match $tokenPattern) { throw "Potential private key or access token in $relative. No delivery was created." }
@@ -87,7 +87,7 @@ foreach ($file in $files) {
 [IO.File]::WriteAllText((Join-Path $packageRoot '先读我.md'), @'
 # 知度课堂作品源码
 
-团队 Neomind；作者 项目组；大连东软信息学院。
+团队 Neomind；大连东软信息学院。
 
 请先阅读 `docs/源码交付与运行说明.md`，再按实际环境设置数据库、文件目录和模型。
 `README.md` 为项目总览。本包仅交付源码及配套运行说明，不含 Word 或 PDF 作品文档。
@@ -110,7 +110,7 @@ $manifest = @(Get-ChildItem -LiteralPath $packageRoot -File -Recurse | ForEach-O
 $manifest | Export-Csv -LiteralPath (Join-Path $packageRoot '文件清单_SHA256.csv') -NoTypeInformation -Encoding UTF8
 [xml]$pom = Get-Content -LiteralPath (Join-Path $packageRoot 'backend/pom.xml') -Raw
 $description = [ordered]@{
-    product = '知度课堂'; team = 'Neomind'; author = '项目组'; snapshotDate = $PackageDate
+    product = '知度课堂'; team = 'Neomind'; author = 'Neomind'; snapshotDate = $PackageDate
     projectVersion = $pom.project.version; source = 'Current workspace files, including uncommitted changes'
     payloadFileCount = $manifest.Count; payloadBytes = ($manifest | Measure-Object Bytes -Sum).Sum
     generatedMetadata = @('文件清单_SHA256.csv', '交付清单.json')

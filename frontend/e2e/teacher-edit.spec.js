@@ -61,7 +61,7 @@ test("课程列表点击编辑后显示并聚焦表单，可保存和取消编�
   await expect(page.getByPlaceholder("内容简介")).toHaveValue("课程简介");
   await title.fill("Java基础课程（已修改）");
   await page.getByRole("button", { name: "提交重新审核" }).click();
-  await expect(page.getByRole("status")).toContainText("修改已提交");
+  await expect(page.getByRole("status").filter({ hasText: "修改已提交" })).toBeVisible();
   await expect(first).toContainText("Java基础课程（已修改）");
   await expect(first).toContainText("审核中");
   expect(updates).toHaveLength(1);
@@ -76,7 +76,8 @@ test("课程列表点击编辑后显示并聚焦表单，可保存和取消编�
   await expect(title).toBeInViewport();
   await title.fill("不应保存的草稿");
   await page.getByRole("button", { name: "取消编辑" }).click();
-  await expect(title).toHaveValue("");
+  await expect(page.getByRole("dialog", { name: "修改课程", exact: true })).toHaveCount(0);
+  await expect(second.getByRole("button", { name: "编辑", exact: true })).toBeFocused();
   await expect(second).toContainText("Python基础课程");
   expect(updates).toHaveLength(1);
 });

@@ -16,7 +16,7 @@ const courses = [
 ];
 const canvas = page => page.locator(".public-course-canvas");
 
-test("公共目录和 Neo4j 列表可逐级进入，目录请求合并缓存", async ({ page }) => {
+test("公共目录和 Neo4j 列表可逐级进入，目录请求合并缓存", async ({ page }, testInfo) => {
   const state = await setup(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   let categoryRequests = 0;
@@ -31,13 +31,79 @@ test("公共目录和 Neo4j 列表可逐级进入，目录请求合并缓存", a
   await expect(page).toHaveURL(/\/course\/201$/);
   expect(categoryRequests).toBe(1);
   await page.goto("/graph?view=path");
-  await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "Neo4j 知识图谱", exact: true }).click();
+  await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "知识图谱", exact: true }).click();
   const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
   await graph.getByRole("button", { name: "列表视图", exact: true }).click();
-  await graph.getByRole("list", { name: "当前图谱节点" }).getByRole("button", { name: /^软件工程/ }).click();
+  const knowledgeList = graph.getByRole("list", { name: "当前图谱节点" });
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const nodes = knowledgeList.getByRole("button");
+    const first = await nodes.nth(0).boundingBox(), second = await nodes.nth(1).boundingBox(), third = await nodes.nth(2).boundingBox();
+    const frame = await knowledgeList.boundingBox();
+    expect(Math.abs(first.y + first.height / 2 - frame.y - frame.height / 2)).toBeLessThan(4);
+    const categoriesColumn = knowledgeList.locator('[data-hierarchy-column="categories"]');
+    await expect(categoriesColumn.getByRole("button")).toHaveCount(7);
+    const categoryBoxes = await categoriesColumn.getByRole("button").evaluateAll(buttons => buttons.map(button => ({ top: button.getBoundingClientRect().top, bottom: button.getBoundingClientRect().bottom, height: button.getBoundingClientRect().height })));
+    expect(categoryBoxes.every(box => box.top >= frame.y && box.bottom <= frame.y + frame.height && box.height <= 50)).toBe(true);
+    expect(await categoriesColumn.locator("ul").evaluate(element => element.scrollHeight <= element.clientHeight)).toBe(true);
+    expect(second.x).toBeGreaterThan(first.x + first.width);
+    expect(Math.abs(second.x - third.x)).toBeLessThan(1);
+    expect(third.y).toBeGreaterThan(second.y + second.height);
+    const parentId = await nodes.first().getAttribute("data-graph-list-node");
+    await expect(nodes.nth(1)).toHaveAttribute("data-graph-parent-id", parentId);
+    await expect(nodes.nth(2)).toHaveAttribute("data-graph-parent-id", parentId);
+    await expect(knowledgeList.locator(".graph-list-connector")).toHaveCount(0);
+    expect((await graph.locator(".graph-canvas").boundingBox()).height).toBeLessThanOrEqual((await knowledgeList.boundingBox()).height + 1);
+    await nodes.first().focus();
+    await nodes.first().press("ArrowRight");
+    await expect(nodes.nth(1)).toBeFocused();
+    await nodes.nth(1).press("ArrowDown");
+    await expect(nodes.nth(2)).toBeFocused();
+    await nodes.nth(2).press("ArrowLeft");
+    await expect(nodes.first()).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await graph.screenshot({ path: testInfo.outputPath(`knowledge-hierarchy-${width}.png`), animations: "disabled" });
+  }
+  await knowledgeList.getByRole("button", { name: /^软件工程/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("软件工程");
   await graph.getByRole("button", { name: "图谱视图", exact: true }).click();
   await expect(graph.locator(".graph-stage")).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+test("知识分类按阶梯分支展开，阶段互为同级，展开后保留上级", async ({ page }, testInfo) => {
+  const state = await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/graph?view=catalog&mode=knowledge");
+  const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  const list = graph.getByRole("list", { name: "当前图谱节点" });
+  await list.getByRole("button", { name: /^软件工程，/ }).click();
+  await list.getByRole("button", { name: /^Java，/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("软件工程 / Java");
+  await expect(list.getByRole("button", { name: /^全部大类，/ })).toBeVisible();
+  await expect(list.locator('[data-hierarchy-column="categories"]').getByRole("button")).toHaveCount(7);
+  const parent = list.getByRole("button", { name: /^Java，/ });
+  const stages = ["基础课程", "中级课程", "进阶课程"].map(label => list.getByRole("button", { name: new RegExp(`^${label}，`) }));
+  const parentId = await parent.getAttribute("data-graph-list-node");
+  for (const stage of stages) await expect(stage).toHaveAttribute("data-graph-parent-id", parentId);
+  const targets = await Promise.all(stages.map(stage => stage.getAttribute("data-graph-list-node")));
+  await expect.poll(async () => graph.locator(".knowledge-hierarchy-edge").evaluateAll((edges, parentId) => edges.filter(edge => edge.dataset.source === parentId).length, parentId)).toBe(3);
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const boxes = await Promise.all(stages.map(stage => stage.boundingBox()));
+    expect(Math.abs(boxes[0].x - boxes[1].x)).toBeLessThan(1);
+    expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
+    expect(await list.locator(".knowledge-hierarchy-edge").evaluateAll((edges, targets) => edges.some(edge => targets.includes(edge.dataset.source) && targets.includes(edge.dataset.target)), targets)).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`knowledge-branches-${width}.png`), animations: "disabled" });
+  }
+  await stages[0].click();
+  await expect(list.getByRole("button", { name: /^软件工程，/ })).toBeVisible();
+  await list.getByRole("button", { name: /^Java，/ }).click();
+  await expect(page.getByRole("group", { name: "图谱学习阶段" }).getByRole("button", { name: "全部阶段", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("button", { name: /^中级课程，/ })).toBeVisible();
+  await list.getByRole("button", { name: /^软件工程，/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("软件工程");
   expect(state.writes).toEqual([]);
 });
 const center = page => canvas(page).getByRole("heading", { level: 2 });
@@ -238,14 +304,21 @@ test("从个人路径和知识点视图也可一键返回课程总分类", async
   await expect(page.locator(".graph-stage")).toHaveCount(0);
 });
 
-test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page }) => {
+test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page }, testInfo) => {
   const state = await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/graph?view=path");
-  await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "Neo4j 知识图谱", exact: true }).click();
+  await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "知识图谱", exact: true }).click();
   const title = page.getByRole("heading", { level: 1 });
   const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  const back = graph.getByRole("button", { name: "返回上一级", exact: true });
+  const toolbar = graph.locator(".knowledge-plot-toolbar");
+  await expect(toolbar.getByRole("button", { name: "返回上一级", exact: true })).toBeVisible();
+  const toolbarBounds = await toolbar.boundingBox(), backBounds = await back.boundingBox();
+  expect(Math.abs(backBounds.x + backBounds.width - toolbarBounds.x - toolbarBounds.width + 16)).toBeLessThan(2);
   const category = page.getByRole("combobox", { name: "课程大类" });
   await expect(title).toHaveText("全部大类");
+  await expect(back).toBeDisabled();
   await expect(category).toHaveValue("");
   await expect(page.getByRole("combobox", { name: "学习方向" })).toBeDisabled();
   await expect(graph.locator(".graph-node .neo4j-node-label")).toHaveText(categories.map(item => item.name));
@@ -256,6 +329,20 @@ test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page 
   await graph.getByRole("button", { name: /^Java，/ }).click();
   await expect(title).toHaveText("软件工程 / Java");
   await expect(page.getByRole("group", { name: "图谱学习阶段" })).toBeVisible();
+  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  const stages = page.getByRole("group", { name: "图谱学习阶段" });
+  await stages.getByRole("button", { name: "基础课程", exact: true }).click();
+  await graph.screenshot({ path: testInfo.outputPath("knowledge-top-right-back.png"), animations: "disabled" });
+  await back.click();
+  await expect(title).toHaveText("软件工程 / Java");
+  await expect(stages.getByRole("button", { name: "全部阶段", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await back.click();
+  await expect(title).toHaveText("软件工程");
+  await back.click();
+  await expect(title).toHaveText("全部大类");
+  await expect(back).toBeDisabled();
+  await expect(graph.getByRole("button", { name: "列表视图", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await graph.getByRole("button", { name: "图谱视图", exact: true }).click();
   await category.selectOption({ label: "全部大类" });
   await page.getByRole("button", { name: "确认查看" }).click();
   await expect(title).toHaveText("全部大类");
@@ -264,7 +351,7 @@ test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page 
   await expect(graph.locator(".graph-node .neo4j-node-label")).toHaveText(["人工智能"]);
   await graph.getByRole("button", { name: /^人工智能，/ }).click();
   await expect(title).toHaveText("人工智能");
-  await page.getByRole("button", { name: "上一级", exact: true }).click();
+  await back.click();
   await expect(graph.locator(".graph-node .neo4j-node-label")).toHaveText(categories.map(item => item.name));
 });
 

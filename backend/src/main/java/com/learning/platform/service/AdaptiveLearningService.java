@@ -83,7 +83,7 @@ public class AdaptiveLearningService {
             action.put("lessonId", next.get("nextLessonId"));
             action.put("reason", next.get("recommendationReason"));
             snapshot.put("nextAction", action);
-        }
+        } else snapshot.remove("nextAction");
         return snapshot;
     }
 

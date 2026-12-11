@@ -108,7 +108,7 @@ export default function LearningPathGraph({ selection, setPage, children }) {
           aria-current={knowledge ? "page" : undefined}
           onClick={() => setPage("graph", { ...pathSelection, view: "catalog", mode: "knowledge", subject: personal && selection.courseId ? focusCourse?.directionName : selection.subject })}
         >
-          <GitBranch size={16} aria-hidden="true" />Neo4j 知识图谱
+          <GitBranch size={16} aria-hidden="true" />知识图谱
         </button>
         <button
           type="button"
@@ -126,8 +126,7 @@ export default function LearningPathGraph({ selection, setPage, children }) {
         <main className={`content personal-path-page${curriculum ? " has-curriculum" : ""}`}>
           <header className="personal-path-heading">
             <div>
-              <Title>{path?.title || "我的课程知识路径"}</Title>
-              <p>{curriculum ? "从课程到知识点，再到具体课时。沿着先修关系学习，用实际进度和自测反馈检验理解。" : path?.summary || "将学习路径分析生成的步骤连接成你的学习路线。"}</p>
+              <Title>学习路径</Title>
               <div className="path-heading-actions">
                 <button className="path-refresh-action" disabled={loading} onClick={() => setReload((value) => value + 1)}>
                   <RefreshCcw size={14} aria-hidden="true" />刷新路径
@@ -178,7 +177,6 @@ export default function LearningPathGraph({ selection, setPage, children }) {
               {path.nextAction && (
                 <section className="adaptive-next-action" aria-label="自适应学习建议">
                   <div>
-                    <span className="eyebrow">根据最新学习与测验表现</span>
                     <h3>下一步：{path.nextAction.title}</h3>
                     <p>{path.nextAction.reason}</p>
                   </div>

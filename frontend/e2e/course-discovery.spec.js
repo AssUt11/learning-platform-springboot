@@ -18,7 +18,7 @@ const links = [
   { id: "linux/logs", title: "日志排查", lessonId: 702, lessonTitle: "日志与服务监听排查" }
 ];
 
-async function setup(page) {
+async function setup(page, { resumeAvailable = true, lastLessonId = 702 } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem("learning_user", JSON.stringify({ id: 85, name: "课程验证", role: "student" }));
     localStorage.setItem("learning_token", "course-discovery-token");
@@ -31,16 +31,16 @@ async function setup(page) {
     if (path === "/api/preferences") data = { subjects: ["Linux"] };
     if (path === "/api/learning/profile") data = { needsPlanning: false };
     if (path === "/api/categories") data = [];
-    if (path === "/api/courses") data = { list: [linux], total: 1, totalPages: 1 };
+    if (path === "/api/courses") data = { list: [{ ...linux, progress: resumeAvailable ? 40 : 0 }], total: 1, totalPages: 1 };
     if (path === "/api/courses/54") data = {
       ...linux,
       outline: { chapters: linux.outline.chapters.map(chapter => ({
         ...chapter, lessons: chapter.lessons.map(lesson => lesson.id === 702 ? { ...lesson, contentText: readingText } : lesson)
       })) }
     };
-    if (path === "/api/learning/courses/54/progress") data = { totalLessons: 2, completedLessons: 0, progressPercent: 0, lessons: [] };
+    if (path === "/api/learning/courses/54/progress") data = { totalLessons: 2, completedLessons: 0, progressPercent: 0, lastLessonId, lessons: [] };
     if (path === "/api/learning/summary") data = { summary: { learnedResourceCount: 3, completedResourceCount: 1, favoriteCount: 2 } };
-    if (path === "/api/learning/resume") data = { available: true, courseId: 54, lessonId: 702, lessonTitle: "日志与服务监听排查", courseTitle: linux.title };
+    if (path === "/api/learning/resume") data = resumeAvailable ? { available: true, courseId: 54, lessonId: 702, lessonTitle: "日志与服务监听排查", courseTitle: linux.title } : { available: false };
     if (path === "/api/learning/knowledge-map") data = {
       version: 1, focusCourseId: 54, availableCourses: [{ courseId: 54, title: linux.title }],
       courses: [{ courseId: 54, title: linux.title, directionName: "Linux", categoryName: "云计算", completedLessons: 0, totalLessons: 2, progressPercent: 0,
@@ -83,75 +83,88 @@ test("首页成长区显示账号接口的真实数量，分析入口可以转�
   await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
 });
 
-test("从首页选知识点定位图谱和课时，图文代码保留缩进，手机目录可展开", async ({ page }) => {
+test("从课程卡片进入图谱并定位课时，桌面图文代码保留缩进", async ({ page }) => {
   await setup(page);
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/home");
-  const preview = page.getByRole("region", { name: "课程知识图谱", exact: true });
-  await preview.getByRole("button", { name: "日志排查", exact: true }).click();
-  await expect(preview.getByRole("button", { name: /关联课时.*日志与服务监听排查/ })).toBeVisible();
-  await preview.getByRole("button", { name: "打开课程图谱" }).click();
-  await expect(page).toHaveURL(/courseId=54.*lessonId=702.*topic=linux%2Flogs/);
-  await expect(page.getByRole("heading", { name: "日志排查", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: `查看知识图谱：${linux.title}`, exact: true }).click();
+  await expect(page).toHaveURL(/\/graph\?view=path&courseId=54$/);
+  await page.locator(".curriculum-topic").filter({ hasText: "日志排查" }).click();
   await page.locator(".curriculum-lesson-list").getByRole("button", { name: /日志与服务监听排查/ }).first().click();
   await expect(page).toHaveURL(/\/learn\/54\/702$/);
   await expect(page.getByRole("region", { name: "本节知识关联" })).toContainText("日志排查");
   await expect(page.locator(".lesson-reading ol > li")).toHaveCount(2);
   expect(await page.locator(".lesson-code pre code").textContent()).toContain("\n  printf");
   await expect(page.locator(".lesson-output samp")).toHaveText("app.log");
-  const directory = page.getByRole("button", { name: /^课程目录/ });
-  await expect(directory).toHaveAttribute("aria-expanded", "false");
-  await directory.click();
   await expect(page.locator(".learn-chapter-list [aria-current=page]")).toContainText("日志与服务监听排查");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("项目主题可键盘切换，功能入口可用且课程筛选不因查看介绍而重置", async ({ page }) => {
+test("首页保留搜索条件，图谱与学情快捷入口可用", async ({ page }) => {
   await setup(page);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const writes = [];
-  page.on("request", request => {
-    if (new URL(request.url()).pathname.startsWith("/api/") && request.method() !== "GET") writes.push(request.url());
-  });
   await page.goto("/home");
-  const theme = page.getByRole("region", { name: "知识图谱 × 多智能体" });
-  const agents = theme.getByRole("tab", { name: "多智能体协作" });
-  await expect(agents).toHaveAttribute("aria-selected", "true");
-  await expect(theme.getByRole("listitem")).toHaveText(["01数据整理", "02学情诊断", "03学习规划", "04报告核验"]);
+  const shortcuts = page.getByRole("navigation", { name: "学习快捷入口" });
   await page.getByRole("textbox", { name: "搜索课程或知识点" }).fill("日志");
-  await expect(page.locator("#course-catalog-results")).toHaveAttribute("aria-busy", "false");
-  await agents.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(theme.getByRole("tab", { name: "个性化练习" })).toBeFocused();
-  await expect(theme.getByRole("tabpanel")).toContainText("10–15 题");
-  await theme.getByRole("button", { name: "选择课程练习" }).click();
-  await expect(page.getByRole("region", { name: "课程目录" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "匹配课程", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "搜索课程或知识点" })).toHaveValue("日志");
-  await theme.getByRole("tab", { name: "知识图谱", exact: true }).click();
-  await theme.getByRole("button", { name: "打开智慧图谱" }).click();
+  await shortcuts.getByRole("button", { name: "知识图谱", exact: true }).click();
   await expect(page).toHaveURL(/\/graph\?view=catalog$/);
   await page.goto("/home");
-  await theme.getByRole("button", { name: "查看学情监测" }).click();
+  await shortcuts.getByRole("button", { name: "学情监测", exact: true }).click();
   await expect(page).toHaveURL(/\/agents$/);
-  await expect(page.getByRole("heading", { name: "学情监测", exact: true })).toBeVisible();
-  expect(writes).toEqual([]);
 });
 
-test("项目展示在三个电脑宽度下位于课程中心上方且可完整操作", async ({ page }, testInfo) => {
+test("三个电脑宽度下搜索与分类首屏可用，课程推荐可滚动查看", async ({ page }, testInfo) => {
   await setup(page);
-  await page.goto("/home");
-  const theme = page.getByRole("region", { name: "知识图谱 × 多智能体" });
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(theme).toBeVisible();
-    for (const name of ["知识图谱", "个性化练习", "多智能体协作"]) {
-      await theme.getByRole("tab", { name, exact: true }).click();
-      await expect(theme.getByRole("tabpanel")).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    }
-    const showcase = await theme.boundingBox();
-    const heading = await page.getByRole("heading", { name: "课程中心", exact: true }).boundingBox();
-    expect(showcase.y + showcase.height).toBeLessThanOrEqual(heading.y);
-    await page.screenshot({ path: testInfo.outputPath(`course-theme-${width}.png`) });
+    await page.goto("/home");
+    await expect(page.getByRole("textbox", { name: "搜索课程或知识点" })).toBeInViewport();
+    await expect(page.getByRole("tab", { name: "全部课程", exact: true })).toBeInViewport();
+    await page.getByRole("heading", { name: linux.title, exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("heading", { name: linux.title, exact: true })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`course-home-${width}.png`) });
+  }
+});
+
+test("学生首页首屏续学直达上次课时，课程卡续学也不绕过课程内容", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/home");
+  const resume = page.getByRole("region", { name: "学习概况" }).getByRole("button", { name: "接着上次学" });
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await resume.click();
+  await expect(page).toHaveURL(/\/learn\/54\/702$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("日志与服务监听排查");
+  await page.goto("/home");
+  await page.getByRole("region", { name: "课程列表" }).getByRole("button", { name: "继续学习", exact: true }).click();
+  await expect(page).toHaveURL(/\/learn\/54\/702$/);
+});
+
+test("没有学习记录时，课程卡明确进入课程详情", async ({ page }) => {
+  await setup(page, { resumeAvailable: false });
+  await page.goto("/home");
+  await expect(page.getByRole("region", { name: "学习概况" }).getByRole("button", { name: "查看我的学习" })).toBeVisible();
+  await page.getByRole("region", { name: "课程列表" }).getByRole("button", { name: "查看课程", exact: true }).click();
+  await expect(page).toHaveURL(/\/course\/54$/);
+});
+
+test("首页展示知识图谱和 AI 学习工具的用途，切换后入口可用", async ({ page }, testInfo) => {
+  for (const width of [1280, 1440, 1920]) {
+    await setup(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/home");
+    const feature = page.getByRole("region", { name: /知识图谱.*多智能体/ });
+    await expect(feature).toBeVisible();
+    await feature.getByRole("tab", { name: "学情监测", exact: true }).click();
+    await expect(feature.getByRole("tabpanel")).toContainText("结合平台学情或教师上传材料");
+    await feature.getByRole("tab", { name: "个性化练习", exact: true }).click();
+    await expect(feature.getByRole("tabpanel")).toContainText("按本节讲义出题");
+    await feature.getByRole("button", { name: "选择课程练习", exact: true }).click();
+    await expect(page.getByRole("region", { name: "课程目录", exact: true })).toBeFocused();
+    await feature.getByRole("tab", { name: "知识图谱", exact: true }).click();
+    await expect(feature.getByRole("button", { name: "打开智慧图谱", exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`home-ai-tools-${width}.png`), fullPage: false });
   }
 });

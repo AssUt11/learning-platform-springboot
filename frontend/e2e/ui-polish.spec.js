@@ -65,7 +65,7 @@ test("动画API失败和减少动态效果都不会阻断实际转页", async ({
   await page.goto("/home");
   const nav = page.getByRole("navigation", { name: "主导航" });
   await nav.getByRole("button", { name: "我的学习", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "学习进度与个人记录" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "我的学习", exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await nav.getByRole("button", { name: "学情监测", exact: true }).click();
   await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();

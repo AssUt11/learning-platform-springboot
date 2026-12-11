@@ -222,9 +222,7 @@ export default function AgentChatPage({ user, active }) {
     <main className="agent-chat-page content">
       <div className="agent-chat-title">
         <div>
-        <span className="eyebrow">你的学习搭档</span>
         <h1>AI伴学</h1>
-        <p>从一个具体问题开始，逐步理解知识、例题与学习方法。</p>
         </div>
         <AIModelSelector user={user} disabled={streaming} onStatusChange={setModelStatus} />
       </div>
@@ -256,16 +254,13 @@ export default function AgentChatPage({ user, active }) {
             ))}
             {!conversations.length && (
               <p className="agent-chat-history-empty">
-                第一段对话，从你的问题开始。
-                <br />
-                回答会自动保存到这里。
+                暂无历史对话
               </p>
             )}
           </div>
           <div className="agent-chat-model">
             <Sparkles size={17} />
             <div>
-              <strong>知度课堂 · AI伴学</strong>
               <span>{activeConnection?.model ? modelDisplayName(activeConnection.model) : "正在读取学习助手"}</span>
             </div>
           </div>
@@ -277,7 +272,6 @@ export default function AgentChatPage({ user, active }) {
             </div>
             <div>
               <strong>AI伴学</strong>
-              <span>可以连续追问，也可以从一个新问题开始</span>
             </div>
             <small className={activeConnection?.available ? "online" : ""}>
               {activeConnection?.available ? (
@@ -338,15 +332,7 @@ export default function AgentChatPage({ user, active }) {
                 ))
               ) : (
                 <div className="agent-chat-welcome">
-                  <span>
-                    <Sparkles size={30} />
-                  </span>
-                  <h2>你好，有什么想一起探讨的？</h2>
-                  <p>
-                    一个概念、一段思路，或下一步的学习计划。
-                    <br />
-                    把问题交给我，我们一步一步聊清楚。
-                  </p>
+                  <h2>开始对话</h2>
                   <div>
                     {suggestions.map((text) => (
                       <button key={text} onClick={() => setInput(text)}>
@@ -396,7 +382,7 @@ export default function AgentChatPage({ user, active }) {
               </div>
             </form>
             <p className="agent-chat-note">
-              回答由 AI 生成，请结合事实核对。对话仅对当前账号可见。
+              AI 回答请核对。对话仅当前账号可见。
             </p>
           </div>
         </section>

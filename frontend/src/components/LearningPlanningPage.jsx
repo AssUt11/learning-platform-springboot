@@ -277,18 +277,12 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
         <div>
           <GraduationCap size={25} />
           <strong>知度课堂</strong>
-          <span>为每次出发，找到方向</span>
         </div>
         <button onClick={onLogout}>退出登录</button>
       </header>
       <div className="planning-layout">
         <aside className="planning-intro">
-          <h1>
-            先聊一聊，
-            <br />
-            安排学习路线。
-          </h1>
-          <p>五个简单选择，让课程与知识图谱从你的目标出发。</p>
+          <h1>学习路径规划</h1>
           <div className="planning-milestones">
             {LEARNING_STAGES.map((stage) => (
               <div key={stage.code}>
@@ -300,7 +294,6 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
               </div>
             ))}
           </div>
-          <p className="planning-note">已有学习记录会继续保留。你也可以稍后调整目标。</p>
         </aside>
         <section className="planning-conversation" aria-label="学习规划对话">
           <header>

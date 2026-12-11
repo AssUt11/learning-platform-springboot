@@ -78,15 +78,11 @@ test("相同课程替换预览课时后更新视频，首页预览不写学习�
     return route.fulfill({ json: { code: 200, data: { playable: true, videoUrl: `/preview-${lesson}.mp4` } } });
   });
   await page.goto("/home");
-  const graphPreview = page.locator(".home-map-media .course-video-preview video");
   const cardPreview = page.locator(".resource-card .course-video-preview video");
-  await expect(graphPreview).toHaveAttribute("src", "/preview-801.mp4");
   await page.locator(".resource-card .course-preview-host").scrollIntoViewIfNeeded();
   await expect(cardPreview).toHaveAttribute("src", "/preview-801.mp4");
   state.list = [{ ...original, previewLessonId: 802, updatedAt: "2026-11-14T08:00:00" }];
   await page.getByRole("button", { name: "搜索课程", exact: true }).click();
-  await page.locator(".home-map-media .course-preview-host").scrollIntoViewIfNeeded();
-  await expect(graphPreview).toHaveAttribute("src", "/preview-802.mp4");
   await page.locator(".resource-card .course-preview-host").scrollIntoViewIfNeeded();
   await expect(cardPreview).toHaveAttribute("src", "/preview-802.mp4");
   expect(writes).toEqual([]);

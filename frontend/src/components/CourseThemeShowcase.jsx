@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRight, GitBranch } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import "../course-theme-showcase.css";
 
 const FEATURES = [
@@ -10,14 +10,14 @@ const FEATURES = [
     action: "打开智慧图谱"
   },
   {
-    id: "agents", label: "多智能体协作", title: "从学习记录，到一份有依据的报告",
+    id: "agents", label: "学情监测", title: "从学习记录，到一份有依据的报告",
     description: "结合平台学情或教师上传材料，分步骤分析薄弱点、规划学习，生成可下载的图文报告。",
     stages: ["数据整理", "学情诊断", "学习规划", "报告核验"],
     action: "查看学情监测"
   },
   {
     id: "practice", label: "个性化练习", title: "学过什么、问过什么，决定练什么",
-    description: "整课学完后，结合进度、错题和提问生成 10–15 题，从基础到进阶检验理解。",
+    description: "选一节想复习的课，按本节讲义出题；也可以结合近期错题调整练习。",
     stages: ["已学内容", "错题与提问", "按学情出题", "递进反馈"],
     action: "选择课程练习"
   }
@@ -42,10 +42,8 @@ export default function CourseThemeShowcase({ onOpenGraph, onOpenMonitoring, onO
 
   return <section className="course-theme" aria-labelledby="course-theme-title">
     <div className="course-theme-intro">
-      <span className="course-theme-name"><GitBranch size={16} aria-hidden="true" />知度课堂 · 智能学习空间</span>
       <h2 id="course-theme-title">知识图谱 <span>×</span> 多智能体</h2>
       <p>连接课程与学情，<br className="course-theme-linebreak" />找到适合你的下一步。</p>
-      <span className="course-theme-signature">学习有路径，成长有依据。</span>
     </div>
     <div className="course-theme-workflow">
       <div className="course-theme-tabs" role="tablist" aria-label="项目特色" ref={tabs}>
@@ -53,7 +51,11 @@ export default function CourseThemeShowcase({ onOpenGraph, onOpenMonitoring, onO
       </div>
       <div id="course-theme-panel" role="tabpanel" aria-labelledby={`theme-tab-${selected}`} tabIndex={0}>
         <ol className="course-theme-flow" aria-label={`${feature.label}流程示意`}>
-          {feature.stages.map((stage, index) => <li key={stage}><span className="course-theme-step">0{index + 1}</span><strong>{stage}</strong>{index < feature.stages.length - 1 && <ArrowRight className="course-theme-connector" size={14} aria-hidden="true" />}</li>)}
+          {feature.stages.map((stage, index) => <li key={stage}>
+            <span className="course-theme-step">0{index + 1}</span>
+            <strong>{stage}</strong>
+            {index < feature.stages.length - 1 && <span className="course-theme-connector" aria-hidden="true"><ArrowRight size={14} /></span>}
+          </li>)}
         </ol>
         <div className="course-theme-detail">
           <div><h3>{feature.title}</h3><p>{feature.description}</p></div>

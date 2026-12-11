@@ -1,6 +1,6 @@
 import { modelDisplayName } from "../utils/aiModels";
-import { useEffect, useRef, useState } from "react";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, FileCheck2, FileText, LoaderCircle, RefreshCw, Upload, XCircle } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, ChevronDown, FileText, LoaderCircle, RefreshCw, Upload, X, XCircle } from "lucide-react";
 import {
   confirmMonitoringImport, createMonitoringTask, downloadMonitoringReport,
   getMonitoringOptions, getMonitoringTask, getMonitoringTasks,
@@ -9,6 +9,7 @@ import {
 import "../monitoring.css";
 import AIModelSelector from "./AIModelSelector";
 import { getSelectedModel } from "../utils/aiModels";
+import MonitoringLearningQuality, { AnalysisText, reportQuality } from "./MonitoringLearningQuality";
 
 const SOURCE_LABELS = { platform: "平台学习记录", upload: "教师上传材料", combined: "平台与教师材料" };
 const STATUS_LABELS = { queued: "等待分析", running: "分析中", completed: "已完成", failed: "分析失败" };
@@ -42,8 +43,29 @@ const allStudents = (options, extra) => {
   return [...new Map(students.map(student => [String(student.id), student])).values()];
 };
 
-export default function MonitoringPage({ user, setPage }) {
-  const [tab, setTab] = useState("new");
+async function saveMonitoringReport(item, valid) {
+  const blob = await downloadMonitoringReport(item.id);
+  if (!valid()) return;
+  if (!(blob instanceof Blob) || !blob.size) throw new Error("报告文件暂不可用，请稍后重试。");
+  const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+  if (signature.length !== 4 || signature[0] !== 0x50 || signature[1] !== 0x4b || signature[2] !== 0x03 || signature[3] !== 0x04) throw new Error("服务器未返回有效的 Word 文档，请重新下载。");
+  if (!valid()) return;
+  const url = URL.createObjectURL(blob), link = document.createElement("a");
+  link.href = url;
+  link.download = `${item.studentName || "学生"}-${taskName(item)}.docx`.replace(/[\\/:*?"<>|]/g, "_");
+  document.body.appendChild(link); link.click(); link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function MonitoringPage(props) {
+  return <>
+    <MonitoringWorkspace key={props.user?.id} {...props} />
+    {props.selection?.reportId && <MonitoringReportDialog key={`${props.user?.id}:${props.selection.reportId}`} {...props} taskId={props.selection.reportId} />}
+  </>;
+}
+
+function MonitoringWorkspace({ user, setPage, selection }) {
+  const [tab, setTab] = useState(selection?.tab || "new");
   const [options, setOptions] = useState({ students: [], imports: [] });
   const [history, setHistory] = useState([]);
   const [studentId, setStudentId] = useState("");
@@ -53,7 +75,6 @@ export default function MonitoringPage({ user, setPage }) {
   const [importId, setImportId] = useState("");
   const [preview, setPreview] = useState(null);
   const [task, setTask] = useState(null);
-  const [historyDetail, setHistoryDetail] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState("");
@@ -77,6 +98,10 @@ export default function MonitoringPage({ user, setPage }) {
   const invalidDate = !dates.startDate || !dates.endDate || !Number.isFinite(rangeDays) || rangeDays < 0 || rangeDays > 365 || dates.endDate > dateString(new Date());
   const canCreate = !loading && !action && !isRunning(task) && Boolean(studentId) && !invalidDate && importReady && modelStatus?.available !== false;
 
+  useEffect(() => { setTab(selection?.tab || "new"); }, [selection?.tab]);
+  const changeTab = value => { setTab(value); setPage("agents", { tab: value }); };
+  const openReport = item => setPage("agents", { reportId: item.id, tab, preserveScroll: true });
+
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; userEpoch.current += 1; };
@@ -86,7 +111,7 @@ export default function MonitoringPage({ user, setPage }) {
     const epoch = ++userEpoch.current;
     let active = true;
     actionLock.current = false; setAction(""); setDownloadId(null); setPollError("");
-    setLoading(true); setError(""); setTask(null); setHistoryDetail(false); setPreview(null); setImportId("");
+    setLoading(true); setError(""); setTask(null); setPreview(null); setImportId("");
     setHistory([]); setOptions({ students: [], imports: [] }); setStudentId(""); setSource("platform");
     setModelStatus(null);
     setRangeExpanded(false);
@@ -148,7 +173,7 @@ export default function MonitoringPage({ user, setPage }) {
     if (!canCreate) return;
     runAction("create", async valid => {
       const result = await createMonitoringTask({ studentId: selectedStudent?.external ? studentId : Number(studentId), source, importId: needsImport ? importId : undefined, modelId: getSelectedModel(user?.id), ...dates });
-      if (valid()) { rememberTask(result); setPollError(""); setHistoryDetail(false); setRangeExpanded(false); }
+      if (valid()) { rememberTask(result); setPollError(""); setRangeExpanded(false); }
     });
   };
   const upload = event => {
@@ -176,24 +201,14 @@ export default function MonitoringPage({ user, setPage }) {
   });
   const view = item => runAction(`view-${item.id}`, async valid => {
     const data = await getMonitoringTask(item.id);
-    if (valid()) { rememberTask(data); setHistoryDetail(true); setPollError(""); }
+    if (valid()) { rememberTask(data); setPollError(""); }
   });
   const download = async item => {
     if (downloadId !== null) return;
     const epoch = userEpoch.current;
     setDownloadId(item.id); setError("");
     try {
-      const blob = await downloadMonitoringReport(item.id);
-      if (!mounted.current || epoch !== userEpoch.current) return;
-      if (!(blob instanceof Blob) || !blob.size) throw new Error("报告文件暂不可用，请稍后重试。");
-      const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-      if (signature.length !== 4 || signature[0] !== 0x50 || signature[1] !== 0x4b || signature[2] !== 0x03 || signature[3] !== 0x04) throw new Error("服务器未返回有效的 Word 文档，请重新下载。");
-      if (!mounted.current || epoch !== userEpoch.current) return;
-      const url = URL.createObjectURL(blob), link = document.createElement("a");
-      link.href = url;
-      link.download = `${item.studentName || "学生"}-${taskName(item)}.docx`.replace(/[\\/:*?"<>|]/g, "_");
-      document.body.appendChild(link); link.click(); link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await saveMonitoringReport(item, () => mounted.current && epoch === userEpoch.current);
     } catch (cause) { if (mounted.current && epoch === userEpoch.current) setError(cause.message || "Word 报告下载失败，请重试。"); }
     finally { if (mounted.current && epoch === userEpoch.current) setDownloadId(null); }
   };
@@ -208,20 +223,20 @@ export default function MonitoringPage({ user, setPage }) {
     link.download = "学情导入模板.csv"; link.click();
   };
 
-  return <main className="content monitoring-page">
+  return <main className="content monitoring-page" aria-hidden={selection?.reportId ? true : undefined}>
     <header className="monitoring-heading">
-      <div><span className="monitoring-kicker">知度课堂 · 分析工作台</span><h1>学情监测</h1><p>从学习记录出发，看清进展、找到问题，安排下一步。</p></div>
-      <div className="monitoring-heading-note"><FileCheck2 size={17} /><span>图表、分析与 Word 报告同步保存</span></div>
+      <div><h1>学情监测</h1></div>
+      <button className="monitoring-statistics-link" type="button" onClick={() => setPage("report")}><BarChart3 size={16} aria-hidden="true" />学习统计<ArrowRight size={15} aria-hidden="true" /></button>
     </header>
     <div className="monitoring-tabs" role="tablist" aria-label="学情监测视图">
-      <button role="tab" id="monitor-new-tab" aria-selected={tab === "new"} aria-controls="monitor-new-panel" onClick={() => { setTab("new"); setHistoryDetail(false); }}>新建分析</button>
-      <button role="tab" id="monitor-history-tab" aria-selected={tab === "history"} aria-controls="monitor-history-panel" onClick={() => { setTab("history"); setHistoryDetail(false); }}>历史报告</button>
-      <span>{isRunning(task) ? "有一项分析正在进行" : "报告按学生与分析周期保存"}</span>
+      <button role="tab" id="monitor-new-tab" aria-selected={tab === "new"} aria-controls="monitor-new-panel" onClick={() => changeTab("new")}>新建分析</button>
+      <button role="tab" id="monitor-history-tab" aria-selected={tab === "history"} aria-controls="monitor-history-panel" onClick={() => changeTab("history")}>历史报告</button>
+      {isRunning(task) && <span>有一项分析正在进行</span>}
     </div>
     {error && <div className="monitoring-error" role="alert"><XCircle size={17} /><span>{error}</span><button onClick={() => setRefreshVersion(value => value + 1)} disabled={Boolean(action)}>重新加载</button></div>}
     {tab === "new" ? <section role="tabpanel" id="monitor-new-panel" aria-labelledby="monitor-new-tab">
       {task?.status === "completed" && !rangeExpanded ? <div className="monitoring-new-report-action"><span>本次分析已保存，可在历史报告中回看。</span><button onClick={() => setRangeExpanded(true)}>调整范围并新建分析<ArrowRight size={15} /></button></div> : <form className="monitoring-setup" onSubmit={create} aria-busy={Boolean(action)}>
-        <div className="monitoring-setup-title"><div><h2>分析范围</h2><span>选择学生、周期与数据来源</span></div><AIModelSelector user={user} compact disabled={loading || Boolean(action) || isRunning(task)} onStatusChange={setModelStatus} /></div>
+        <div className="monitoring-setup-title"><div><h2>分析范围</h2></div><AIModelSelector user={user} compact disabled={loading || Boolean(action) || isRunning(task)} onStatusChange={setModelStatus} /></div>
         <div className="monitoring-controls">
           <label className="monitoring-student-field">分析对象<select aria-label="分析对象" value={studentId} onChange={event => changeStudent(event.target.value)} disabled={loading || Boolean(action) || isRunning(task)}>
             {!students.length && <option value="">{loading ? "正在读取学生…" : "暂无可分析的学生"}</option>}
@@ -234,35 +249,123 @@ export default function MonitoringPage({ user, setPage }) {
           <button className={`monitoring-create ${task?.status === "completed" ? "secondary" : ""}`} type="submit" disabled={!canCreate}>{action === "create" ? <LoaderCircle size={16} className="monitoring-spinner" /> : <ArrowRight size={16} />}{isRunning(task) ? "当前分析正在进行" : action === "create" ? "正在创建分析…" : "开始学情分析"}</button>
         </div>
         {modelStatus?.available === false && !isRunning(task) && <p className="monitoring-validation">当前模型尚未就绪，请先启动模型或选择已就绪的模型。</p>}
-        {period === "custom" ? <div className="monitoring-custom-dates"><label>开始日期<input aria-label="开始日期" type="date" value={dates.startDate} max={dates.endDate || dateString(new Date())} onChange={event => setDates(current => ({ ...current, startDate: event.target.value }))} disabled={Boolean(action) || isRunning(task)} /></label><span>至</span><label>结束日期<input aria-label="结束日期" type="date" value={dates.endDate} min={dates.startDate} max={dateString(new Date())} onChange={event => setDates(current => ({ ...current, endDate: event.target.value }))} disabled={Boolean(action) || isRunning(task)} /></label>{invalidDate && <span className="monitoring-validation">请选择不晚于今天、跨度不超过 366 天的日期。</span>}</div> : <p className="monitoring-range-note">{dates.startDate} — {dates.endDate}<span>仅使用所选周期内有依据的数据</span></p>}
+        {period === "custom" ? <div className="monitoring-custom-dates"><label>开始日期<input aria-label="开始日期" type="date" value={dates.startDate} max={dates.endDate || dateString(new Date())} onChange={event => setDates(current => ({ ...current, startDate: event.target.value }))} disabled={Boolean(action) || isRunning(task)} /></label><span>至</span><label>结束日期<input aria-label="结束日期" type="date" value={dates.endDate} min={dates.startDate} max={dateString(new Date())} onChange={event => setDates(current => ({ ...current, endDate: event.target.value }))} disabled={Boolean(action) || isRunning(task)} /></label>{invalidDate && <span className="monitoring-validation">请选择不晚于今天、跨度不超过 366 天的日期。</span>}</div> : <p className="monitoring-range-note">{dates.startDate} — {dates.endDate}</p>}
         {needsImport && <div className="monitoring-materials">
           <div className="monitoring-materials-heading"><div><strong>教师学习材料</strong><p>Excel／CSV 学习明细，可同时附上 PDF、Word 或 TXT 评语。</p></div>{teacher && <div className="monitoring-material-actions"><button type="button" onClick={downloadTemplate}>下载字段模板</button><label className="monitoring-upload"><Upload size={16} />{action === "upload" ? "正在读取材料…" : "上传学习材料"}<input type="file" multiple accept=".xlsx,.xls,.csv,.pdf,.docx,.txt" aria-label="上传学习材料" onChange={upload} disabled={Boolean(action) || isRunning(task)} /></label></div>}</div>
           <label className="monitoring-import-select">使用的材料批次<select aria-label="使用的材料批次" value={importId} onChange={event => { setImportId(event.target.value); if (preview && String(preview.id) !== event.target.value) setPreview(null); }} disabled={Boolean(action) || isRunning(task)}><option value="">选择已确认的教师材料</option>{imports.map(item => <option key={item.id} value={String(item.id)}>{item.fileName} · {item.status === "confirmed" ? "已确认" : "待核对"}</option>)}</select></label>
           {!teacher && !imports.length && <p className="monitoring-empty-inline">尚无可用的教师材料，请先使用平台学习记录进行分析。</p>}
           {preview && String(preview.id) === importId && <ImportPreview preview={preview} onConfirm={confirmImport} busy={Boolean(action)} />}
           {selectedImport && !importedStudentMatches && <p className="monitoring-validation">这份材料没有当前学生的记录，请切换学生或材料批次。</p>}
-          <p className="monitoring-material-note">先核对、再确认。上传材料会保留来源，平台课程进度不随导入改写。</p>
+          <p className="monitoring-material-note">导入不改写平台课程进度。</p>
         </div>}
       </form>}
-      {loading ? <div className="monitoring-loading" role="status"><LoaderCircle size={18} className="monitoring-spinner" />正在读取分析工作台…</div> : <AnalysisWorkspace task={task} selectedStudent={selectedStudent} dates={dates} source={source} pollError={pollError} onRefresh={() => task && view(task)} onRetry={retry} busy={Boolean(action)} onDownload={download} downloadId={downloadId} setPage={setPage} />}
+      {loading ? <div className="monitoring-loading" role="status"><LoaderCircle size={18} className="monitoring-spinner" />正在读取分析工作台…</div> : <AnalysisWorkspace task={task} selectedStudent={selectedStudent} dates={dates} source={source} pollError={pollError} onRefresh={() => task && view(task)} onRetry={retry} busy={Boolean(action)} onOpenReport={openReport} setPage={setPage} />}
     </section> : <section role="tabpanel" id="monitor-history-panel" aria-labelledby="monitor-history-tab">
-      {historyDetail && task ? <>
-        <button className="monitoring-back" onClick={() => setHistoryDetail(false)}><ArrowLeft size={16} />返回历史报告</button>
-        <AnalysisWorkspace task={task} pollError={pollError} onRefresh={() => view(task)} onRetry={retry} busy={Boolean(action)} onDownload={download} downloadId={downloadId} setPage={setPage} />
-      </> : <div className="monitoring-history">
-        <header><div><h2>已保存的分析文档</h2><p>每次分析独立保存，可回看当时的数据与建议。</p></div><span>{history.length} 份记录</span></header>
+      <div className="monitoring-history">
+        <header><div><h2>已保存的分析文档</h2></div><span>{history.length} 份记录</span></header>
         {loading && <p role="status">正在读取历史报告…</p>}
-        {!loading && !history.length && <div className="monitoring-history-empty"><FileText size={24} /><div><strong>还没有学情报告</strong><p>完成一次分析后，文档和生成时间会保存在这里。</p></div><button onClick={() => setTab("new")}>新建分析<ArrowRight size={15} /></button></div>}
+        {!loading && !history.length && <div className="monitoring-history-empty"><FileText size={24} /><div><strong>还没有学情报告</strong></div><button onClick={() => changeTab("new")}>新建分析<ArrowRight size={15} /></button></div>}
         <ul>{history.map(item => <li key={item.id}>
           <FileText size={20} className="monitoring-document-icon" />
           <div className="monitoring-history-title"><strong>{taskName(item)}</strong><span>{item.studentName} · {item.startDate} — {item.endDate}</span></div>
           <div className="monitoring-history-meta"><time>{formatDate(item.createdAt)}</time><span>{SOURCE_LABELS[item.source] || "数据来源待确认"}</span></div>
           <span className={`monitoring-status ${item.status}`}>{STATUS_LABELS[item.status] || "状态待确认"}</span>
-          <div className="monitoring-history-actions"><button onClick={() => view(item)} disabled={Boolean(action)}>{action === `view-${item.id}` ? "读取中…" : "查看"}</button><button onClick={() => download(item)} disabled={item.status !== "completed" || downloadId !== null}>{downloadId === item.id ? "下载中…" : "下载 Word"}</button></div>
+          <div className="monitoring-history-actions"><button onClick={() => openReport(item)}>查看</button><button onClick={() => download(item)} disabled={item.status !== "completed" || downloadId !== null}>{downloadId === item.id ? "下载中…" : "下载 Word"}</button></div>
         </li>)}</ul>
-      </div>}
+      </div>
     </section>}
   </main>;
+}
+
+function MonitoringReportDialog({ user, taskId, selection, setPage }) {
+  const [task, setTask] = useState(null), [loading, setLoading] = useState(true);
+  const [error, setError] = useState(""), [pollError, setPollError] = useState("");
+  const [reload, setReload] = useState(0), [busy, setBusy] = useState(false), [downloadId, setDownloadId] = useState(null);
+  const mounted = useRef(true), lock = useRef(false);
+  const dialog = useRef(null), reportBody = useRef(null), titleId = useId();
+  const closeReport = () => setPage("agents", { tab: selection?.tab || "new", preserveScroll: true });
+  useEffect(() => {
+    const element = dialog.current, trigger = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    const previousGutter = document.documentElement.style.scrollbarGutter;
+    element.showModal();
+    document.documentElement.style.scrollbarGutter = "stable";
+    document.body.style.overflow = "hidden";
+    if (reportBody.current) reportBody.current.scrollTop = 0;
+    return () => {
+      if (element.open) element.close();
+      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.scrollbarGutter = previousGutter;
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setError(""); setTask(null);
+    getMonitoringTask(taskId).then(data => {
+      if (!active) return;
+      if (!data?.id || String(data.id) !== String(taskId)) throw new Error("报告不存在或你没有查看权限。");
+      setTask(data); setPollError("");
+    }).catch(cause => { if (active) setError(cause.message || "报告暂时无法读取，请重试。"); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [taskId, user?.id, reload]);
+  useEffect(() => {
+    if (!isRunning(task)) return;
+    let active = true, timer;
+    const poll = async () => {
+      try {
+        const updated = await getMonitoringTask(task.id);
+        if (!active) return;
+        setTask(updated); setPollError("");
+        if (isRunning(updated)) timer = window.setTimeout(poll, 2000);
+      } catch (cause) {
+        if (!active) return;
+        setPollError(cause.message || "进度暂时无法读取，请重试。");
+        timer = window.setTimeout(poll, 5000);
+      }
+    };
+    timer = window.setTimeout(poll, 1200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [task?.id, task?.status]);
+  const retry = async () => {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try {
+      const updated = await retryMonitoringTask(task.id);
+      if (mounted.current) { setTask(updated); setPollError(""); }
+    } catch (cause) { if (mounted.current) setError(cause.message || "重试失败，请稍后再试。"); }
+    finally { if (mounted.current) { lock.current = false; setBusy(false); } }
+  };
+  const download = async item => {
+    if (lock.current) return;
+    lock.current = true; setDownloadId(item.id); setError("");
+    try { await saveMonitoringReport(item, () => mounted.current); }
+    catch (cause) { if (mounted.current) setError(cause.message || "Word 报告下载失败，请重试。"); }
+    finally { if (mounted.current) { lock.current = false; setDownloadId(null); } }
+  };
+  return <dialog ref={dialog} className="monitoring-page compact-record-dialog monitoring-report-dialog" aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); closeReport(); }} onClose={closeReport}
+    onKeyDown={event => {
+      if (event.key !== "Tab") return;
+      const controls = [...event.currentTarget.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden");
+      const first = controls[0], last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus({ preventScroll: true }); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus({ preventScroll: true }); }
+    }}
+    onClick={event => {
+      if (event.target !== event.currentTarget) return;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) closeReport();
+    }}>
+    <header className="compact-record-dialog-header monitoring-report-dialog-header"><div><h2 id={titleId}>完整学情报告</h2><p>{task ? `${task.studentName} · ${taskName(task)} · ${task.startDate} — ${task.endDate}` : "查看本次分析的完整结果"}</p></div><button className="compact-record-dialog-close" type="button" aria-label="关闭完整报告" onClick={closeReport} autoFocus><X size={20} aria-hidden="true" /></button></header>
+    <div ref={reportBody} className="compact-record-dialog-body monitoring-report-dialog-body" role="region" aria-label="完整报告内容" tabIndex={0}>
+    {error && <div className="monitoring-error" role="alert"><XCircle size={17} /><span>{error}</span><button type="button" onClick={() => setReload(value => value + 1)} disabled={busy}>重新加载报告</button></div>}
+    {loading ? <div className="monitoring-loading" role="status"><LoaderCircle size={18} className="monitoring-spinner" />正在读取报告…</div> : task && <AnalysisWorkspace task={task} fullReport pollError={pollError} onRefresh={() => setReload(value => value + 1)} onRetry={retry} busy={busy} onDownload={download} downloadId={downloadId} setPage={setPage} />}
+    </div>
+    <footer className="compact-record-dialog-footer"><button type="button" onClick={closeReport}>关闭</button></footer>
+  </dialog>;
 }
 
 function ImportPreview({ preview, onConfirm, busy }) {
@@ -279,38 +382,57 @@ function ImportPreview({ preview, onConfirm, busy }) {
   </section>;
 }
 
-function AnalysisWorkspace({ task, selectedStudent, dates, source, pollError, onRefresh, onRetry, busy, onDownload, downloadId, setPage }) {
+function AnalysisWorkspace({ task, selectedStudent, dates, source, pollError, onRefresh, onRetry, busy, onDownload, downloadId, onOpenReport, fullReport = false, setPage }) {
   const steps = STEP_DEFAULTS.map(step => ({ ...step, ...(task?.steps?.find(item => item.id === step.id) || {}), status: task?.steps?.find(item => item.id === step.id)?.status || "pending" }));
   const completedSteps = steps.filter(step => step.status === "completed").length;
   const activeStep = steps.find(step => step.status === "running");
-  return <div className="monitoring-workspace">
+  return <div className={`monitoring-workspace${task?.status === "completed" ? fullReport ? " is-report-complete" : " is-preview" : ""}`}>
     <aside className="monitoring-process" aria-label="多智能体分析流程">
-      <header><h2>分析流程</h2><span>{task ? `${completedSteps} / ${steps.length} 已完成` : "四步协作，一份报告"}</span></header>
+      <header><h2>多智能体分析流程</h2><span>{task ? `${completedSteps} / ${steps.length} 已完成` : "等待开始"}</span></header>
       <ol>{steps.map((step, index) => <li key={step.id} className={step.status} aria-current={step.status === "running" ? "step" : undefined}>
         <span className="monitoring-step-mark">{step.status === "completed" ? <Check size={15} /> : step.status === "running" ? <LoaderCircle size={16} className="monitoring-spinner" /> : step.status === "failed" ? <XCircle size={16} /> : <span>{index + 1}</span>}</span>
-        <div><h3><span className="monitoring-step-full">{step.title}</span><span className="monitoring-step-compact">{{ collection: "数据整理", diagnosis: "学情诊断", planning: "学习规划", report: "报告核验" }[step.id] || step.title}</span></h3><p>{step.summary || step.detail}</p><span className="monitoring-step-state">{{ pending: "等待开始", running: "正在执行", completed: "已完成", failed: "需要重试" }[step.status]}</span>{step.content && <details><summary>查看步骤依据<ChevronDown size={13} /></summary><p className="monitoring-step-content">{step.content}</p></details>}</div>
+        <div><h3><span className="monitoring-step-full">{step.title}</span><span className="monitoring-step-compact">{{ collection: "数据整理", diagnosis: "学情诊断", planning: "学习规划", report: "报告核验" }[step.id] || step.title}</span></h3>{step.summary && <p>{step.summary}</p>}<span className="monitoring-step-state">{{ pending: "等待开始", running: "正在执行", completed: "已完成", failed: "需要重试" }[step.status]}</span>{step.content && <details><summary>查看步骤依据<ChevronDown size={13} /></summary><p className="monitoring-step-content">{step.content}</p></details>}</div>
       </li>)}</ol>
-      <p className="monitoring-process-footnote">统计来自学习记录；分析结论保留依据。</p>
     </aside>
     <section className="monitoring-output" aria-label="学情分析结果" aria-busy={isRunning(task)}>
       {!task ? <div className="monitoring-ready">
-        <div className="monitoring-ready-title"><FileText size={21} /><h2>准备生成你的学情报告</h2></div>
-        <p>确认分析范围后，系统会连续完成数据核对、课程诊断与学习建议。</p>
+        <div className="monitoring-ready-title"><FileText size={21} /><h2>待开始分析</h2></div>
         <dl><div><dt>分析对象</dt><dd>{selectedStudent?.name || "请选择学生"}</dd></div><div><dt>统计周期</dt><dd>{dates?.startDate} — {dates?.endDate}</dd></div><div><dt>数据来源</dt><dd>{SOURCE_LABELS[source]}</dd></div></dl>
-        <div className="monitoring-report-outline"><h3>报告内容</h3><ul><li><span>学习投入</span><p>有记录的学习天数与活跃时长</p></li><li><span>课程进展</span><p>完成情况、测验表现与待巩固知识</p></li><li><span>下一步行动</span><p>推荐复习课时、学习资源和安排</p></li></ul></div>
       </div> : <>
-        <header className="monitoring-output-heading"><div><span className="monitoring-kicker">{taskName(task)} · {task.studentName}</span><h2>{task.status === "completed" ? "学习分析报告" : task.status === "failed" ? "本次分析尚未完成" : "正在分析学习情况"}</h2><p>{task.startDate} — {task.endDate}<span> · {SOURCE_LABELS[task.source]}</span></p>{task.model && <p className="monitoring-task-model">本次模型：{modelDisplayName(task.model)} · 重试沿用本次模型与数据</p>}</div><span className={`monitoring-status ${task.status}`}>{STATUS_LABELS[task.status]}</span></header>
+        <header className="monitoring-output-heading"><div><span className="monitoring-kicker">{taskName(task)} · {task.studentName}</span><h2>{task.status === "completed" ? "学习分析报告" : task.status === "failed" ? "本次分析尚未完成" : "正在分析学习情况"}</h2><p>{task.startDate} — {task.endDate}<span> · {SOURCE_LABELS[task.source]}</span></p>{task.model && (fullReport || isRunning(task)) && <p className="monitoring-task-model">本次模型：{modelDisplayName(task.model)} · 重试沿用本次模型与数据</p>}</div><div className="monitoring-result-actions"><span className={`monitoring-status ${task.status}`}>{STATUS_LABELS[task.status]}</span>{fullReport && task.status === "completed" && task.report && onDownload && <button className="monitoring-download" onClick={() => onDownload(task)} disabled={downloadId !== null}><ArrowDownToLine size={16} />{downloadId === task.id ? "正在下载…" : "下载 Word 报告"}</button>}</div></header>
         {pollError && <div className="monitoring-error" role="alert"><span>{pollError}</span><button type="button" onClick={onRefresh} disabled={busy}>重新读取进度</button></div>}
         {isRunning(task) && <div className="monitoring-running" role="status"><LoaderCircle size={21} className="monitoring-spinner" /><div><strong>{activeStep?.title || "分析任务已保存"}</strong><p>{activeStep?.summary || "正在整理本次分析的学习数据。"}</p><span>可以切换页面，返回后继续查看。报告会自动保存。</span></div></div>}
         {task.status === "failed" && <div className="monitoring-task-error" role="alert"><XCircle size={22} /><div><strong>已保存完成的步骤和数据</strong><p>{task.error || "分析未能完成，请稍后重试。"}</p><button onClick={onRetry} disabled={busy}><RefreshCw size={15} />{busy ? "正在重试…" : "重试分析"}</button></div></div>}
-        {task.status === "completed" && task.report && <ReportView task={task} onDownload={onDownload} downloadId={downloadId} setPage={setPage} />}
-        {task.status === "completed" && !task.report && <p className="monitoring-empty-inline">报告内容暂未返回，请重新读取本次分析。</p>}
+        {task.status === "completed" && task.report && (fullReport ? <ReportView task={task} setPage={setPage} /> : <ReportPreview task={task} onOpen={onOpenReport} setPage={setPage} />)}
+        {task.status === "completed" && !task.report && <div className="monitoring-empty-inline">报告内容暂未返回。<button type="button" onClick={onRefresh} disabled={busy}>重新读取报告</button></div>}
       </>}
     </section>
+    {fullReport && task?.status === "completed" && <details className="monitoring-generation-record"><summary>查看报告生成过程<ChevronDown size={14} aria-hidden="true" /></summary><ol>{steps.map(step => <li key={step.id}><strong>{step.title}</strong><AnalysisText text={step.content || step.summary || "已完成"} /></li>)}</ol></details>}
   </div>;
 }
 
-function ReportView({ task, onDownload, downloadId, setPage }) {
+function ReportPreview({ task, onOpen, setPage }) {
+  const report = task.report, metrics = report.metrics || {};
+  const courses = report.courses || [], topics = report.weakTopics || [];
+  const accuracy = reportQuality(report).dimensions.find(item => item.key === "questionAccuracy")?.value;
+  const items = [
+    { label: "有效测验", value: metrics.assessmentCount, unit: "次" },
+    { label: "测验均分", value: metrics.averageScore, unit: "分" },
+    { label: "答题正确率", value: accuracy, unit: "%" },
+    { label: "待巩固内容", value: topics.length, unit: "项" }
+  ];
+  return <section className="monitoring-report-preview" aria-label="学习报告预览">
+    {(report.diagnosis || report.summary) && <div className="monitoring-preview-core"><h3>学习诊断</h3><p className="monitoring-preview-conclusion">{report.diagnosis || report.summary}</p></div>}
+    <dl className="monitoring-metrics">{items.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{number(item.value)}{numeric(item.value) && <small>{item.unit}</small>}</dd></div>)}</dl>
+    <div className="monitoring-preview-columns">
+      <section aria-label="课程进度预览"><header><h3>课程进度</h3><span>共 {courses.length} 门 · 预览 {Math.min(2, courses.length)} 门</span></header><ul>{courses.slice(0, 2).map((course, index) => <li key={course.id ?? index}><div>{numeric(course.id) ? <button type="button" title={course.title} onClick={() => setPage("course", { courseId: course.id })}>{course.title}</button> : <strong>{course.title}</strong>}<span>{numeric(course.progressPercent) ? `${number(course.progressPercent)}%` : "—"}</span></div><div className="monitoring-course-bar"><span style={{ width: `${numeric(course.progressPercent) ? Math.max(0, Math.min(100, Number(course.progressPercent))) : 0}%` }} /></div></li>)}</ul>{!courses.length && <p className="monitoring-empty-inline">暂无课程进度记录。</p>}</section>
+      <section aria-label="待巩固内容预览"><header><h3>待巩固内容</h3><span>共 {topics.length} 项 · 预览 {Math.min(2, topics.length)} 项</span></header><ul>{topics.slice(0, 2).map((topic, index) => <li key={index}><div><strong title={topic.title}>{topic.title}</strong><span>{numeric(topic.accuracy) ? `${number(topic.accuracy)}%` : "—"}</span></div><p>{numeric(topic.assessmentCount) ? `${number(topic.assessmentCount)} 次上传测验均分` : numeric(topic.questionCount) ? `${number(topic.questionCount)} 题作答记录` : "依据本次测验记录"}</p></li>)}</ul>{!topics.length && <p className="monitoring-empty-inline">暂无足够测验依据。</p>}</section>
+    </div>
+    <footer className="monitoring-preview-footer"><span><FileText size={16} aria-hidden="true" />{task.downloadUrl ? "Word 报告已生成" : "查看图文报告与文档"}</span><a href={`/agents?report=${encodeURIComponent(task.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onOpen(task); }}>查看完整报告<ArrowUpRight size={16} aria-hidden="true" /></a></footer>
+  </section>;
+}
+
+function ReportView({ task, setPage }) {
   const report = task.report, metrics = report.metrics || {};
   const metricItems = [
     { label: "纳入分析的课程", value: metrics.courseCount, unit: "门" },
@@ -319,19 +441,19 @@ function ReportView({ task, onDownload, downloadId, setPage }) {
     { label: "测验平均成绩", value: metrics.averageScore, unit: "分" }
   ];
   return <div className="monitoring-report">
-    <div className="monitoring-report-intro"><p>{report.summary || "本次学习数据已整理完成。"}</p><button className="monitoring-download" onClick={() => onDownload(task)} disabled={downloadId !== null}><ArrowDownToLine size={16} />{downloadId === task.id ? "正在下载…" : "下载 Word 报告"}</button></div>
-    <dl className="monitoring-metrics">{metricItems.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{number(item.value)}{numeric(item.value) && <small>{item.unit}</small>}</dd></div>)}</dl>
-    <div className="monitoring-charts"><TrendChart data={report.trend || []} /><CompletionChart data={report.completion || []} /></div>
-    <CourseProgress courses={report.courses || []} setPage={setPage} />
+    <section className="monitoring-report-section monitoring-performance-trends" aria-label="学习与测验趋势"><TrendChart data={report.trend || []} field="minutes" /><TrendChart data={report.trend || []} field="score" /></section>
+    <MonitoringLearningQuality report={report} />
+    <div className="monitoring-report-intro"><div><h3>分析结论</h3><AnalysisText text={report.conclusion || report.summary} /></div></div>
     <section className="monitoring-report-section"><header><h3>待巩固内容</h3><span>依据已提交的测验记录</span></header>{report.weakTopics?.length ? <ul className="monitoring-weak-list">{report.weakTopics.map((topic, index) => <li key={`${topic.title}-${index}`}><div><strong>{topic.title}</strong><p>{topic.reason || "结合近期作答，建议再次练习并核对讲义。"}</p></div><div className="monitoring-weak-score"><strong>{numeric(topic.accuracy) ? `${number(topic.accuracy)}%` : "—"}</strong><span>{numeric(topic.assessmentCount) ? `${number(topic.assessmentCount)} 次上传测验` : numeric(topic.questionCount) ? `${number(topic.questionCount)} 题记录` : "题数暂未记录"}</span></div></li>)}</ul> : <p className="monitoring-empty-inline">当前没有足够的测验依据标记薄弱知识点，未测验不等于薄弱。</p>}</section>
-    <section className="monitoring-report-section"><header><h3>下一步学习建议</h3><span>结合本次学习与测验表现</span></header>{report.recommendations?.length ? <ol className="monitoring-recommendations">{report.recommendations.map((item, index) => <li key={`${item.title}-${index}`}><span className="monitoring-recommendation-number">{index + 1}</span><div><strong>{item.title}</strong><p>{item.reason}</p></div>{numeric(item.courseId) && <button onClick={() => setPage(item.lessonId ? "learn" : "course", { courseId: item.courseId, ...(item.lessonId ? { lessonId: item.lessonId } : {}) })}>去学习<ArrowRight size={14} /></button>}</li>)}</ol> : <p className="monitoring-empty-inline">本次没有返回具体课程建议，可结合报告继续整理学习目标。</p>}</section>
-    <section className="monitoring-report-text" aria-label="报告文字分析">{[["课程诊断", report.diagnosis], ["学习安排", report.plan], ["分析结论", report.conclusion]].filter(([, text]) => text).map(([title, text]) => <details key={title}><summary>{title}<ChevronDown size={15} /></summary><div>{String(text).split(/\n\s*\n/).filter(Boolean).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div></details>)}</section>
+    <details className="monitoring-course-support"><summary>课程进度与学习记录（{metrics.courseCount ?? "—"} 门课程）<ChevronDown size={15} aria-hidden="true" /></summary><dl className="monitoring-metrics">{metricItems.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{number(item.value)}{numeric(item.value) && <small>{item.unit}</small>}</dd></div>)}</dl><CompletionChart data={report.completion || []} /><CourseProgress courses={report.courses || []} setPage={setPage} /></details>
     {report.dataNotes?.length > 0 && <details className="monitoring-data-notes"><summary>数据来源与统计说明<ChevronDown size={15} /></summary><ul>{report.dataNotes.map((note, index) => <li key={index}>{note}</li>)}</ul></details>}
+    <section className="monitoring-learning-plan" aria-label="学习安排"><h3>学习安排</h3>{report.plan ? <AnalysisText text={report.plan} /> : <p className="monitoring-empty-inline">本次暂无具体学习安排。</p>}</section>
+    <section className="monitoring-report-section monitoring-next-learning" aria-label="下一步学习建议"><header><h3>下一步学习建议</h3><span>结合本次学习与测验表现</span></header>{report.recommendations?.length ? <ol className="monitoring-recommendations">{report.recommendations.map((item, index) => <li key={`${item.title}-${index}`}><span className="monitoring-recommendation-number">{index + 1}</span><div><strong>{item.title}</strong><p>{item.reason}</p></div>{numeric(item.courseId) && <button onClick={() => setPage(item.lessonId ? "learn" : "course", { courseId: item.courseId, ...(item.lessonId ? { lessonId: item.lessonId } : {}) })}>去学习<ArrowRight size={14} /></button>}</li>)}</ol> : <p className="monitoring-empty-inline">本次没有返回具体课程建议，可结合报告继续整理学习目标。</p>}</section>
   </div>;
 }
 
-function TrendChart({ data }) {
-  const [preferred, setPreferred] = useState("minutes"), [hovered, setHovered] = useState(null);
+function TrendChart({ data, field }) {
+  const [hovered, setHovered] = useState(null);
   const [width, setWidth] = useState(640), container = useRef(null);
   useEffect(() => {
     const element = container.current;
@@ -342,15 +464,13 @@ function TrendChart({ data }) {
     const observer = new ResizeObserver(measure); observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const hasMinutes = data.some(row => numeric(row.minutes)), hasScores = data.some(row => numeric(row.score));
-  const field = preferred === "minutes" && hasMinutes || !hasScores ? "minutes" : "score";
   const unit = field === "minutes" ? "分钟" : "分";
   const points = data.filter(row => row.date && Number.isFinite(Date.parse(row.date))).map(row => ({ ...row, value: numeric(row[field]) ? Number(row[field]) : null })).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const values = points.filter(row => row.value !== null);
   const maximum = Math.max(...values.map(row => row.value), 0);
   const rawStep = maximum > 0 ? maximum / 4 : 1, magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
   const step = [1, 2, 5, 10].find(value => value * magnitude >= rawStep) * magnitude;
-  const top = Math.max(step * 4, field === "score" && maximum > 0 ? 100 : 0);
+  const top = field === "score" ? 100 : step * 4;
   const w = width, h = 204, left = 48, right = 20, upper = 20, bottom = 40;
   const plotW = w - left - right, plotH = h - upper - bottom;
   const times = points.map(row => Date.parse(row.date)), first = Math.min(...times), last = Math.max(...times);
@@ -362,8 +482,8 @@ function TrendChart({ data }) {
   const labelIndexes = [...new Set(Array.from({ length: labelCount }, (_, index) => Math.round(index * (points.length - 1) / Math.max(1, labelCount - 1))))];
   const picked = hovered !== null ? points[hovered] : null;
   const tooltipX = hovered !== null ? Math.min(w - 174, Math.max(left, x(hovered) - 74)) : left;
-  return <section ref={container} className="monitoring-chart monitoring-trend" aria-label="学习变化趋势">
-    <header><div><h3>{field === "minutes" ? "学习活跃时长" : "测验成绩趋势"}</h3><span>{field === "minutes" ? "按日记录，单位：分钟" : "按日记录，单位：分"}</span></div>{hasMinutes && hasScores && <div className="monitoring-chart-switch" aria-label="趋势指标"><button aria-pressed={field === "minutes"} onClick={() => { setPreferred("minutes"); setHovered(null); }}>时长</button><button aria-pressed={field === "score"} onClick={() => { setPreferred("score"); setHovered(null); }}>成绩</button></div>}</header>
+  return <section ref={container} className="monitoring-chart monitoring-trend" aria-label={field === "minutes" ? "学习时长趋势" : "测验成绩趋势"}>
+    <header><div><h3>{field === "minutes" ? "学习时长趋势" : "测验成绩趋势"}</h3><span>{field === "minutes" ? "按日记录，单位：分钟" : "按日记录，单位：分（0–100）"}</span></div></header>
     {values.length ? <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${field === "minutes" ? "每日学习分钟" : "每日测验成绩"}折线图`}>
       {[0, 1, 2, 3, 4].map(index => { const value = top / 4 * index; return <g key={index}><line x1={left} x2={w - right} y1={y(value)} y2={y(value)} className="monitoring-chart-grid" /><text x={left - 10} y={y(value) + 4} textAnchor="end">{number(value)}</text></g>; })}
       <path d={path} className="monitoring-chart-line" />

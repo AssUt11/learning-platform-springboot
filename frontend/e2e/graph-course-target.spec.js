@@ -101,6 +101,111 @@ test("全屏画布可点击知识点并显示多个关联课时", async ({ page 
   await expect(page.getByRole("list", { name: "包含当前知识点的课程" })).toBeInViewport();
 });
 
+test("画布工具改变实际图谱尺寸，列表只保留可操作的全屏入口", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page, []);
+  const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  const tools = graph.getByRole("group", { name: "画布操作" });
+  await expect.poll(() => graphNode(page).evaluate(element => element.getAnimations().length)).toBe(0);
+  const width = () => graphNode(page).evaluate(element => element.getBoundingClientRect().width);
+  const originalWidth = await width();
+  await tools.getByRole("button", { name: "缩小", exact: true }).click();
+  await tools.getByRole("button", { name: "缩小", exact: true }).click();
+  await expect.poll(width).toBeCloseTo(originalWidth * .8, 0);
+  await expect(tools.locator(".graph-zoom-value")).toHaveText("80%");
+  await tools.getByRole("button", { name: "重置视图", exact: true }).click();
+  await expect.poll(width).toBeCloseTo(originalWidth, 0);
+  await tools.getByRole("button", { name: "放大", exact: true }).click();
+  await expect.poll(width).toBeCloseTo(originalWidth * 1.1, 0);
+
+  const fullscreen = tools.getByRole("button", { name: "切换全屏", exact: true });
+  const checkFullscreenLayout = async () => {
+    await expect(fullscreen).toHaveAttribute("aria-pressed", "true");
+    const toolbar = await graph.locator(".knowledge-plot-toolbar").boundingBox();
+    const canvas = await graph.locator(".graph-canvas").boundingBox();
+    const footer = await graph.locator(".neo4j-plot-footer").boundingBox();
+    expect(canvas.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1);
+    expect(footer.y).toBeGreaterThanOrEqual(canvas.y + canvas.height - 1);
+    await expect(fullscreen).toBeInViewport();
+  };
+  if (await page.evaluate(() => document.fullscreenEnabled)) {
+    await fullscreen.click();
+    await checkFullscreenLayout();
+    await graph.screenshot({ path: testInfo.outputPath("graph-fullscreen.png"), animations: "disabled" });
+    await fullscreen.click();
+    await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+  }
+
+  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await expect(graph.getByRole("list", { name: "当前图谱节点", exact: true })).toBeVisible();
+  await expect(tools.getByRole("button")).toHaveCount(1);
+  await expect(fullscreen).toHaveText("全屏查看");
+  await expect(tools.locator(".graph-zoom-value")).toHaveCount(0);
+  const hierarchy = graph.locator(".knowledge-hierarchy");
+  const rootNode = hierarchy.locator(".kind-root .knowledge-hierarchy-node");
+  const compactRootWidth = (await rootNode.boundingBox()).width;
+  await graph.screenshot({ path: testInfo.outputPath("list-tools.png"), animations: "disabled" });
+  if (await page.evaluate(() => document.fullscreenEnabled)) {
+    await fullscreen.click();
+    await checkFullscreenLayout();
+    await expect(fullscreen).toHaveText("退出全屏");
+    await expect.poll(async () => (await rootNode.boundingBox()).width).toBeGreaterThan(compactRootWidth * 1.3);
+    const frame = await hierarchy.boundingBox();
+    const columns = await hierarchy.locator(".knowledge-hierarchy-columns").boundingBox();
+    expect(Math.abs(columns.x + columns.width / 2 - frame.x - frame.width / 2)).toBeLessThan(2);
+    expect(columns.x).toBeGreaterThanOrEqual(frame.x);
+    expect(columns.x + columns.width).toBeLessThanOrEqual(frame.x + frame.width);
+    await expect(hierarchy.locator(".knowledge-hierarchy-edge").first()).toHaveAttribute("d", / C /);
+    await graph.screenshot({ path: testInfo.outputPath("list-fullscreen.png"), animations: "disabled" });
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+    await expect(fullscreen).toHaveText("全屏查看");
+  }
+});
+
+test("知识小类向右连接真实课程，点击课程进入关联课时", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const queries = await setup(page, [target(), target(21, 303), target(22, 401, "概率论进阶")]);
+  const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  const list = graph.getByRole("list", { name: "当前图谱节点", exact: true });
+  const knowledge = list.getByRole("button", { name: new RegExp(`^${topic}，`) });
+  await knowledge.click();
+  const courses = list.locator('[data-hierarchy-column^="courses:"]');
+  await expect(courses.getByRole("button")).toHaveCount(2);
+  await expect(page).toHaveURL(graphUrl());
+  const source = await knowledge.getAttribute("data-graph-list-node");
+  await expect.poll(() => list.locator(".knowledge-hierarchy-edge.is-course").evaluateAll((edges, source) => edges.filter(edge => edge.dataset.source === source).length, source)).toBe(2);
+  await expect(list.getByRole("button", { name: /^全部大类，/ })).toBeInViewport();
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const frame = await list.boundingBox(), last = await courses.getByRole("button").last().boundingBox();
+      return last.x + last.width <= frame.x + frame.width;
+    }).toBe(true);
+    await expect(list.getByRole("button", { name: /^全部大类，/ })).toBeInViewport();
+    await expect(list.locator('[data-hierarchy-column="categories"]').getByRole("button")).toBeInViewport();
+    await graph.screenshot({ path: testInfo.outputPath(`knowledge-course-branches-${width}.png`), animations: "disabled" });
+  }
+  expect(queries).toEqual([{ category: scope[0], direction: scope[1], title: topic }]);
+  await courses.getByRole("button", { name: /^概率论进阶，/ }).click();
+  await expect(page).toHaveURL(/\/learn\/22\/401$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
+});
+
+test("知识小类没有已发布课程时保留分类并可查看方向课程", async ({ page }) => {
+  await setup(page, []);
+  const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  const list = graph.getByRole("list", { name: "当前图谱节点", exact: true });
+  await list.getByRole("button", { name: new RegExp(`^${topic}，`) }).click();
+  const courses = list.locator('[data-hierarchy-column^="courses:"]');
+  await expect(courses.getByRole("status")).toContainText("还没有关联到已发布的课程");
+  await expect(list.getByRole("button", { name: /^全部大类，/ })).toBeVisible();
+  await courses.getByRole("button", { name: "查看方向课程", exact: true }).click();
+  await expect(page).toHaveURL(/\/catalog/);
+});
+
 test("从课程进入图谱时，可直接定位该课程的唯一关联课时", async ({ page }) => {
   await setup(page, [target(), target(22, 401, "概率论进阶")], { selection: { courseId: 22 } });
   await graphNode(page).press("Enter");

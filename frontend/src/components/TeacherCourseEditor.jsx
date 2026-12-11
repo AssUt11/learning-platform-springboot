@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useWorkspaceFeedback } from "./WorkspaceUI";
 import CoursewareAssetPanel from "./CoursewareAssetPanel";
 import {
   createCourseChapter,
@@ -19,10 +20,10 @@ const TYPES = { article: "图文讲义", video: "视频", document: "文档 / PP
 
 /** 目录编排复用已有教师接口，发布仍需管理员审核。 */
 export default function TeacherCourseEditor({ course, onChanged, onClose }) {
+  const { confirm, feedback, toast } = useWorkspaceFeedback();
   const [outline, setOutline] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadVersion, setLoadVersion] = useState(0);
   const mounted = useRef(true);
@@ -55,11 +56,10 @@ export default function TeacherCourseEditor({ course, onChanged, onClose }) {
     if (busy) return false;
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       await action();
       if (!mounted.current) return true;
-      setNotice("已保存，课程变更等待管理员审核；审核通过后向学生开放。");
+      toast("已保存，课程变更等待管理员审核。");
       setLoadVersion((value) => value + 1);
       onChanged?.();
       return true;
@@ -98,11 +98,6 @@ export default function TeacherCourseEditor({ course, onChanged, onClose }) {
           </button>
         </p>
       )}
-      {notice && (
-        <p className="inline-success-state" role="status">
-          {notice}
-        </p>
-      )}
       {loading && <p role="status">正在加载课程目录…</p>}
       <fieldset disabled={busy || loading}>
         {(outline?.chapters || []).map((chapter, index, chapters) => (
@@ -135,8 +130,8 @@ export default function TeacherCourseEditor({ course, onChanged, onClose }) {
                 章节下移
               </button>
               <button
-                onClick={() => {
-                  if (window.confirm("停用此章节及其课时？历史学习记录会保留。"))
+                onClick={async () => {
+                  if (await confirm({ title: "停用章节", message: `确认停用《${chapter.title}》及其课时？历史学习记录会保留。`, confirmLabel: "确认停用", danger: true }))
                     mutate(() => deleteCourseChapter(chapter.id));
                 }}
               >
@@ -174,8 +169,8 @@ export default function TeacherCourseEditor({ course, onChanged, onClose }) {
                     课时下移
                   </button>
                   <button
-                    onClick={() => {
-                      if (window.confirm("停用此课时？历史学习记录会保留。"))
+                    onClick={async () => {
+                      if (await confirm({ title: "停用课时", message: `确认停用《${lesson.title}》？历史学习记录会保留。`, confirmLabel: "确认停用", danger: true }))
                         mutate(() => deleteCourseLesson(lesson.id));
                     }}
                   >
@@ -213,8 +208,8 @@ export default function TeacherCourseEditor({ course, onChanged, onClose }) {
                       }
                     />
                     <button
-                      onClick={() => {
-                        if (window.confirm("移除此资料？"))
+                      onClick={async () => {
+                        if (await confirm({ title: "移除资料", message: `确认移除“${asset.fileName || "此资料"}”？`, confirmLabel: "确认移除", danger: true }))
                           mutate(() => deleteLessonAsset(lesson.id, asset.id));
                       }}
                     >
@@ -242,6 +237,7 @@ export default function TeacherCourseEditor({ course, onChanged, onClose }) {
           onSave={(title) => mutate(() => createCourseChapter(course.id, { title }))}
         />
       </fieldset>
+      {feedback}
     </section>
   );
 }

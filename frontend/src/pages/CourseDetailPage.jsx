@@ -533,7 +533,6 @@ export default function CourseDetailPage({
             <section className="course-learning-player" id="course-player" aria-label="课程学习区">
               <header>
                 <div>
-                  <span>NOW LEARNING</span>
                   <h2>{learningPlayer.lesson?.title || "课程导学"}</h2>
                 </div>
                 <button type="button" onClick={closeLearning}>
@@ -545,7 +544,6 @@ export default function CourseDetailPage({
                   <RefreshCcw size={46} />
                   <div>
                     <strong>正在加载当前课时视频</strong>
-                    <p>切换课时后不会继续显示上一课时内容。</p>
                   </div>
                 </div>
               ) : activeLessonType === "video" &&
@@ -569,7 +567,6 @@ export default function CourseDetailPage({
                           ? "课时视频加载失败"
                           : "本课时暂无视频"}
                     </strong>
-                    <p>每个课时只读取自己绑定的视频，不会重复播放其他课时的视频。</p>
                     {learningPlayer.status === "error" && (
                       <button type="button" onClick={() => openLearning(learningPlayer.lesson)}>
                         重新加载
@@ -785,7 +782,6 @@ export default function CourseDetailPage({
                   <div className="community-empty">
                     <MessageCircle size={28} />
                     <strong>还没有课程问题</strong>
-                    <p>成为第一个提出高质量问题的学习者。</p>
                   </div>
                 )}
               </div>
@@ -796,7 +792,6 @@ export default function CourseDetailPage({
             <section className="community-panel">
               <div className="course-section-heading">
                 <div>
-                  <span className="studio-kicker">PRIVATE NOTES</span>
                   <h2>我的课程笔记</h2>
                 </div>
                 <span>仅自己可见</span>
@@ -851,7 +846,6 @@ export default function CourseDetailPage({
                   <div className="community-empty">
                     <NotebookPen size={28} />
                     <strong>开始记录第一条笔记</strong>
-                    <p>笔记会与你的账号绑定，在下次学习时继续使用。</p>
                   </div>
                 )}
               </div>
@@ -862,7 +856,6 @@ export default function CourseDetailPage({
             <section className="community-panel">
               <div className="course-section-heading">
                 <div>
-                  <span className="studio-kicker">COURSE REVIEWS</span>
                   <h2>课程评价</h2>
                 </div>
                 <span>{community.reviewSummary?.reviewCount || 0} 位学习者参与</span>

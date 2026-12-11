@@ -61,7 +61,7 @@ for (const status of [401, 200]) {
     await page.getByRole("button", { name: "登录系统", exact: true }).click();
     await expect(navigation(page)).toBeVisible();
     await navigation(page).getByRole("button", { name: "我的学习", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "学习进度与个人记录" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "我的学习" })).toBeVisible();
     await expect(page).toHaveURL(/\/learning$/);
   });
 }
@@ -151,12 +151,12 @@ for (const animationFailure of ["throws", "stalled"]) {
     await page.goto("/home");
     await navigation(page).getByRole("button", { name: "我的学习", exact: true }).click();
     await expect(page).toHaveURL(/\/learning$/);
-    await expect(page.getByRole("heading", { name: "学习进度与个人记录" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "我的学习" })).toBeVisible();
     await navigation(page).getByRole("button", { name: "学情监测", exact: true }).click();
     await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/learning$/);
-    await expect(page.getByRole("heading", { name: "学习进度与个人记录" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "我的学习" })).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/\/agents$/);
     await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
