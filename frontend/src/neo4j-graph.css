@@ -338,8 +338,11 @@
 .neo4j-plot-footer .graph-zoom-value { background: var(--color-section); }
 .neo4j-plot-footer .graph-legend .neo4j-stage-line { width: 16px; height: 0; border-top: 1px dashed var(--color-accent); }
 
-.neo4j-graph-plot:fullscreen { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.neo4j-graph-plot:fullscreen .graph-canvas { grid-row: 1; height: 100%; }
+.neo4j-plot-footer .graph-tools button:disabled { opacity: .45; cursor: default; }
+.neo4j-plot-footer .graph-tools .graph-fullscreen-button { display: inline-flex; gap: 6px; flex: 0 0 auto; width: auto; padding: 0 10px; border-radius: var(--radius-control); font-size: 13px; }
+.neo4j-graph-plot:fullscreen { display: flex; flex-direction: column; }
+.neo4j-graph-plot:fullscreen .graph-canvas { flex: 1; min-height: 0; }
+.neo4j-graph-plot:fullscreen :is(.knowledge-plot-toolbar, .neo4j-plot-footer) { flex-shrink: 0; }
 
 .neo4j-graph-page .node-detail {
   grid-area: detail;

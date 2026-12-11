@@ -5,7 +5,7 @@ const questions = [
   { stem: "索引用于改善哪项性能？", options: ["图片渲染", "数据查找", "语音播放", "文本排版"], answer: 1, explanation: "索引可以减少查找扫描。", reference: "索引用于改善数据查找。" }
 ];
 
-async function setup(page, { complete = false, pendingVideos = 0, failLoad = false, temporaryVideo = false, generateDelay = 0, batch = false } = {}) {
+async function setup(page, { complete = false, pendingVideos = 0, failLoad = false, temporaryVideo = false, generateDelay = 0, batch = false, open = true } = {}) {
   const state = { complete, pendingVideos, failLoad, quiz: null, quizzes: {}, scopeKey: "normal:", best: {}, generated: [], submitted: [], videoSaves: [], activeQuestions: questions, bodies: [], generation: null, finish: false, failBatch: false, retries: 0 };
   const stages = ["基础", "巩固", "进阶"];
   const publicQuiz = () => state.quiz && { ...state.quiz, questions: state.activeQuestions.map(q => state.quiz.submitted ? q : { stem: q.stem, options: q.options }), ...(batch ? { personalization: state.generation?.personalization } : {}) };
@@ -95,13 +95,45 @@ async function setup(page, { complete = false, pendingVideos = 0, failLoad = fal
     return route.fulfill({ json: { code: 200, data } });
   });
   await page.goto("/learn/12/35");
+  if (open) await page.getByRole("button", { name: "打开测试", exact: true }).click();
   return state;
 }
 
-const panel = page => page.getByRole("region", { name: "整课测试", exact: true });
+const panel = page => page.getByRole("region", { name: "AI 课程测试", exact: true });
+
+test("测试弹窗不撑高课程页，关闭保留答案并可从快捷导航重新打开", async ({ page }) => {
+  const state = await setup(page, { open: false });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dialog = page.getByRole("dialog", { name: "AI 课程测试", exact: true });
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".practice-launcher")).toHaveCount(2);
+  const trigger = page.getByRole("button", { name: "打开测试", exact: true });
+  await trigger.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, scroll: window.scrollY }));
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  expect(state.generated).toEqual([]);
+  await panel(page).getByRole("button", { name: "向 AI 索要基础题", exact: true }).click();
+  await panel(page).getByRole("radio").first().check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(before.height);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before.scroll);
+  expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+  await page.getByRole("navigation", { name: "学习页快捷导航" }).getByRole("link", { name: "课程测试", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(panel(page).getByRole("radio").first()).toBeChecked();
+  await panel(page).getByRole("radio").nth(5).check();
+  await panel(page).getByRole("button", { name: "提交并查看解析", exact: true }).click();
+  await expect(panel(page)).toContainText("本次自测 100 分");
+  await dialog.getByRole("button", { name: "返回课程", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(state.generated).toEqual(["基础"]);
+});
 
 test("零学习进度也可直接常规出题，未交卷刷新可恢复", async ({ page }) => {
-  const state = await setup(page);
+  const state = await setup(page, { open: false });
   await expect(page.getByRole("figure")).toContainText("定义事务");
   await page.locator(".learn-assessment-link").click();
   await expect(panel(page).getByRole("button", { name: "向 AI 索要基础题" })).toBeEnabled();

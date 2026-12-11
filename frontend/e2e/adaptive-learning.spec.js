@@ -115,7 +115,8 @@ async function student(page, { unavailable = false, generating = false } = {}) {
 test("课时练习可生成、作答、保存解析，刷新恢复后进入复习建议", async ({ page }) => {
   await student(page);
   await page.goto("/learn/12/34");
-  const panel = page.getByRole("region", { name: "本节练习" });
+  await page.getByRole("button", { name: "打开出题", exact: true }).click();
+  const panel = page.getByRole("region", { name: "AI 课后练习", exact: true });
   await panel.getByRole("button", { name: "生成课时练习" }).click();
   await expect(panel).toContainText("事务的目标是什么");
   await expect(panel).not.toContainText("正确答案");
@@ -137,7 +138,8 @@ test("课时练习可生成、作答、保存解析，刷新恢复后进入复�
 test("模型不可用时保留学习内容并显示真实错误", async ({ page }) => {
   await student(page, { unavailable: true });
   await page.goto("/learn/12/34");
-  const panel = page.getByRole("region", { name: "本节练习" });
+  await page.getByRole("button", { name: "打开出题", exact: true }).click();
+  const panel = page.getByRole("region", { name: "AI 课后练习", exact: true });
   await panel.getByRole("button", { name: "生成课时练习" }).click();
   await expect(panel.getByRole("alert")).toContainText("无法连接模型服务");
   await expect(page.locator(".learn-article-copy")).toContainText("回滚放弃修改");
@@ -146,7 +148,8 @@ test("模型不可用时保留学习内容并显示真实错误", async ({ page 
 test("返回正在生成练习的课时后自动读取完成结果", async ({ page }) => {
   await student(page, { generating: true });
   await page.goto("/learn/12/34");
-  const panel = page.getByRole("region", { name: "本节练习" });
+  await page.getByRole("button", { name: "打开出题", exact: true }).click();
+  const panel = page.getByRole("region", { name: "AI 课后练习", exact: true });
   await expect(panel.getByRole("button", { name: "正在生成…" })).toBeDisabled();
   await expect(panel).toContainText("事务的目标是什么", { timeout: 10000 });
   await expect(panel.getByRole("button", { name: "重新出题" })).toBeEnabled();

@@ -39,7 +39,11 @@ public class TeacherAnalyticsController {
         Object teacherId = teacher.get("id");
         Map<String, Object> result = new HashMap<String, Object>();
         List<Map<String, Object>> resourceStats = resourceStats(teacherId);
-        result.put("summary", summary(teacherId));
+        Map<String, Object> overview = summary(teacherId);
+        overview.put("unansweredFeedbackCount", jdbcTemplate.queryForObject(
+            "select (select count(*) from course_reviews cr join resources r on r.id=cr.resource_id where r.teacher_id=? and not exists(select 1 from course_feedback_replies fr where fr.target_type='review' and fr.target_id=cr.id)) + " +
+            "(select count(*) from course_questions cq join resources r on r.id=cq.resource_id where r.teacher_id=? and not exists(select 1 from course_feedback_replies fr where fr.target_type='question' and fr.target_id=cq.id))", Long.class, teacherId, teacherId));
+        result.put("summary", overview);
         result.put("resourceStats", resourceStats);
         result.put("popularResources", firstItems(resourceStats, 5));
         result.put("warningStudents", warningStudents(teacherId));
@@ -50,7 +54,7 @@ public class TeacherAnalyticsController {
                 "select cr.id,cr.rating,cr.content,cr.updated_at updatedAt,u.name authorName,r.title resourceTitle," +
                     "(select count(*) from course_feedback_replies fr where fr.target_type='review' and fr.target_id=cr.id) replyCount " +
                     "from course_reviews cr join resources r on r.id=cr.resource_id " +
-                    "join users u on u.id=cr.student_id where r.teacher_id=? order by cr.updated_at desc limit 30",
+                    "join users u on u.id=cr.student_id where r.teacher_id=? order by case when (select count(*) from course_feedback_replies fr where fr.target_type='review' and fr.target_id=cr.id)=0 then 0 else 1 end,cr.updated_at desc limit 30",
                 teacherId
             )
         );
@@ -60,7 +64,7 @@ public class TeacherAnalyticsController {
                 "select cq.id,cq.content,cq.answer_count answerCount,cq.created_at createdAt,u.name authorName,r.title resourceTitle," +
                     "(select count(*) from course_feedback_replies fr where fr.target_type='question' and fr.target_id=cq.id) replyCount " +
                     "from course_questions cq join resources r on r.id=cq.resource_id " +
-                    "join users u on u.id=cq.student_id where r.teacher_id=? order by cq.created_at desc limit 30",
+                    "join users u on u.id=cq.student_id where r.teacher_id=? order by case when (select count(*) from course_feedback_replies fr where fr.target_type='question' and fr.target_id=cq.id)=0 then 0 else 1 end,cq.created_at desc limit 30",
                 teacherId
             )
         );

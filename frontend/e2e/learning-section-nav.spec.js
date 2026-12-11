@@ -39,15 +39,28 @@ const tutorDialog = page => page.getByRole("dialog", { name: "AI 伴学", exact:
 
 test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题或学习写入", async ({ page }) => {
   const state = await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/learn/12/34");
   await expect(nav(page)).toBeVisible();
   await expect(tutorLauncher(page)).toHaveAttribute("aria-expanded", "false");
   await expect(tutorDialog(page)).toBeHidden();
   await expect(page.locator(".learn-stage .ai-tutor-panel")).toHaveCount(0);
-  for (const [label, id] of [["整课测试", "course-assessment"], ["本节练习", "lesson-practice"], ["课时内容", "lesson-content"]]) {
+  for (const [label, id] of [["课程测试", "course-assessment"], ["智能出题", "lesson-practice"], ["课时内容", "lesson-content"]]) {
     const link = nav(page).getByRole("link", { name: label, exact: true });
+    const scrollBefore = await page.evaluate(() => window.scrollY);
     await link.click();
+    if (id === "course-assessment" || id === "lesson-practice") {
+      const dialog = page.getByRole("dialog", { name: id === "course-assessment" ? "AI 课程测试" : "智能出题", exact: true });
+      await expect(dialog).toBeVisible();
+      await expect(page.locator(`.learn-section-link[href="#${id}"]`)).toHaveAttribute("aria-current", "location");
+      await expect(page).toHaveURL(new RegExp(`/learn/12/34#${id}$`));
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(link).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+      continue;
+    }
     await expect(page.locator(`#${id}`)).toBeFocused();
     await expect(link).toHaveAttribute("aria-current", "location");
     await expect.poll(() => page.locator(`#${id}`).evaluate(element => {
@@ -97,7 +110,7 @@ test("窄屏菜单可展开、键盘关闭、点击后收起，三个宽度无�
   await page.goto("/learn/12/34");
   const toggle = nav(page).getByRole("button", { name: "页面导航", exact: true });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(nav(page).getByRole("link", { name: "本节练习", exact: true })).toBeHidden();
+  await expect(nav(page).getByRole("link", { name: "智能出题", exact: true })).toBeHidden();
   await toggle.click();
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
@@ -105,7 +118,7 @@ test("窄屏菜单可展开、键盘关闭、点击后收起，三个宽度无�
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     if (width < 1181) await toggle.click();
-    await nav(page).getByRole("link", { name: "本节练习", exact: true }).click();
+    await nav(page).getByRole("link", { name: "智能出题", exact: true }).click();
     await expect(page.locator("#lesson-practice")).toBeFocused();
     if (width < 1181) await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -146,17 +159,18 @@ test("跳转期间课时出题继续生成，减少动态效果和带锚点刷�
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/learn/12/34#lesson-practice");
-  const practice = page.getByRole("region", { name: "本节练习", exact: true });
+  const practice = page.getByRole("region", { name: "AI 课后练习", exact: true });
   await expect(practice).toBeInViewport();
   await practice.getByRole("button", { name: "生成课时练习", exact: true }).click();
   await expect(practice).toHaveAttribute("aria-busy", "true");
+  await page.getByRole("button", { name: "关闭智能出题", exact: true }).click();
   await nav(page).getByRole("link", { name: "课时内容", exact: true }).click();
-  await nav(page).getByRole("link", { name: "本节练习", exact: true }).click();
+  await nav(page).getByRole("link", { name: "智能出题", exact: true }).click();
   await expect(practice).toHaveAttribute("aria-busy", "true");
   state.release();
   await expect(practice.locator("fieldset")).toHaveCount(1);
   expect(state.generations).toBe(1);
   await page.reload();
   await expect(practice).toBeInViewport();
-  await expect(nav(page).getByRole("link", { name: "本节练习", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("dialog", { name: "智能出题", exact: true })).toBeVisible();
 });

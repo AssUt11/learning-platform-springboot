@@ -4,6 +4,14 @@ export const student = { id: 41, name: "陈同学", role: "student" };
 export const report = () => ({
   summary: "课程学习保持连续，事务隔离相关题目仍需巩固。建议复习讲义后进行针对性练习。",
   metrics: { courseCount: 3, completedCourses: 1, averageProgress: 60, activeDays: 5, studyMinutes: 165, assessmentCount: 4, averageScore: 72.5 },
+  learningQuality: { version: 1, legacy: false, questionCount: 40, answeredCount: 40, correctCount: 29, assessmentCount: 4, passedAssessmentCount: 1, dimensions: [
+    { key: "assessmentScore", label: "测验得分", value: 72.5, unit: "分", evidence: "4 次有效测验平均成绩。", formula: "有效测验总得分 ÷ 测验次数" },
+    { key: "questionAccuracy", label: "答题正确率", value: 72.5, unit: "%", evidence: "答对 29/40 题。", formula: "答对题数 ÷ 有效题数 × 100" },
+    { key: "topicAttainment", label: "知识点达标率", value: 0, unit: "%", evidence: "至少 3 题的知识项中，0/1 项达到 80%。", formula: "达标知识项 ÷ 有效知识项 × 100" },
+    { key: "answerCompletion", label: "作答完整度", value: 100, unit: "%", evidence: "已作答 40/40 题。", formula: "有效作答题数 ÷ 有效题数 × 100" },
+    { key: "scoreStability", label: "测验稳定度", value: 64.3, unit: "分", evidence: "4 次测验标准差为 17.9；稳定不代表成绩优秀。", formula: "max(0, 100 − 2 × 成绩标准差)" },
+    { key: "learningActivity", label: "学习活跃率", value: 71.4, unit: "%", evidence: "平台可观测的 7 天中有 5 天活跃。", formula: "有活动日期数 ÷ 可观测天数 × 100" }
+  ] },
   courses: [{ id: 12, title: "数据库系统基础", progressPercent: 80, completedLessons: 8, totalLessons: 10, source: "platform" }, { id: 13, title: "Java 程序设计", progressPercent: 100, completedLessons: 6, totalLessons: 6, source: "platform" }, { id: 14, title: "计算机网络", progressPercent: 0, completedLessons: 0, totalLessons: 8, source: "platform" }],
   trend: [{ date: "2026-11-07", minutes: 20, score: 50 }, { date: "2026-11-08", minutes: 35, score: 70 }, { date: "2026-11-09", minutes: null, score: null }, { date: "2026-11-10", minutes: 30, score: 70 }, { date: "2026-11-11", minutes: 45, score: 100 }, { date: "2026-11-12", minutes: 35, score: null }],
   completion: [{ name: "已完成", value: 1 }, { name: "学习中", value: 1 }, { name: "未开始", value: 1 }],
@@ -13,7 +21,10 @@ export const report = () => ({
 });
 export const makeTask = (extra = {}) => ({ id: taskId(901), modelId: "default", model: "合成测试模型", sequence: 3, status: "running", studentId: 41, studentName: "陈同学", startDate: "2026-11-01", endDate: "2026-11-13", source: "platform", createdAt: "2026-11-13T08:00:00", steps: [{ id: "collection", title: "数据整理智能体", status: "completed", summary: "已核对 3 门课程", content: "来自当前学生的课程与测验记录。" }, { id: "diagnosis", title: "学情诊断智能体", status: "running", summary: "正在分析课程与测验表现" }, { id: "planning", title: "学习规划智能体", status: "pending" }, { id: "report", title: "报告生成与核验", status: "pending" }], report: null, ...extra });
 export const completeTask = (task, output = report()) => ({ ...task, status: "completed", report: output, downloadUrl: `/api/monitoring/tasks/${task.id}/download`, steps: task.steps.map(step => ({ ...step, status: "completed", summary: step.id === "collection" ? "已核对 3 门课程" : "结果已保存" })) });
-export const navigate = (page, label) => page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: label, exact: true }).click();
+export const navigate = async (page, label) => {
+  const nav = page.getByRole("navigation", { name: "主导航" });
+  await nav.getByRole("button", { name: label, exact: true }).click();
+};
 
 export async function setupMonitoring(page, { role = "student", tasks = [], badImport = false, external = false } = {}) {
   const state = { user: role === "teacher" ? { id: 7, name: "李老师", role } : student, tasks, creates: [], retries: 0, uploads: 0, confirms: 0, downloads: 0, holdRead: false, pendingTaskRead: null, imported: null };

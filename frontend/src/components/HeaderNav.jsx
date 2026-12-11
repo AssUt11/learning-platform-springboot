@@ -34,7 +34,7 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
   const profileTriggerRef = useRef(null);
   const onUserChangeRef = useRef(onUserChange);
   onUserChangeRef.current = onUserChange;
-  const activePage = ["catalog", "course", "learn"].includes(page) ? "home" : page;
+  const activePage = ["catalog", "course", "learn", "quiz"].includes(page) ? "home" : page === "report" ? "agents" : page;
   const navigation =
     user.role === "admin"
       ? [{ id: "admin", label: "管理控制台", icon: ShieldCheck }]
@@ -43,7 +43,7 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
             { id: "home", label: "首页", icon: BookOpen },
             { id: "graph", label: "智慧图谱", icon: GitBranch },
             { id: "learning", label: "我的学习", icon: BarChart3 },
-            { id: "agents", label: "学情监测", icon: BarChart3 },
+            { id: "agents", label: "学情监测", icon: Brain },
             { id: "messages", label: "师生互动", icon: MessageCircle },
             { id: "chat", label: "AI伴学", icon: Bot },
             { id: "teacher", label: "课程上传/管理", icon: Upload }
@@ -52,7 +52,7 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
             { id: "home", label: "首页", icon: BookOpen },
             { id: "graph", label: "智慧图谱", icon: GitBranch },
             { id: "learning", label: "我的学习", icon: BarChart3 },
-            { id: "agents", label: "学情监测", icon: BarChart3 },
+            { id: "agents", label: "学情监测", icon: Brain },
             { id: "messages", label: "师生互动", icon: MessageCircle },
             { id: "chat", label: "AI伴学", icon: Bot }
           ];

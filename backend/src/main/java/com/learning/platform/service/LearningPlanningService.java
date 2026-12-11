@@ -24,6 +24,10 @@ public class LearningPlanningService {
     private final AdaptiveLearningService adaptive;
     private final AiUserRateLimiter limiter;
     private final Set<Long> generating = ConcurrentHashMap.newKeySet();
+    private GuidedLearningRouteService guidedRoutes;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setGuidedRoutes(GuidedLearningRouteService guidedRoutes) { this.guidedRoutes = guidedRoutes; }
 
     public LearningPlanningService(
         JdbcTemplate jdbc,
@@ -252,10 +256,14 @@ public class LearningPlanningService {
         Object id = profile.get("activePathId");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("profile", profile);
-        result.put(
-            "path",
-            id == null ? Map.of("available", false) : paths.get(userId, String.valueOf(id))
-        );
+        @SuppressWarnings("unchecked")
+        Map<String, Object> answers = (Map<String, Object>) profile.get("answers");
+        String subject = Objects.toString(answers.get("subject"), "");
+        Map<String, Object> path = id == null
+            ? guidedRoutes == null ? Map.of("available", false) : guidedRoutes.route(userId, subject)
+            : paths.get(userId, String.valueOf(id));
+        result.put("path", path);
+        result.put("relatedCourses", guidedRoutes == null ? List.of() : guidedRoutes.additions(subject, path));
         return result;
     }
 

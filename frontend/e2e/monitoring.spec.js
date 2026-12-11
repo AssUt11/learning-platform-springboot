@@ -17,18 +17,203 @@ test("选择周期后只创建一次，完成显示同一数据图表、历史�
     await page.screenshot({ path: testInfo.outputPath(`monitoring-completed-${width}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("link", { name: "查看完整报告", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`report=${taskId(901)}`));
+  await expect(page.getByRole("img", { name: "每日测验成绩折线图" })).toBeVisible();
   await expect(page.getByRole("img", { name: "每日学习分钟折线图" })).toBeVisible();
+  await page.getByText("课程进度与学习记录（3 门课程）", { exact: true }).click();
   await expect(page.getByRole("region", { name: "课程学习进度", exact: true })).toContainText("80%");
   await page.getByRole("button", { name: "2026-11-11，45分钟", exact: true }).focus();
   await expect(page.locator(".monitoring-chart-tooltip")).toContainText("45 分钟");
-  await page.getByRole("button", { name: "成绩", exact: true }).click();
   await expect(page.getByRole("img", { name: "每日测验成绩折线图" })).toBeVisible();
   const download = page.waitForEvent("download"); await page.getByRole("button", { name: "下载 Word 报告", exact: true }).click();
   expect((await download).suggestedFilename()).toContain("第 3 次学情分析"); expect(state.downloads).toBe(1);
+  await page.getByRole("dialog", { name: "完整学情报告", exact: true }).getByRole("button", { name: "关闭", exact: true }).click();
   await page.getByRole("tab", { name: "历史报告", exact: true }).click();
   await expect(page.locator(".monitoring-history > ul > li")).toHaveCount(1); await expect(page.locator(".monitoring-history")).not.toContainText(report().summary);
   await page.getByRole("button", { name: "查看", exact: true }).click(); await expect(page.getByRole("heading", { name: "学习分析报告", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "去学习", exact: true }).click(); await expect(page).toHaveURL(/\/learn\/12\/35$/);
+});
+
+test("图表优先展示，学习安排与建议置后并缩小，六维指标可核对", async ({ page }, testInfo) => {
+  await setupMonitoring(page, { tasks: [completeTask(makeTask())] });
+  await page.getByRole("tab", { name: "历史报告", exact: true }).click();
+  await page.getByRole("button", { name: "查看", exact: true }).click();
+  const quality = page.getByRole("region", { name: "学习质量与答题表现", exact: true });
+  await expect(quality.getByRole("region", { name: "学习诊断", exact: true })).toContainText(report().diagnosis);
+  await expect(page.getByRole("region", { name: "学习安排", exact: true })).toContainText(report().plan);
+  await expect(page.getByText(report().conclusion, { exact: true })).toBeVisible();
+  await expect(quality.locator('[data-quality-shape="complete"]')).toHaveCount(1);
+  await expect(quality.locator(".quality-radar-dot")).toHaveCount(6);
+  await expect(quality).toContainText("29/40");
+  const trends = page.getByRole("region", { name: "学习与测验趋势", exact: true });
+  await expect(trends.getByRole("img", { name: "每日学习分钟折线图", exact: true })).toBeInViewport();
+  const layout = await page.locator(".monitoring-report").evaluate(root => ({
+    chartsFirst: root.firstElementChild.classList.contains("monitoring-performance-trends"),
+    recommendationsLast: root.lastElementChild.classList.contains("monitoring-next-learning"),
+    planSize: getComputedStyle(root.querySelector(".monitoring-learning-plan p")).fontSize,
+    suggestionSize: getComputedStyle(root.querySelector(".monitoring-recommendations p")).fontSize
+  }));
+  expect(layout).toEqual({ chartsFirst: true, recommendationsLast: true, planSize: "12px", suggestionSize: "12px" });
+  await expect(trends.getByRole("region", { name: "学习时长趋势", exact: true })).toBeVisible();
+  await expect(trends.getByRole("region", { name: "测验成绩趋势", exact: true })).toBeVisible();
+  await expect(trends.getByRole("button", { name: /^(时长|成绩)$/ })).toHaveCount(0);
+  const scoreLabels = await trends.getByRole("img", { name: "每日测验成绩折线图" }).locator("text").allTextContents();
+  expect(scoreLabels).toContain("100");expect(scoreLabels).not.toContain("200");
+  const courseSummary = page.getByText("课程进度与学习记录（3 门课程）", { exact: true });
+  await expect(courseSummary.locator("..")).not.toHaveAttribute("open", "");
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const radar = quality.getByRole("img", { name: /^六维学习表现雷达图/ });
+    await radar.scrollIntoViewIfNeeded();
+    await expect(radar).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(`learning-quality-${width}.png`), fullPage: true });
+  }
+  await quality.getByText("查看六维计算依据", { exact: true }).click();
+  await expect(quality.locator("tbody tr")).toHaveCount(6);
+  await expect(quality.locator("table")).toContainText("答对 29/40 题");
+  await expect(quality.locator("table")).toContainText("至少 3 题");
+  const process = page.locator(".monitoring-generation-record");
+  await expect(process).not.toHaveAttribute("open", "");
+  await process.locator("summary").click();
+  expect(await process.locator("li").first().evaluate(element => getComputedStyle(element).fontSize)).toBe("12px");
+});
+
+test("历史报告缺失维度留空，真实零分仍显示零，不用进度补齐六维", async ({ page }) => {
+  const output = report();
+  output.metrics.averageScore = 0;
+  delete output.learningQuality;
+  await setupMonitoring(page, { tasks: [completeTask(makeTask(), output)] });
+  await page.getByRole("tab", { name: "历史报告", exact: true }).click();
+  await page.getByRole("button", { name: "查看", exact: true }).click();
+  const quality = page.getByRole("region", { name: "学习质量与答题表现", exact: true });
+  await expect(quality.locator('[data-quality-shape="complete"]')).toHaveCount(0);
+  await expect(quality.locator(".quality-radar-dot")).toHaveCount(1);
+  await expect(quality.locator(".quality-radar-missing")).toHaveCount(5);
+  await expect(quality.locator(".quality-radar-score")).toHaveText("0分");
+  await expect(quality).toContainText("历史报告未保留全部逐题明细");
+});
+
+test("大量结果只显示两条例子，独立报告可刷新、返回并下载", async ({ page }, testInfo) => {
+  const output = report(), templates = output.courses;
+  output.courses = Array.from({ length: 24 }, (_, index) => ({ ...templates[index % 3], id: 200 + index, title: `课程示例 ${index + 1}` }));
+  output.metrics = { ...output.metrics, courseCount: 24, completedCourses: 8 };
+  output.completion = [{ name: "已完成", value: 8 }, { name: "学习中", value: 8 }, { name: "未开始", value: 8 }];
+  output.weakTopics = Array.from({ length: 10 }, (_, index) => ({ title: `待巩固知识 ${index + 1}`, accuracy: 50, questionCount: 4, reason: "相关作答中答对 2/4。" }));
+  const saved = completeTask(makeTask(), output);
+  const state = await setupMonitoring(page, { tasks: [saved] });
+  await page.evaluate(id => sessionStorage.setItem("monitoring-task-41", id), saved.id);
+  await page.reload();
+  const preview = page.getByRole("region", { name: "学习报告预览", exact: true });
+  await expect(preview.getByRole("region", { name: "课程进度预览", exact: true }).locator("li")).toHaveCount(2);
+  await expect(preview.getByRole("region", { name: "待巩固内容预览", exact: true }).locator("li")).toHaveCount(2);
+  await expect(preview).toContainText("共 24 门");
+  await expect(preview).toContainText("共 10 项");
+  await expect(page.getByRole("img", { name: "每日学习分钟折线图", exact: true })).toHaveCount(0);
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole("link", { name: "查看完整报告", exact: true })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`monitoring-preview-${width}.png`), fullPage: true });
+  }
+  await page.getByRole("link", { name: "查看完整报告", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "完整学情报告", exact: true })).toBeVisible();
+  await expect(page.locator(".monitoring-course-progress li")).toHaveCount(24);
+  await expect(page.locator(".monitoring-weak-list li")).toHaveCount(10);
+  await expect(page.getByRole("tablist", { name: "学情监测视图", exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`report=${saved.id}`));
+  await expect(page.locator(".monitoring-course-progress li")).toHaveCount(24);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: testInfo.outputPath("monitoring-report-detail.png") });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "下载 Word 报告", exact: true }).click();
+  expect((await download).suggestedFilename()).toContain("第 3 次学情分析");
+  await page.goBack();
+  await expect(preview).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("dialog", { name: "完整学情报告", exact: true })).toBeVisible();
+  await page.getByRole("dialog", { name: "完整学情报告", exact: true }).getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(preview).toBeVisible();
+  expect(state.creates).toHaveLength(0);
+  expect(state.downloads).toBe(1);
+});
+
+test("完整报告居中弹出，内容独立滚动并支持键盘、遮罩和关闭后返回原入口", async ({ page }, testInfo) => {
+  const saved = completeTask(makeTask());
+  const state = await setupMonitoring(page, { tasks: [saved] });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("tab", { name: "历史报告", exact: true }).click();
+  const trigger = page.getByRole("button", { name: "查看", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "完整学情报告", exact: true });
+  const body = dialog.getByRole("region", { name: "完整报告内容", exact: true });
+  await expect(dialog.getByRole("heading", { name: "学习分析报告", exact: true })).toBeVisible();
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const box = await dialog.boundingBox();
+    expect(Math.abs(box.x * 2 + box.width - width)).toBeLessThan(16);
+    expect(box.width).toBe(1040);
+    expect(box.y).toBeGreaterThan(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+    await expect(dialog.getByRole("button", { name: "关闭", exact: true })).toBeInViewport();
+    await expect(dialog.getByRole("button", { name: "关闭完整报告", exact: true })).toBeInViewport();
+    expect(await body.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("full-report-dialog-" + width + ".png") });
+  }
+  const closeIcon = dialog.getByRole("button", { name: "关闭完整报告", exact: true });
+  const closeButton = dialog.getByRole("button", { name: "关闭", exact: true });
+  await closeIcon.focus();
+  await closeIcon.press("Shift+Tab");
+  await expect(closeButton).toBeFocused();
+  await closeButton.press("Tab");
+  await expect(closeIcon).toBeFocused();
+  const scrollY = await page.evaluate(() => window.scrollY);
+  const headerBefore = await dialog.locator(".monitoring-report-dialog-header").boundingBox();
+  await body.hover();
+  await page.mouse.wheel(0, 700);
+  await expect.poll(() => body.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  expect((await dialog.locator(".monitoring-report-dialog-header").boundingBox()).y).toBeCloseTo(headerBefore.y, 0);
+  await expect(closeButton).toBeInViewport();
+  await closeButton.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole("tab", { name: "历史报告", exact: true })).toHaveAttribute("aria-selected", "true");
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  const bounds = await dialog.boundingBox();
+  await page.mouse.click(bounds.x - 20, bounds.y + 30);
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+  expect(state.creates).toHaveLength(0);
+});
+
+test("独立报告读取失败可重试，打开链接不重新生成", async ({ page }) => {
+  const saved = completeTask(makeTask());
+  const state = await setupMonitoring(page, { tasks: [saved] });
+  let unavailable = true;
+  await page.route(`**/api/monitoring/tasks/${saved.id}`, route => route.fulfill(unavailable
+    ? { status: 503, json: { code: 503, message: "报告暂不可用" } }
+    : { json: { code: 200, data: saved } }));
+  await page.goto(`/agents?report=${saved.id}&tab=history`);
+  await expect(page.getByRole("alert")).toContainText("报告暂不可用");
+  await expect(page.getByRole("button", { name: "下载 Word 报告", exact: true })).toHaveCount(0);
+  unavailable = false;
+  await page.getByRole("button", { name: "重新加载报告", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "学习分析报告", exact: true })).toBeVisible();
+  await page.getByRole("dialog", { name: "完整学情报告", exact: true }).getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "历史报告", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".monitoring-history > ul > li")).toHaveCount(1);
+  expect(state.creates).toHaveLength(0);
 });
 
 test("教师材料先核对确认，外部学生只使用导入记录分析", async ({ page }) => {
@@ -67,7 +252,7 @@ test("上传测验平均分单独标注次数，不冒充逐题正确率记录",
 test("缺失时长不伪造零值和曲线，三个宽度均完整可读", async ({ page }, testInfo) => {
   const output = report(); output.metrics.studyMinutes = null; output.metrics.activeDays = null; output.metrics.averageScore = null; output.trend = []; output.weakTopics = [];
   await setupMonitoring(page, { tasks: [completeTask(makeTask(), output)] }); await page.getByRole("tab", { name: "历史报告", exact: true }).click(); await page.getByRole("button", { name: "查看", exact: true }).click();
-  await expect(page.locator(".monitoring-metrics").getByText("—", { exact: true })).toHaveCount(3); await expect(page.getByRole("region", { name: "学习变化趋势", exact: true })).toContainText("没有可绘制的逐日时长记录"); await expect(page.locator(".monitoring-output")).toContainText("未测验不等于薄弱");
+  await expect(page.locator(".monitoring-metrics").getByText("—", { exact: true })).toHaveCount(3); await expect(page.getByRole("region", { name: "学习时长趋势", exact: true })).toContainText("没有可绘制的逐日时长记录"); await expect(page.getByRole("region", { name: "测验成绩趋势", exact: true })).toContainText("没有可绘制的测验成绩记录"); await expect(page.locator(".monitoring-output")).toContainText("未测验不等于薄弱");
   for (const width of [1280, 1440, 1920]) { await page.setViewportSize({ width, height: 1000 }); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: testInfo.outputPath(`monitoring-report-${width}.png`), fullPage: true }); }
 });
 
@@ -120,7 +305,7 @@ test("趋势按真实日期排列，缺失日期不连成已知学习时长", as
 
 test("新建工作台三个宽度显示范围和真实流程起点", async ({ page }, testInfo) => {
   await setupMonitoring(page, { role: "teacher" });
-  await expect(page.getByRole("heading", { name: "准备生成你的学情报告", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "待开始分析", exact: true })).toBeVisible();
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

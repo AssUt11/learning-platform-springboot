@@ -72,6 +72,8 @@ jobs:
           e2e/curriculum-path.spec.js
           e2e/public-course-graph.spec.js
           e2e/workbuddy-repairs.spec.js
+          e2e/rectification-flow.spec.js e2e/learning-route-preview.spec.js
+          e2e/teacher-admin-workspace.spec.js
           --grep-invert '手机|平板|窄屏'
         working-directory: frontend
       - name: Upload check evidence

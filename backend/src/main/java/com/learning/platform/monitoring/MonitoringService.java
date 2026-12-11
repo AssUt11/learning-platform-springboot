@@ -138,12 +138,12 @@ public class MonitoringService {
         state.put("status","running");store.save(state);
         try {
             step(state,"collection",()->text(report.get("summary")),report);
-            step(state,"diagnosis",()->generate("学情诊断智能体","依据课程进度、测验和数据局限，指出最值得关注的 1–3 个问题。每个判断说明证据或资料不足；不要把进度当掌握率。",state,report),report);
+            step(state,"diagnosis",()->generate("学情诊断智能体","先分析学生理解得怎么样、题做得怎么样，再给出 1–3 条有数据依据的学习诊断。优先使用答题正确率、具体薄弱知识、测验成绩及六维指标，课程进度只作辅助。区分可观察的作答表现与待验证的错因；样本不足时明确说明，不把看完课程当学会。",state,report),report);
             report.put("diagnosis",content(state,"diagnosis"));
-            step(state,"planning",()->generate("学习规划智能体","接续已完成的诊断。给出最多 3 个有先后顺序的学习行动，写清复习什么、如何验证。课程只能来自候选资源；无候选时说明需教师补充，不编造课程。",state,report),report);
+            step(state,"planning",()->generate("学习规划智能体","接续学习质量与答题诊断，给出最多 3 个有顺序的复习、练习、复测行动。说明针对哪个薄弱知识、依据哪项作答表现、下次怎样验证理解。课程只能来自候选资源；无候选时说明需教师补充，不编造课程。",state,report),report);
             report.put("plan",content(state,"planning"));
             step(state,"report",()->{
-                String summary=generate("报告核验智能体","综合诊断和学习行动，写一段 100–180 字的报告结论。说明关键依据与数据局限，不新增历史数字、课程或未经证实的结论。",state,report);
+                String summary=generate("报告核验智能体","围绕学生学得怎么样、答题表现与接下来的改进，写一段 100–180 字的学情结论。课程完成情况仅作辅助。说明关键测验依据、薄弱内容与样本局限，不新增历史数字、课程或未经证实的能力评价。",state,report);
                 report.put("conclusion",summary);report.put("summary",summary);
                 verify(report);word.write(state,report,file(text(state.get("id"))));return summary;
             },report);
@@ -171,10 +171,12 @@ public class MonitoringService {
     private String generate(String role,String task,Map<String,Object> state,Map<String,Object> report)throws Exception {
         Map<String,Object> metrics=(Map<String,Object>)report.get("metrics");
         StringBuilder evidence=new StringBuilder("已核对的统计事实（不能更改统计口径）：\n");
+        evidence.append("学习质量与作答指标（0–100，缺失不能当零分）：\n");
+        for(var dimension:maps(MonitoringLearningQuality.forReport(report).get("dimensions"))) evidence.append("- ").append(dimension.get("label")).append("：").append(metric(dimension.get("value"),text(dimension.get("unit")))).append("；").append(clip(dimension.get("evidence"),100)).append("\n");
         evidence.append("纳入分析的课程：").append(metric(metrics.get("courseCount"),"门")).append("；其中已全部完成的课程：").append(metric(metrics.get("completedCourses"),"门")).append("；还有 ").append(number(metrics.get("courseCount"))-number(metrics.get("completedCourses"))).append(" 门尚未完成；累计平均进度：").append(metric(metrics.get("averageProgress"),"%（不是掌握率）")).append("。\n");
         evidence.append("有学习活动或测验提交记录的日期：").append(metric(metrics.get("activeDays"),"天")).append("；已记录活跃时长：").append(metric(metrics.get("studyMinutes"),"分钟")).append("。\n");
         evidence.append("本期已提交测验：").append(metric(metrics.get("assessmentCount"),"次（不是题目数量）")).append("；周期内测验平均分：").append(metric(metrics.get("averageScore"),"分/100分")).append("。没有提供最近一份试卷的题数、日期或成绩。\n课程进度快照：\n");
-        for(var course:maps(report.get("courses")).stream().limit(6).toList())evidence.append("- ").append(clip(course.get("title"),100)).append("：累计进度 ").append(metric(course.get("progressPercent"),"%" )).append("。\n");
+        for(var course:maps(report.get("courses")).stream().limit(3).toList())evidence.append("- ").append(clip(course.get("title"),60)).append("：累计进度 ").append(metric(course.get("progressPercent"),"%" )).append("。\n");
         evidence.append("待巩固内容：\n");
         var weak=maps(report.get("weakTopics"));
         if(weak.isEmpty())evidence.append("- 暂无足够依据标记薄弱内容，不表示已经掌握全部知识。\n");
@@ -224,9 +226,18 @@ public class MonitoringService {
         if(sum!=number(metrics.get("courseCount"))||maps(report.get("courses")).size()!=sum)throw new IllegalStateException("报告统计不一致");
         if(text(report.get("diagnosis")).isBlank()||text(report.get("plan")).isBlank()||text(report.get("conclusion")).isBlank())throw new IllegalStateException("报告缺少分析步骤");
     }
-    public List<Map<String,Object>> tasks(Map<String,Object> actor){return store.tasks(number(actor.get("id")));}
-    public Map<String,Object> task(Map<String,Object> actor,String id){return store.task(id,number(actor.get("id")));}
-    public Path download(Map<String,Object> actor,String id){var task=task(actor,id);if(!"completed".equals(task.get("status")))throw new BusinessException(409,"报告尚未生成完成。");Path file=file(id);if(!Files.isRegularFile(file))throw new BusinessException(404,"Word 文件不存在，请重新生成报告。");return file;}
-    private Path file(String id){if(id==null||!id.matches("[a-f0-9-]{36}"))throw new BusinessException(400,"报告编号无效。");return reportRoot.resolve(id+".docx");}
+    public List<Map<String,Object>> tasks(Map<String,Object> actor){var tasks=store.tasks(number(actor.get("id")));tasks.forEach(this::withQuality);return tasks;}
+    public Map<String,Object> task(Map<String,Object> actor,String id){return withQuality(store.task(id,number(actor.get("id"))));}
+    @SuppressWarnings("unchecked") private Map<String,Object> withQuality(Map<String,Object> task){if(task.get("report") instanceof Map<?,?> value){var report=(Map<String,Object>)value;report.put("learningQuality",MonitoringLearningQuality.forReport(report));}return task;}
+    @SuppressWarnings("unchecked") public Path download(Map<String,Object> actor,String id){
+        var task=task(actor,id);if(!"completed".equals(task.get("status")))throw new BusinessException(409,"报告尚未生成完成。");
+        Path file=file(id);
+        if(!Files.isRegularFile(file)) {
+            if(!(task.get("report") instanceof Map<?,?> report)) throw new BusinessException(404,"报告数据不存在，请重新生成分析。");
+            try{word.write(task,(Map<String,Object>)report,file);}catch(Exception failure){throw new BusinessException(503,"报告文档暂时无法生成，请稍后重试。");}
+        }
+        return file;
+    }
+    private Path file(String id){if(id==null||!id.matches("[a-f0-9-]{36}"))throw new BusinessException(400,"报告编号无效。");return reportRoot.resolve(id+"-quality-v3.docx");}
     private LocalDate date(Object value){try{return LocalDate.parse(text(value));}catch(Exception e){throw new BusinessException(400,"请选择有效的分析开始与结束日期。");}}
 }

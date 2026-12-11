@@ -183,7 +183,7 @@ export default function PublicCourseGraph({ selection, setPage }) {
   return (
     <main className="public-course-graph">
       <header className="public-course-heading">
-        <div className="graph-toolbar-title"><h1>公共课程图谱</h1><p>{examCategory ? "按数学、英语、政治、专业课等科目找课。" : "按大类、方向和阶段找课。"}</p></div>
+        <div className="graph-toolbar-title"><h1>公共课程图谱</h1></div>
         <button onClick={() => navigate({ mode: "knowledge", subject: direction?.name || category?.name })}><GitBranch size={16} aria-hidden="true" />查看知识点关系</button>
       </header>
         <nav className="public-course-breadcrumb" aria-label="课程分类路径">{crumbs.map((item, index) => <span key={`${index}-${item.label}`}>

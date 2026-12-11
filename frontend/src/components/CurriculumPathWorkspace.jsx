@@ -1,4 +1,5 @@
-import GraphNodeList, { GraphViewToggle } from "./GraphNodeList";
+import { GraphViewToggle } from "./GraphNodeList";
+import CurriculumHierarchyList from "./CurriculumHierarchyList";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, FileText, GitBranch, Pause, Play, PlayCircle, Search } from "lucide-react";
 import { stageLabel } from "../utils/learningStages";
@@ -168,7 +169,7 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
     String(course.courseId) === String(focus?.courseId) || includes(plannedIds, course.courseId)
   );
 
-  return <div className={`curriculum-workspace${compact ? " is-embedded" : ""}`} style={panelHeight ? { "--curriculum-panel-height": `${panelHeight}px` } : undefined}>
+  return <div className={`curriculum-workspace${compact ? " is-embedded" : ""}${presentation === "list" ? " is-list-view" : ""}`} style={panelHeight ? { "--curriculum-panel-height": `${panelHeight}px` } : undefined}>
     {!compact && <section className="curriculum-overview" aria-label="课程知识路径概况">
       <dl><div><dt>已关联课程</dt><dd>{courseCards.length}</dd></div><div><dt>知识点</dt><dd>{data.topics.length}</dd></div><div><dt>先修关系</dt><dd>{data.relations.length}</dd></div>{focus && <div><dt>当前课时完成</dt><dd>{focus.completedLessons}<small>/{focus.totalLessons}</small></dd></div>}</dl>
       <CurriculumCoursePicker
@@ -181,11 +182,9 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
     </section>}
     {!focus && <section className="curriculum-empty"><GitBranch size={28} /><h3>从一门真实课程开始连接知识</h3><p>选择上方课程后，就能查看知识点、可学课时与先修关系；学习计划可随时在“调整学习目标”中生成。</p></section>}
     {focus && <>
-      {!compact && courseCards.length > 1 && <CurriculumCourseList courses={courseCards} selectedId={selectedCourseId} onSelect={switchCourse} />}
-      {!compact && recommendation.lessonId && <section className="curriculum-recommendation" aria-label="图谱学习建议"><GitBranch size={20} /><div><span>下一步，沿着知识关系学</span><h3>{recommendation.title}</h3><p>{recommendation.reason}</p></div><button onClick={() => openLesson(recommendation, recommendation.kind === "practice")}>{recommendation.kind === "practice" ? "进入课时自测" : "学习这节课"}<ArrowRight size={16} /></button></section>}
       <div className="curriculum-layout">
         <section className="curriculum-network" aria-label="课程知识网络" ref={networkRef}>
-          {!compact && <header><div><h3>课程与知识的连接</h3><p>选择知识点，查看关联课时</p></div><button className="curriculum-course-link" onClick={() => setPage("course", { courseId: focus.courseId })}>课程详情<ArrowRight size={14} aria-hidden="true" /></button></header>}
+          {!compact && <header><div><h3>课程知识图谱</h3></div><button className="curriculum-course-link" onClick={() => setPage("course", { courseId: focus.courseId })}>课程详情<ArrowRight size={14} aria-hidden="true" /></button></header>}
           <div className="curriculum-tools"><label><Search size={15} /><input aria-label="搜索路径知识点" placeholder="搜索这门课的知识点" value={query} onChange={event => { setQuery(event.target.value); setPageIndex(0); }} /></label><select aria-label="知识学习状态" value={filter} onChange={event => { setFilter(event.target.value); setPageIndex(0); }}><option value="all">全部知识点</option><option value="unfinished">尚未学完</option><option value="review">需要巩固</option></select></div>
           <><GraphViewToggle value={presentation} onChange={setPresentation} /><div hidden={presentation === "list"} className="curriculum-canvas" ref={canvas} style={{ height: graph.height }}>
             <svg viewBox={`0 0 ${width} ${graph.height}`} preserveAspectRatio="none" aria-hidden="true">
@@ -240,7 +239,7 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
               <span>{NODE_STATE_LABELS[topic.state]} <b>{topic.progressPercent}%</b></span>
             </button>)}
             {!visible.length && <p className="curriculum-no-topics">{topics.length ? "没有符合条件的知识点，可调整搜索或状态筛选。" : "本课程尚未配置可用的知识关联。"}</p>}
-          </div>{presentation === "list" && <GraphNodeList items={visible.map(topic => { const prerequisites = data.relations.filter(edge => edge.target === topic.id).map(edge => data.topics.find(node => node.id === edge.source)?.title).filter(Boolean); return { id: topic.id, node: topic, title: topic.title, detail: `${KNOWLEDGE_STATES[topic.state] || "未开始"} · ${topic.progressPercent}%${prerequisites.length ? ` · 先修：${prerequisites.join("、")}` : ""}` }; })} selectedId={active?.id} onSelect={topic => setActiveId(topic.id)} />}</>
+          </div>{presentation === "list" && <CurriculumHierarchyList course={focus} topics={visible} allTopics={data.topics} relations={data.relations} active={active} lessons={linkedLessons} states={KNOWLEDGE_STATES} onSelect={topic => setActiveId(topic.id)} onOpenCourse={course => setPage("course", { courseId: course.courseId })} onOpenLesson={openLesson} />}</>
           <footer className="curriculum-network-footer">
             <div className="curriculum-edge-legend">
               {covered.length > 0 && <span className="is-coverage"><i />课程覆盖</span>}
@@ -249,7 +248,7 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
               {!hiddenRelations && knownRelations <= 1 && <span>已配置 {knownRelations} 条先修关系</span>}
             </div>
             <div>
-              <button
+              {presentation === "graph" && <button
                 type="button"
                 aria-label={motionPaused ? "继续动效" : "暂停动效"}
                 title={motionPaused ? "继续动效" : "暂停动效"}
@@ -257,19 +256,15 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
                 onClick={() => setMotionPaused(value => !value)}
               >
                 {motionPaused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
-              </button>
+              </button>}
               <button aria-label="上一页知识点" disabled={currentPage === 0} onClick={() => setPageIndex(currentPage - 1)}><ChevronLeft size={15} /></button>
               <span>{currentPage + 1}/{pageCount} · {filtered.length} 个知识点</span>
               <button aria-label="下一页知识点" disabled={currentPage >= pageCount - 1} onClick={() => setPageIndex(currentPage + 1)}><ChevronRight size={15} /></button>
             </div>
           </footer>
-          <details className="curriculum-instructions">
-            <summary>图谱用法</summary>
-            <p>箭头指向后继知识，虚线表示课程覆盖。点击知识点可查看前后关系、对应课时和学习记录。</p>
-          </details>
         </section>
         <aside className="curriculum-topic-detail" ref={detailRef} aria-label="知识点与课程课时详情" aria-live="polite">
-          {active ? <><span className="curriculum-detail-caption">{active.directionName} · {stageLabel(active.learningStage)}</span><h3>{active.title}</h3><span className={`curriculum-state state-${active.state}`}>{KNOWLEDGE_STATES[active.state]}</span><dl className="curriculum-evidence"><div><dt>学习覆盖</dt><dd>{active.progressPercent}%</dd></div><div><dt>最近关联测验最低分</dt><dd>{active.quizScore == null ? "暂无自测" : `${active.quizScore} 分`}</dd></div></dl><p className="curriculum-progress-note">学习完成与自测达标分别记录；相同知识可通过关联课程学习。</p>
+          {active ? <><div className="curriculum-topic-summary"><span className="curriculum-detail-caption">{active.directionName} · {stageLabel(active.learningStage)}</span><h3>{active.title}</h3><span className={`curriculum-state state-${active.state}`}>{KNOWLEDGE_STATES[active.state]}</span><dl className="curriculum-evidence"><div><dt>学习覆盖</dt><dd>{active.progressPercent}%</dd></div><div><dt>最近关联测验最低分</dt><dd>{active.quizScore == null ? "暂无自测" : `${active.quizScore} 分`}</dd></div></dl></div>
             <section className="curriculum-relation-list"><h4>先修知识 <span>{prerequisites.length}</span></h4>{prerequisites.length ? prerequisites.map(edge => { const topic = data.topics.find(item => item.id === edge.source); return topic && <button key={edge.source} onClick={() => selectTopic(topic.id)}><span>{topic.title}</span><small>{KNOWLEDGE_STATES[topic.state]}</small></button>; }) : <p>暂无已配置的先修关系。</p>}
               {followups.length > 0 && <><h4>接下来连接</h4>{followups.map(edge => { const topic = data.topics.find(item => item.id === edge.target); return topic && <button key={edge.target} onClick={() => selectTopic(topic.id)}><span>{topic.title}</span><ArrowRight size={13} /></button>; })}</>}
             </section>
@@ -277,6 +272,8 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
           </> : <p>选择一个知识点，查看课程与学习记录。</p>}
         </aside>
       </div>
+      {!compact && courseCards.length > 1 && <CurriculumCourseList courses={courseCards} selectedId={selectedCourseId} onSelect={switchCourse} />}
+      {!compact && recommendation.lessonId && <section className="curriculum-recommendation" aria-label="图谱学习建议"><GitBranch size={20} /><div><h3>{recommendation.title}</h3><p>{recommendation.reason}</p></div><button onClick={() => openLesson(recommendation, recommendation.kind === "practice")}>{recommendation.kind === "practice" ? "进入课时自测" : "学习这节课"}<ArrowRight size={16} /></button></section>}
     </>}
     {!compact && <details className="curriculum-provenance"><summary>路径依据与关联说明</summary><p>课程与知识的连接来自已发布课时及教师配置的知识映射。实线箭头使用维护的先修关系，课程目录顺序不视为先修关系。</p><p>{data.graphAvailable ? `图服务可用，本次 ${data.graphRelationCount} 条关系经 Neo4j 课程覆盖关系查询核对。` : "图服务暂不可用，当前使用已维护的课程知识映射与先修关系。"}学习数据更新于 {new Date(data.updatedAt).toLocaleString("zh-CN")}。</p>{path?.available && <><h4>已采用的学习计划</h4><p>{path.summary}</p><ol>{(path.nodes || []).map(node => <li key={node.id}><strong>{node.title}</strong>：{node.goal || node.completionCriteria}{node.courseId && <button onClick={() => setPage("course", { courseId: node.courseId })}>查看课程</button>}</li>)}</ol></>}{(data.unmappedSteps || []).map((step, index) => <p key={index}>{step.title}：{step.reason}，可通过上方课程选择器定位实际课程。</p>)}</details>}
   </div>;

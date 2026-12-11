@@ -6,6 +6,8 @@ import com.learning.platform.service.CurrentUserService;
 import com.learning.platform.service.TeacherCourseStructureService;
 import com.learning.platform.vo.CourseContentValidationResult;
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -42,11 +45,13 @@ public class AdminController {
 
     @GetMapping("/dashboard")
     public Map<String, Object> dashboard(
-        @RequestHeader(value = "Authorization", required = false) String authorization
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestParam(defaultValue = "false") boolean overviewOnly
     ) {
         currentUserService.requireAdmin(authorization);
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("summary", summary());
+        if (!overviewOnly) {
         result.put(
             "pendingResources",
             validatedResources(
@@ -75,6 +80,7 @@ public class AdminController {
                     "join users u on u.id=cq.student_id order by cq.created_at desc limit 100"
             )
         );
+        }
         result.put("health", health());
         result.put(
             "auditLogs",
@@ -99,6 +105,94 @@ public class AdminController {
         return result;
     }
 
+    @GetMapping("/resources")
+    public Map<String, Object> resources(
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestParam(defaultValue = "") String query,
+        @RequestParam(defaultValue = "") String reviewStatus,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "12") int size
+    ) {
+        currentUserService.requireAdmin(authorization);
+        if (page < 1 || page > 100000 || size < 1 || size > 50 || query.length() > 160 ||
+            !List.of("", "pending", "approved", "rejected").contains(reviewStatus)) {
+            throw new BusinessException(400, "课程查询条件不正确");
+        }
+        String where = " where 1=1";
+        List<Object> args = new ArrayList<>();
+        if (!reviewStatus.isEmpty()) { where += " and r.review_status=?"; args.add(reviewStatus); }
+        if (!query.trim().isEmpty()) {
+            where += " and (r.title like ? or t.name like ?)";
+            args.add("%" + query.trim() + "%"); args.add("%" + query.trim() + "%");
+        }
+        Long total = jdbcTemplate.queryForObject("select count(*) from resources r left join users t on t.id=r.teacher_id" + where, Long.class, args.toArray());
+        int pages = Math.max(1, (int) Math.ceil((total == null ? 0 : total) / (double) size));
+        int current = Math.min(page, pages);
+        args.add(size); args.add((current - 1) * size);
+        Map<String, Object> result = ok();
+        result.put("resources", validatedResources(resourceSelect() + where +
+            ("pending".equals(reviewStatus) ? " order by r.created_at asc,r.id asc" : " order by r.updated_at desc,r.id desc") + " limit ? offset ?", args.toArray()));
+        result.put("total", total == null ? 0 : total); result.put("page", current);
+        result.put("size", size); result.put("totalPages", pages);
+        return result;
+    }
+
+    public record ReviewBatchRequest(List<Long> resourceIds) {}
+
+    @GetMapping("/community")
+    public Map<String, Object> community(
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestParam String type,
+        @RequestParam(defaultValue = "") String query,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "10") int size
+    ) {
+        currentUserService.requireAdmin(authorization);
+        if (!List.of("review", "question").contains(type) || page < 1 || page > 100000 || size < 1 || size > 50 || query.length() > 160) {
+            throw new BusinessException(400, "社区查询条件不正确");
+        }
+        boolean review = "review".equals(type);
+        String from = (review ? " from course_reviews cr" : " from course_questions cr") +
+            " join resources r on r.id=cr.resource_id join users u on u.id=cr.student_id";
+        String where = query.trim().isEmpty() ? "" : " where (cr.content like ? or r.title like ? or u.name like ?)";
+        List<Object> args = new ArrayList<>();
+        if (!where.isEmpty()) for (int i = 0; i < 3; i++) args.add("%" + query.trim() + "%");
+        Long total = jdbcTemplate.queryForObject("select count(*)" + from + where, Long.class, args.toArray());
+        int pages = Math.max(1, (int) Math.ceil((total == null ? 0 : total) / (double) size));
+        int current = Math.min(page, pages);
+        args.add(size); args.add((current - 1) * size);
+        String fields = "select cr.id,cr.content,r.title resourceTitle,u.name authorName," +
+            (review ? "cr.rating,cr.updated_at updatedAt" : "cr.answer_count answerCount,cr.created_at createdAt");
+        Map<String, Object> result = ok();
+        result.put("items", jdbcTemplate.queryForList(fields + from + where + (review ? " order by cr.updated_at desc,cr.id desc" : " order by cr.created_at desc,cr.id desc") + " limit ? offset ?", args.toArray()));
+        result.put("total", total == null ? 0 : total); result.put("page", current); result.put("totalPages", pages);
+        return result;
+    }
+
+    @PostMapping("/resources/review-batch")
+    @Transactional
+    public Map<String, Object> approveBatch(
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody ReviewBatchRequest body
+    ) {
+        Map<String, Object> admin = currentUserService.requireAdmin(authorization);
+        List<Long> requested = body == null ? null : body.resourceIds();
+        if (requested == null || requested.isEmpty() || requested.size() > 50 || requested.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new BusinessException(400, "每次请选择 1–50 门待审课程");
+        }
+        List<Long> ids = new ArrayList<>(new LinkedHashSet<>(requested));
+        ids.sort(Long::compareTo);
+        for (Long id : ids) lockPendingResource(id);
+        // Validate the whole selection before publishing anything. The transaction also
+        // rolls back structure/status/audit writes if a later publication fails.
+        for (Long id : ids) validationService.requirePublishable(id);
+        for (Long id : ids) applyReview(admin, id, "approve", "批量审核通过");
+        Map<String, Object> result = ok();
+        result.put("approvedCount", ids.size());
+        result.put("detail", "已通过并发布 " + ids.size() + " 门课程");
+        return result;
+    }
+
     @PostMapping("/resources/{resourceId}/review")
     @Transactional
     public Map<String, Object> reviewResource(
@@ -115,6 +209,24 @@ public class AdminController {
         if (feedback.length() > 500) {
             throw new BusinessException(400, "审核反馈不能超过 500 字");
         }
+        if ("reject".equals(action) && feedback.isEmpty()) {
+            throw new BusinessException(400, "驳回课程必须填写修改意见");
+        }
+        lockPendingResource(resourceId);
+        applyReview(admin, resourceId, action, feedback);
+        return ok();
+    }
+
+    private void lockPendingResource(long resourceId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+            "select review_status reviewStatus,lifecycle_status lifecycleStatus from resources where id=? for update", resourceId);
+        if (rows.isEmpty()) throw new BusinessException(404, "课程资源不存在");
+        if (!"pending".equals(rows.get(0).get("reviewStatus")) || "archived".equals(rows.get(0).get("lifecycleStatus"))) {
+            throw new BusinessException(409, "课程审核状态已变化或已归档，请刷新队列后重试");
+        }
+    }
+
+    private void applyReview(Map<String, Object> admin, long resourceId, String action, String feedback) {
         if ("approve".equals(action)) {
             validationService.requirePublishable(resourceId);
             structureService.publishCourseStructure(resourceId);
@@ -148,7 +260,6 @@ public class AdminController {
             resourceId,
             feedback
         );
-        return ok();
     }
 
     @PostMapping("/resources/{resourceId}/visibility")
@@ -324,6 +435,7 @@ public class AdminController {
 
     private Map<String, Object> summary() {
         Map<String, Object> result = new HashMap<String, Object>();
+        result.put("resourceCount", number("select count(*) from resources"));
         result.put("studentCount", number("select count(*) from users where role='student'"));
         result.put("teacherCount", number("select count(*) from users where role='teacher'"));
         result.put(
@@ -384,8 +496,8 @@ public class AdminController {
         );
     }
 
-    private List<Map<String, Object>> validatedResources(String sql) {
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
+    private List<Map<String, Object>> validatedResources(String sql, Object... args) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, args);
         for (Map<String, Object> row : rows) {
             long courseId = numberValue(row.get("id"));
             boolean publiclyVisible =

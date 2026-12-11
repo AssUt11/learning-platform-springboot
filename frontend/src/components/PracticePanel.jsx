@@ -9,7 +9,7 @@ function assessmentSelectionKey(courseId) {
   try { return `learning_assessment_selection_${JSON.parse(localStorage.getItem("learning_user") || "null")?.id || "guest"}_${courseId}`; } catch { return `learning_assessment_selection_guest_${courseId}`; }
 }
 
-export default function PracticePanel({ courseId, lessonId, setPage, courseAssessment = false, progressVersion = 0, sectionId }) {
+export default function PracticePanel({ courseId, lessonId, setPage, courseAssessment = false, progressVersion = 0, sectionId, returnToLesson, embedded = false }) {
   const [quiz, setQuiz] = useState(null);
   const [answers, setAnswers] = useState([]);
   const [busy, setBusy] = useState("");
@@ -150,12 +150,12 @@ export default function PracticePanel({ courseId, lessonId, setPage, courseAsses
   const profile = courseAssessment && (!quiz || generating) ? generation?.personalization : smartMode && (!quiz || quiz.submitted) ? smartPlan : quiz?.personalization;
   const pendingQuiz = quiz && !quiz.submitted;
   return (
-    <section id={courseAssessment ? "course-assessment" : sectionId} tabIndex={courseAssessment || sectionId ? -1 : undefined} className={`practice-panel${courseAssessment ? " course-assessment-panel" : ""}`} aria-label={courseAssessment ? "整课测试" : "本节练习"} aria-busy={Boolean(busy)}>
+    <section id={sectionId || (courseAssessment ? "course-assessment" : undefined)} tabIndex={courseAssessment || sectionId ? -1 : undefined} className={`practice-panel${courseAssessment ? " course-assessment-panel" : ""}`} aria-label={courseAssessment ? "AI 课程测试" : "AI 课后练习"} aria-busy={Boolean(busy)}>
       <header>
-        <div>
-          <h2><Brain size={19} /> {courseAssessment ? "整课测试" : "本节练习"}</h2>
+        {!embedded && <div>
+          <h2><Brain size={19} /> {courseAssessment ? "AI 课程测试" : "智能出题"}</h2>
           {courseAssessment && <span className="assessment-sequence">基础 / 巩固 / 进阶 · 难度自选</span>}
-        </div>
+        </div>}
         <button
           disabled={loading || Boolean(busy) || generating || modelStatus?.available === false || (courseAssessment && !assessment?.unlocked) || (smartMode && !smartPlan?.eligible)}
           onClick={() => perform("generate")}
@@ -304,7 +304,8 @@ export default function PracticePanel({ courseId, lessonId, setPage, courseAsses
                 <button onClick={() => setPage("graph", { view: "path" })}>
                   查看更新后的学习路径
                 </button>
-                <button onClick={() => setPage("agents")}>根据最新表现重新规划</button>
+                {returnToLesson && <button onClick={returnToLesson}>返回原课时</button>}
+                <button onClick={() => setPage("report")}>查看本次测验的学情分析</button>
               </div>
             </div>
           )}

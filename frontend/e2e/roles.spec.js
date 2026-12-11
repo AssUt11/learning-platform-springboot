@@ -75,8 +75,9 @@ test("教师注册后进入课程创作工作台", async ({ page }, testInfo) =>
 
     await expect(page.getByRole("heading", { name: "课程中心" })).toBeVisible();
     await page.getByRole("button", { name: "课程上传/管理" }).click();
-    await expect(page.getByRole("heading", { name: "课程创作、审核反馈与学习洞察" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "提交视频或文字课程" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "教学工作台", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "新建课程", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "新建课程", exact: true })).toBeVisible();
     expect(pageErrors).toEqual([]);
   } finally {
     await cleanupUser(email);
@@ -94,7 +95,7 @@ test("管理员登录后进入内容治理中心", async ({ page }) => {
     .fill(process.env.E2E_ADMIN_PASSWORD || "admin-dev-2026");
   await page.getByRole("button", { name: "登录系统" }).click();
 
-  await expect(page.getByRole("heading", { name: "内容治理与站点运行中心" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /课程与视频/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "管理控制台" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /课程与视频/ })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

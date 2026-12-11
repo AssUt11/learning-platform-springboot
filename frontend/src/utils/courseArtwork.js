@@ -1,6 +1,10 @@
 // Shared by cards and the course detail. Match the lesson subject before broad
 // category names so a probability course is never illustrated as generic maths.
 const TOPICS = [
+  { match: /Java.*语法|Java.*入门|开发环境/i, key: "java", title: "Java 语法", subtitle: "变量 · 分支 · 循环", scene: "code", tone: "blue", symbol: "java", code: ["int total = 0;", "for (int n : values) {", "  total += n;", "}"] },
+  { match: /Java.*集合|集合框架|泛型/i, key: "java", title: "Java 集合", subtitle: "列表 · 映射 · 泛型", scene: "tree", tone: "teal", symbol: "java" },
+  { match: /Java.*并发|线程安全/i, key: "java", title: "Java 并发", subtitle: "线程 · 同步 · 任务", scene: "pipeline", tone: "slate", symbol: "java" },
+  { match: /面向对象/i, key: "java", title: "面向对象", subtitle: "封装 · 继承 · 多态", scene: "tree", tone: "slate", symbol: "java" },
   { match: /概率|统计|随机变量|方差/, key: "probability", title: "概率与统计", subtitle: "分布 · 期望 · 波动", scene: "probability", tone: "blue" },
   { match: /线性代数|矩阵|线性方程/, key: "algebra", title: "线性代数", subtitle: "向量 · 矩阵 · 变换", scene: "matrix", tone: "slate" },
   { match: /高等数学|微积分|极限|导数|积分/, key: "calculus", title: "高等数学", subtitle: "极限 · 变化 · 累积", scene: "calculus", tone: "blue" },

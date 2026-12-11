@@ -109,7 +109,6 @@ export default function AuthPage({ onDone, notice }) {
             <br />
             都有清晰的方向
           </h1>
-          <p>从课程体系到知识图谱，把分散的内容整理成一条看得见、走得通的学习路径。</p>
           <div className="auth-proof" aria-label="平台能力">
             <span>
               <b>6</b> 大学习领域
@@ -131,7 +130,6 @@ export default function AuthPage({ onDone, notice }) {
           <div>
             <span className="eyebrow">欢迎回来</span>
             <h2>{mode === "login" ? "登录学习空间" : "创建你的学习空间"}</h2>
-            <p>{mode === "login" ? "继续上次的学习进度。" : "只需一分钟，即可开始规划课程。"}</p>
           </div>
         </div>
         <div className="segmented">
@@ -306,7 +304,7 @@ export function InterestSetupPage({ selected, catalogSubjects, onSave, logout })
         <div className="page-title">
           <span className="eyebrow">首次兴趣选择</span>
           <h2>选择你感兴趣的学习方向</h2>
-          <p>选择一到三个学习方向，首页会优先整理相关课程与知识节点。之后也可以随时调整。</p>
+          <p>选择 1–3 个学习方向</p>
         </div>
         <button className="preference-logout-react" onClick={logout}>
           退出登录
