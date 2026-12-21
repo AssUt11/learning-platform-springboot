@@ -25,6 +25,7 @@ class AdaptiveLearningServiceTest {
         AdaptiveLearningService.applyFeedback(node, List.of(lesson(1, 100, null)));
         assertEquals("建议自测", node.get("learningState"));
         assertNull(node.get("quizScore"));
+        assertEquals("pending_quiz", node.get("nodeState"));
     }
 
     @Test
@@ -35,6 +36,7 @@ class AdaptiveLearningServiceTest {
             List.of(lesson(1, 100, 100), lesson(2, 100, 0))
         );
         assertEquals("优先复习", node.get("learningState"));
+        assertEquals("needs_review", node.get("nodeState"));
         assertEquals(2L, node.get("nextLessonId"));
     }
 
@@ -46,6 +48,14 @@ class AdaptiveLearningServiceTest {
             List.of(lesson(1, 100, 100), lesson(2, 100, 70))
         );
         assertEquals("建议自测", node.get("learningState"));
+    }
+
+    @Test
+    void consolidationOpensTheWeakLessonEvenWithOtherUnfinishedLessons() {
+        var node = new HashMap<String, Object>();
+        AdaptiveLearningService.applyFeedback(node, List.of(lesson(1, 0, null), lesson(2, 100, 70)));
+        assertEquals("needs_review", node.get("nodeState"));
+        assertEquals(2L, node.get("nextLessonId"));
     }
 
     @Test

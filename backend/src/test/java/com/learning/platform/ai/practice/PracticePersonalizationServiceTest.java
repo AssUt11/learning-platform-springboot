@@ -33,6 +33,20 @@ class PracticePersonalizationServiceTest {
         when(jdbc.queryForList(contains("order by id desc limit 30"), eq(user), eq(12L))).thenReturn(history);
     }
 
+    @Test void reinforcementPromptAndAnnotationsAreLimitedToTheWrongQuestion() {
+        data(7,List.of(source(34,100)),List.of());
+        var wrong = Map.<String,Object>of("stem","事务主要保证什么？","options",List.of("一致性","扫描","索引","计划"),"answer",0,
+            "reference","事务用于保证一致性。","knowledgePoints",List.of("事务"));
+        var state = Map.<String,Object>of("sourceQuizId","base","targets",List.of(Map.of("index",1,"question",wrong)));
+        var plan = service.reinforcementPlan(7,12,34,state);
+        assertTrue(plan.evidence().contains("事务用于保证一致性。"));
+        assertFalse(plan.evidence().contains("索引可以减少查找扫描"));
+        assertEquals(List.of("事务"),plan.summary().get("knowledgePoints"));
+        var tagged = plan.annotate(List.of(wrong)).get(0);
+        assertEquals(1,tagged.get("sourceQuestionIndex")); assertEquals("base",tagged.get("sourceQuizId"));
+        assertEquals(List.of("事务"),tagged.get("knowledgePoints"));
+    }
+
     @Test void coldStartIsUnassessedAndDoesNotSelectUnstudiedMaterial() {
         data(7, List.of(source(34, 100), source(35, 0)), List.of());
         var plan = service.plan(7, 12, null, true, null);

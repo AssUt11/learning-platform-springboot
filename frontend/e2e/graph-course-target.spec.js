@@ -94,7 +94,7 @@ test("多个同名课时在手机上立即显示所属课程选择", async ({ pa
 test("全屏画布可点击知识点并显示多个关联课时", async ({ page }) => {
   await setup(page, [target(), target(22, 401, "概率论进阶")]);
   test.skip(!await page.evaluate(() => document.fullscreenEnabled), "浏览器未启用全屏");
-  await page.getByRole("button", { name: "切换全屏", exact: true }).click();
+  await page.getByRole("button", { name: "全屏查看", exact: true }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await graphNode(page).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
@@ -118,14 +118,15 @@ test("画布工具改变实际图谱尺寸，列表只保留可操作的全屏�
   await tools.getByRole("button", { name: "放大", exact: true }).click();
   await expect.poll(width).toBeCloseTo(originalWidth * 1.1, 0);
 
-  const fullscreen = tools.getByRole("button", { name: "切换全屏", exact: true });
+  const fullscreen = graph.locator(".knowledge-plot-toolbar").getByRole("button", { name: /^(全屏查看|退出全屏)$/ });
+  await expect(fullscreen).toBeInViewport();
   const checkFullscreenLayout = async () => {
     await expect(fullscreen).toHaveAttribute("aria-pressed", "true");
     const toolbar = await graph.locator(".knowledge-plot-toolbar").boundingBox();
     const canvas = await graph.locator(".graph-canvas").boundingBox();
-    const footer = await graph.locator(".neo4j-plot-footer").boundingBox();
-    expect(canvas.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1);
-    expect(footer.y).toBeGreaterThanOrEqual(canvas.y + canvas.height - 1);
+    const controls = await graph.locator(".neo4j-plot-footer").boundingBox();
+    expect(controls.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1);
+    expect(canvas.y).toBeGreaterThanOrEqual(controls.y + controls.height - 1);
     await expect(fullscreen).toBeInViewport();
   };
   if (await page.evaluate(() => document.fullscreenEnabled)) {
@@ -138,7 +139,7 @@ test("画布工具改变实际图谱尺寸，列表只保留可操作的全屏�
 
   await graph.getByRole("button", { name: "列表视图", exact: true }).click();
   await expect(graph.getByRole("list", { name: "当前图谱节点", exact: true })).toBeVisible();
-  await expect(tools.getByRole("button")).toHaveCount(1);
+  await expect(tools.getByRole("button")).toHaveCount(0);
   await expect(fullscreen).toHaveText("全屏查看");
   await expect(tools.locator(".graph-zoom-value")).toHaveCount(0);
   const hierarchy = graph.locator(".knowledge-hierarchy");

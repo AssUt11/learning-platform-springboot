@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, BarChart3, BookOpen, ChevronDown, GitBranch, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, BarChart3, BookOpen, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import CourseCard from "./CourseCard";
 import CourseThemeShowcase from "./CourseThemeShowcase";
 import { getCourses } from "../api/course";
@@ -43,7 +43,7 @@ function LearningStrip({ user, setPage }) {
 export default function CourseHomePage({ user, resources = [], setResources, resourceMeta, setResourceMeta, platformCategories = [], setPage, setSelectedSubject }) {
   const initial = new URLSearchParams(window.location.search);
   const [query, setQuery] = useState(() => initial.get("subject") || "");
-  const [selection, setSelection] = useState(() => ({ keyword: initial.get("subject") || "", categoryId: "", directionId: "", learningStage: initial.get("stage") || "" }));
+  const [selection, setSelection] = useState(() => ({ keyword: initial.get("subject") || "", categoryId: "", directionId: "", track: "", learningStage: initial.get("stage") || "" }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requestId = useRef(0);
@@ -86,7 +86,7 @@ export default function CourseHomePage({ user, resources = [], setResources, res
   const categories = [{ id: "", name: "全部课程" }, ...platformCategories];
   const selectCategory = (id) => {
     setQuery("");
-    load({ ...selectionRef.current, keyword: "", categoryId: id, directionId: "" });
+    load({ ...selectionRef.current, keyword: "", categoryId: id, directionId: "", track: "" });
   };
   const categoryKeyboard = (event, index) => {
     const next = event.key === "ArrowRight" ? (index + 1) % categories.length : event.key === "ArrowLeft" ? (index - 1 + categories.length) % categories.length : event.key === "Home" ? 0 : event.key === "End" ? categories.length - 1 : -1;
@@ -95,15 +95,8 @@ export default function CourseHomePage({ user, resources = [], setResources, res
     selectCategory(categories[next].id);
     categoryRef.current?.querySelectorAll('[role="tab"]')[next]?.focus();
   };
-  const openGraph = (subject) => { setSelectedSubject(subject); setPage("graph", { view: "catalog" }); };
+  const openGraph = (subject) => { setSelectedSubject(subject); setPage("graph", { view: "catalog", mode: "knowledge" }); };
   const openCourseGraph = (course) => setPage("graph", { view: "path", courseId: course.id });
-  const openCatalog = () => {
-    const catalog = document.getElementById("featured-courses");
-    if (!catalog) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: Math.max(0, window.scrollY + catalog.getBoundingClientRect().top - 88), behavior: reduced ? "instant" : "smooth" });
-    catalog.focus({ preventScroll: true });
-  };
   const resumeCourse = async (course, options) => {
     const progress = await getCourseLearningProgress(course.id, options);
     if (options.signal.aborted) return;
@@ -113,15 +106,14 @@ export default function CourseHomePage({ user, resources = [], setResources, res
     });
   };
   return <main className="content course-home">
-    {user?.role === "student" && <LearningStrip key={user.id} user={user} setPage={setPage} />}
-    <div className="course-home-about"><CourseThemeShowcase onOpenGraph={() => openGraph(category?.name || "软件工程")} onOpenMonitoring={() => setPage("agents")} onOpenCatalog={openCatalog} /></div>
     <header className="course-home-heading">
       <h1>课程中心</h1>
-      <nav className="course-home-shortcuts" aria-label="学习快捷入口"><button type="button" onClick={() => setPage("learning")}>我的学习</button><button type="button" onClick={() => openGraph(category?.name || "软件工程")}>知识图谱</button><button type="button" onClick={() => setPage("agents")}>学情监测</button></nav>
+      <div className="course-home-tracks" role="group" aria-label="开发方向分类">{[{ id: "", label: "全部开发方向" }, { id: "frontend", label: "前端开发" }, { id: "backend", label: "后端开发" }, { id: "mobile", label: "移动开发" }].map(track => <button key={track.id} type="button" aria-pressed={selection.track === track.id} onClick={() => load({ ...selectionRef.current, track: track.id, categoryId: "", directionId: "" })}>{track.label}</button>)}</div>
       <form className="course-home-search" onSubmit={event => { event.preventDefault(); load({ ...selectionRef.current, keyword: query.trim() }); }}>
         <Search size={18} /><input aria-label="搜索课程或知识点" placeholder="搜索课程、方向或知识点" value={query} onChange={event => setQuery(event.target.value)} /><button type="submit" aria-label="搜索课程"><ArrowRight size={18} /></button>
       </form>
     </header>
+    <div className="course-home-about"><CourseThemeShowcase onOpenGraph={() => openGraph(category?.name || "软件工程")} onOpenPlanning={() => setPage("planning", { mode: "home" })} onOpenReport={() => setPage("report")} /></div>
     <section className="course-catalog" id="featured-courses" aria-label="课程目录" tabIndex={-1}>
       <div className="course-category-tabs" role="tablist" aria-label="课程学科分类" ref={categoryRef}>
         {categories.map((item, index) => <button type="button" role="tab" key={item.id} id={`course-category-${item.id || "all"}`} aria-selected={String(selection.categoryId) === String(item.id)} aria-controls="course-catalog-results" tabIndex={String(selection.categoryId) === String(item.id) ? 0 : -1} onKeyDown={event => categoryKeyboard(event, index)} onClick={() => selectCategory(item.id)}>{item.name}</button>)}
@@ -139,15 +131,15 @@ export default function CourseHomePage({ user, resources = [], setResources, res
       </div>
       {error && <div className="inline-error-state" role="alert"><span>{error}</span><button disabled={loading} onClick={() => load(selectionRef.current, lastPage.current)}>重新加载</button></div>}
       <div id="course-catalog-results" role="tabpanel" aria-labelledby={`course-category-${selection.categoryId || "all"}`} aria-busy={loading}>
-        <div className="course-recommendation-heading"><h2>{selection.keyword || selection.categoryId || selection.learningStage ? "匹配课程" : "课程推荐"}</h2></div>
+        <div className="course-recommendation-heading"><h2>{selection.keyword || selection.categoryId || selection.learningStage || selection.track ? "匹配课程" : "课程推荐"}</h2></div>
         {loading && !courses.length ? <div className="course-grid-loading"><span role="status">正在读取课程目录…</span><div aria-hidden="true">{[1, 2, 3, 4].map(id => <i key={id} />)}</div></div> : <section className={`resource-grid studio-course-grid${loading ? " is-updating" : ""}`} aria-label="课程列表">
           {courses.map(item => <CourseCard item={item} key={item.id} onUpdate={(id, patch) => setResources(current => current.map(row => row.id === id ? { ...row, ...patch } : row))} onOpenCourse={course => setPage("course", { courseId: course.id })} onResume={user?.role === "student" ? resumeCourse : undefined} onOpenGraph={openCourseGraph} />)}
-          {!courses.length && !loading && !error && <div className="course-no-results"><BookOpen size={26} /><h2>这个分类暂时没有匹配课程</h2><p>{examCategory ? "试试其他科目，或清除搜索条件。" : "试试其他阶段，或清除搜索条件。"}</p><button onClick={() => { setQuery(""); load({ keyword: "", categoryId: "", directionId: "", learningStage: "" }); }}>查看全部课程</button></div>}
+          {!courses.length && !loading && !error && <div className="course-no-results"><BookOpen size={26} /><h2>这个分类暂时没有匹配课程</h2><p>{examCategory ? "试试其他科目，或清除搜索条件。" : "试试其他阶段，或清除搜索条件。"}</p><button onClick={() => { setQuery(""); load({ keyword: "", categoryId: "", directionId: "", learningStage: "", track: "" }); }}>查看全部课程</button></div>}
         </section>}
       </div>
       {(resourceMeta?.totalPages || 1) > 1 && <div className="pager-row"><button disabled={loading || resourceMeta.page <= 1} onClick={() => load(selectionRef.current, resourceMeta.page - 1)}>上一页</button><span>{resourceMeta.page} / {resourceMeta.totalPages}</span><button disabled={loading || resourceMeta.page >= resourceMeta.totalPages} onClick={() => load(selectionRef.current, resourceMeta.page + 1)}>下一页</button></div>}
     </section>
-    {user && user.role !== "student" && <LearningStrip key={user.id} user={user} setPage={setPage} />}
-    <footer className="course-home-footer"><button onClick={() => setPage("chat")}>向 AI伴学 提问<ArrowRight size={14} /></button><button onClick={() => openGraph(category?.name || "软件工程")}><GitBranch size={15} />查看公共课程图谱</button></footer>
+    <LearningStrip user={user} setPage={setPage} />
+    <footer className="course-home-footer"><button onClick={() => setPage("chat")}>向学习助手提问<ArrowRight size={14} /></button></footer>
   </main>;
 }

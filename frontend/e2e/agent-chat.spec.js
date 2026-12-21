@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-async function setup(page, { role = "student", holdFirst = false, failFirst = false } = {}) {
+async function setup(page, { role = "student", holdFirst = false, failFirst = false, unreadCount = 0 } = {}) {
   const calls = [];
   const chats = [];
   let release;
   await page.addInitScript(
     ({ role }) => {
-      localStorage.setItem("learning_user", JSON.stringify({ id: 41, name: "聊天测试用户", role }));
+      localStorage.setItem("learning_user", JSON.stringify({ id: 41, name: "聊天测试用户名称很长", role }));
       localStorage.setItem("learning_token", "chat-test-token");
     },
     { role }
@@ -67,6 +67,7 @@ async function setup(page, { role = "student", holdFirst = false, failFirst = fa
       }
       return finish();
     } else if (url.pathname === "/api/preferences") data = { subjects: ["Java"] };
+    else if (url.pathname === "/api/messages/unread-count") data = { unreadCount };
     else if (url.pathname === "/api/categories") data = [];
     else if (url.pathname === "/api/courses") data = { list: [], total: 0, totalPages: 1 };
     await route.fulfill({ json: { code: 200, data } });
@@ -77,12 +78,20 @@ async function setup(page, { role = "student", holdFirst = false, failFirst = fa
 
 for (const role of ["student", "teacher"]) {
   test(`${role} 导航在消息后显示 AI伴学，可填写建议问题`, async ({ page }) => {
-    await setup(page, { role });
-    const labels = await page
-      .getByRole("navigation", { name: "主导航" })
-      .getByRole("button")
-      .allTextContents();
-    expect(labels[labels.indexOf("师生互动") + 1]).toBe("AI伴学");
+    await setup(page, { role, unreadCount: 101 });
+    const buttons = page.getByRole("navigation", { name: "主导航" }).getByRole("button");
+    const labels = ["课程中心", "专业知识图谱", "学习路径规划师", "我的学习", "学情监测", "师生互动", "AI伴学"];
+    if (role === "teacher") labels.push("课程上传/管理");
+    await expect(buttons.locator("span:first-of-type")).toHaveText(labels);
+    await expect(buttons.locator(".navigation-unread")).toHaveText("99+");
+    for (const width of [1181, 1280, 1300, 1440, 1500, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.locator(".topbar").evaluate(bar => {
+        const controls = bar.querySelectorAll(".brand-button, nav button, .profile-trigger");
+        const boxes = Array.from(controls, el => el.getBoundingClientRect());
+        return boxes.every((box, i) => box.width > 0 && box.right <= innerWidth && (!i || box.left >= boxes[i - 1].right));
+      }), `主导航应在 ${width} 像素宽的窗口中完整显示`).toBe(true);
+    }
     await expect(page.getByRole("heading", { name: "AI伴学", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "如何制定一周学习计划？" }).click();
     await expect(page.getByRole("textbox", { name: "发送给 Agent 的问题" })).toHaveValue(
@@ -98,7 +107,7 @@ test("独立聊天流式回答、切页继续、多轮追问、历史和刷新�
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect.poll(() => state.calls.length).toBe(1);
   const nav = page.getByRole("navigation", { name: "主导航" });
-  await nav.getByRole("button", { name: "首页", exact: true }).click();
+  await nav.getByRole("button", { name: "课程中心", exact: true }).click();
   await state.release();
   await nav.getByRole("button", { name: "AI伴学", exact: true }).click();
   await expect(page.locator(".agent-chat-message.assistant")).toContainText("这是第一轮的回答。");

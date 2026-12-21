@@ -59,6 +59,55 @@ class AssessmentGenerationServiceTest {
         normalModel(0);
     }
     @AfterEach void cleanup(){if(hold!=null)hold.countDown();service.close();}
+
+    @Test void pairedReadingSupportsVideoQuizAndReinforcementWithoutMovingTheResult() throws Exception {
+        jdbc.execute("alter table ai_practice_sessions add column source_quiz_id varchar(36)");
+        jdbc.update("insert into course_lessons values(13,1000,'事务与隔离 · 讲解视频','video','published',3)");
+        jdbc.update("update lesson_assets set content_text=? where lesson_id=12", "其他课时讲义不应出现在题目里。".repeat(6));
+        when(provider.chatTurn(anyList(), anyList(), eq(true), any())).thenAnswer(call -> {
+            List<Map<String, Object>> messages = call.getArgument(0);
+            String prompt = String.valueOf(messages.get(1).get("content"));
+            assertTrue(prompt.contains("事务用于保证一致性。"));
+            assertFalse(prompt.contains("其他课时讲义"));
+            String stem = calls.incrementAndGet() == 1 ? "事务的作用是什么？" : "转账时事务能起到什么作用？";
+            return reply(List.of(Map.of("stem", stem, "options", List.of("保证一致性", "更换字体", "隐藏课程", "关闭窗口"),
+                "answer", 0, "explanation", "事务用于保证一致性。", "reference", "事务用于保证一致性。")));
+        });
+        var quiz = practice.generate(1, 10, 13);
+        assertEquals(13L, quiz.get("lessonId"));
+        var result = practice.submit(1, (String) quiz.get("quizId"), List.of(1));
+        assertEquals(List.of("事务与隔离"), new ArrayList<>((Collection<?>) result.get("wrongKnowledgePoints")));
+        var retry = practice.generateReinforcement(1, 10, 13);
+        assertEquals(13L, retry.get("lessonId"));
+        assertEquals(100, practice.submit(1, (String) retry.get("quizId"), List.of(0)).get("score"));
+        assertEquals(false, practice.reinforcementState(1, 10, 13).get("eligible"));
+        assertEquals(false, practice.latest(1, 10, 11).get("available"));
+    }
+
+    @Test void videoRejectsUnrelatedUnpublishedOrAmbiguousReadingsAndPrefersOwnTranscript() throws Exception {
+        jdbc.update("insert into course_lessons values(13,1000,'事务 · 视频讲解','video','published',3)");
+        jdbc.update("insert into course_chapters values(1001,100,'published',2,'另一个章节'),(2000,200,'published',1,'另一门课程')");
+        jdbc.update("""
+            insert into course_lessons values(14,1001,'事务','article','published',1),
+            (15,2000,'事务','article','published',1),(16,1000,'事务','article','draft',4),
+            (17,1000,'事务 · 图文精讲','article','published',5)
+            """);
+        jdbc.update("insert into lesson_assets values(3,14,1,'ready',?),(4,15,1,'ready',?),(5,16,1,'ready',?),(6,17,1,'pending',?)",
+            material, material, material, material);
+        assertEquals(409, assertThrows(BusinessException.class, () -> practice.generate(1, 10, 13)).getCode());
+        jdbc.update("update lesson_assets set transcoding_status='ready' where lesson_id=17");
+        var personalization = new PracticePersonalizationService(jdbc, mapper);
+        assertEquals(17L, personalization.plan(1, 10, 13L, false, null).summary().get("readingLessonId"));
+        jdbc.update("update course_lessons set status='published' where id=16");
+        assertEquals(409, assertThrows(BusinessException.class, () -> practice.generate(1, 10, 13)).getCode());
+        jdbc.update("update course_lessons set status='draft' where id=16");
+        jdbc.update("insert into lesson_assets values(7,13,1,'ready',?)", "视频本身具有完整文字摘要。".repeat(6));
+        var video = personalization.plan(1, 10, 13L, false, null);
+        assertTrue(video.evidence().contains("视频本身具有完整文字摘要"));
+        assertFalse(video.summary().containsKey("readingLessonId"));
+        verify(provider, never()).chatTurn(anyList(), anyList(), eq(true), any());
+    }
+
     void normalModel(int failAt)throws Exception{
         when(provider.chatTurn(anyList(),anyList(),eq(true),any())).thenAnswer(invocation->{
             int call=calls.incrementAndGet();models.add(AiModelContext.current());
@@ -210,7 +259,10 @@ class AssessmentGenerationServiceTest {
             store.schema();
         }
         assertEquals("legacy",((Map<?,?>)service.state(1,10).get("quiz")).get("quizId"));
+        assertEquals(false,((Map<?,?>)service.state(1,10).get("quiz")).get("available"));
+        assertEquals(409, assertThrows(BusinessException.class, () -> practice.submit(1, "legacy", List.of())).getCode());
         assertNull(service.state(1,10,new AssessmentScope(null,"normal")).get("quiz"));
+        assertNotNull(service.start(1,10,"基础",10,"").get("generation"));
     }
 
     @Test void withdrawnCourseCannotPublishASetWhileGenerationIsInFlight()throws Exception{

@@ -588,9 +588,120 @@ export default function KnowledgeGraph({
         <div className="knowledge-plot-toolbar">
           <GraphViewToggle value={presentation} onChange={setPresentation} />
           {presentation === "list" && progressError && <div className="inline-error-state" role="alert">{progressError}<button type="button" onClick={() => setProgressReload(value => value + 1)}>重新加载进度</button></div>}
+          <button type="button" className="graph-fullscreen-button knowledge-plot-fullscreen" title={isFullscreen ? "退出全屏" : "全屏查看"} aria-label={isFullscreen ? "退出全屏" : "全屏查看"} aria-pressed={isFullscreen} onClick={openFullscreen}>
+            {isFullscreen ? <Minimize size={17} aria-hidden="true" /> : <Maximize size={17} aria-hidden="true" />}<span>{isFullscreen ? "退出全屏" : "全屏查看"}</span>
+          </button>
           <button className="knowledge-plot-back" type="button" disabled={allCategories && !stageFilter} onClick={goBack}>
             <ArrowLeft size={15} aria-hidden="true" />返回上一级
           </button>
+        </div>
+        <div className="neo4j-plot-footer" role="group" aria-label="图谱信息与操作">
+          <div className="knowledge-plot-navigation">
+          <div className="neo4j-plot-pages">
+            {viewport.pageCount > 1 && (
+              <button
+                type="button"
+                aria-label="上一页节点"
+                onClick={() => {
+                  resetCourseTargets();
+                  setPageIndex(viewport.currentPage - 1);
+                }}
+                disabled={viewport.currentPage === 0}
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+            )}
+            <span role="status">
+              {graphLoading
+                ? "正在加载…"
+                : keyword.trim()
+                  ? `${viewport.total} 个匹配节点`
+                  : viewport.overview
+                    ? categoryPath.length === 1
+                      ? "选择学习方向"
+                      : "选择阶段查看知识点"
+                    : `${viewport.total} 个${allCategories ? "课程大类" : "关联节点"}`}
+              {viewport.pageCount > 1 && ` · ${viewport.currentPage + 1}/${viewport.pageCount}`}
+            </span>
+            {viewport.pageCount > 1 && (
+              <button
+                type="button"
+                aria-label="下一页节点"
+                onClick={() => {
+                  resetCourseTargets();
+                  setPageIndex(viewport.currentPage + 1);
+                }}
+                disabled={viewport.currentPage + 1 === viewport.pageCount}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          </div>
+          <div className="graph-tools" role="group" aria-label="画布操作">
+            {presentation === "graph" && <>
+            <button
+              type="button"
+              title={motionPaused ? "继续动效" : "暂停动效"}
+              aria-label={motionPaused ? "继续动效" : "暂停动效"}
+              aria-pressed={motionPaused}
+              onClick={() => setMotionPaused((value) => !value)}
+            >
+              {motionPaused ? (
+                <Play size={17} aria-hidden="true" />
+              ) : (
+                <Pause size={17} aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              title="缩小"
+              aria-label="缩小"
+              disabled={zoom <= 0.5}
+              onClick={() => setZoom((value) => Math.max(Math.round((value - 0.1) * 10) / 10, 0.5))}
+            >
+              <ZoomOut size={17} aria-hidden="true" />
+            </button>
+            <span className="graph-zoom-value">{Math.round(zoom * 100)}%</span>
+            <button
+              type="button"
+              title="放大"
+              aria-label="放大"
+              disabled={zoom >= 1.3}
+              onClick={() => setZoom((value) => Math.min(Math.round((value + 0.1) * 10) / 10, 1.3))}
+            >
+              <ZoomIn size={17} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              title="重置视图"
+              aria-label="重置视图"
+              onClick={() => {
+                setZoom(1);
+                setNodePositions({});
+              }}
+            >
+              <RefreshCcw size={17} aria-hidden="true" />
+            </button>
+            </>}
+          </div>
+          <div className="graph-legend" aria-label="学习进度图例">
+            <span>
+              <i className="knowledge-not-started-dot" /> 未开始
+            </span>
+            <span>
+              <i className="knowledge-in-progress-dot" /> 学习中
+            </span>
+            <span>
+              <i className="knowledge-completed-dot" /> 已完成
+            </span>
+            {viewport.links.some((link) => link.type === "STAGE_GROUP") && (
+              <span>
+                <i className="neo4j-stage-line" />
+                阶段分组
+              </span>
+            )}
+          </div>
         </div>
         <div className="graph-canvas">
           {graphLoading ? (
@@ -708,118 +819,7 @@ export default function KnowledgeGraph({
             </>
           )}
         </div>
-        <footer className="neo4j-plot-footer">
-          <div className="knowledge-plot-navigation">
-          <div className="neo4j-plot-pages">
-            {viewport.pageCount > 1 && (
-              <button
-                type="button"
-                aria-label="上一页节点"
-                onClick={() => {
-                  resetCourseTargets();
-                  setPageIndex(viewport.currentPage - 1);
-                }}
-                disabled={viewport.currentPage === 0}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-            )}
-            <span role="status">
-              {graphLoading
-                ? "正在加载…"
-                : keyword.trim()
-                  ? `${viewport.total} 个匹配节点`
-                  : viewport.overview
-                    ? categoryPath.length === 1
-                      ? "选择学习方向"
-                      : "选择阶段查看知识点"
-                    : `${viewport.total} 个${allCategories ? "课程大类" : "关联节点"}`}
-              {viewport.pageCount > 1 && ` · ${viewport.currentPage + 1}/${viewport.pageCount}`}
-            </span>
-            {viewport.pageCount > 1 && (
-              <button
-                type="button"
-                aria-label="下一页节点"
-                onClick={() => {
-                  resetCourseTargets();
-                  setPageIndex(viewport.currentPage + 1);
-                }}
-                disabled={viewport.currentPage + 1 === viewport.pageCount}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-          </div>
-          <div className="graph-tools" role="group" aria-label="画布操作">
-            {presentation === "graph" && <>
-            <button
-              type="button"
-              title={motionPaused ? "继续动效" : "暂停动效"}
-              aria-label={motionPaused ? "继续动效" : "暂停动效"}
-              aria-pressed={motionPaused}
-              onClick={() => setMotionPaused((value) => !value)}
-            >
-              {motionPaused ? (
-                <Play size={17} aria-hidden="true" />
-              ) : (
-                <Pause size={17} aria-hidden="true" />
-              )}
-            </button>
-            <button
-              type="button"
-              title="缩小"
-              aria-label="缩小"
-              disabled={zoom <= 0.5}
-              onClick={() => setZoom((value) => Math.max(Math.round((value - 0.1) * 10) / 10, 0.5))}
-            >
-              <ZoomOut size={17} aria-hidden="true" />
-            </button>
-            <span className="graph-zoom-value">{Math.round(zoom * 100)}%</span>
-            <button
-              type="button"
-              title="放大"
-              aria-label="放大"
-              disabled={zoom >= 1.3}
-              onClick={() => setZoom((value) => Math.min(Math.round((value + 0.1) * 10) / 10, 1.3))}
-            >
-              <ZoomIn size={17} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              title="重置视图"
-              aria-label="重置视图"
-              onClick={() => {
-                setZoom(1);
-                setNodePositions({});
-              }}
-            >
-              <RefreshCcw size={17} aria-hidden="true" />
-            </button>
-            </>}
-            <button type="button" className={presentation === "list" ? "graph-fullscreen-button" : undefined} title={isFullscreen ? "退出全屏" : "全屏查看"} aria-label="切换全屏" aria-pressed={isFullscreen} onClick={openFullscreen}>
-              {isFullscreen ? <Minimize size={17} aria-hidden="true" /> : <Maximize size={17} aria-hidden="true" />}
-              {presentation === "list" && <span>{isFullscreen ? "退出全屏" : "全屏查看"}</span>}
-            </button>
-          </div>
-          <div className="graph-legend" aria-label="学习进度图例">
-            <span>
-              <i className="knowledge-not-started-dot" /> 未开始
-            </span>
-            <span>
-              <i className="knowledge-in-progress-dot" /> 学习中
-            </span>
-            <span>
-              <i className="knowledge-completed-dot" /> 已完成
-            </span>
-            {viewport.links.some((link) => link.type === "STAGE_GROUP") && (
-              <span>
-                <i className="neo4j-stage-line" />
-                阶段分组
-              </span>
-            )}
-          </div>
-        </footer>
+
       </section>
       {presentation !== "list" && !graphLoading && active && (
         <aside className="node-detail" aria-label="当前节点详情">

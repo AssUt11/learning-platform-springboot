@@ -70,6 +70,65 @@ test("公共目录和 Neo4j 列表可逐级进入，目录请求合并缓存", a
   await expect(graph.locator(".graph-stage")).toBeVisible();
   expect(state.writes).toEqual([]);
 });
+test("Neo4j 列表在普通和全屏下横向铺开，展开与返回后各列仍在画布内", async ({ page }, testInfo) => {
+  const state = await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/graph?view=catalog&mode=knowledge");
+  const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
+  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  const list = graph.getByRole("list", { name: "当前图谱节点" });
+  const directions = list.locator('[data-hierarchy-column="directions"]');
+  const stages = list.locator('[data-hierarchy-column="stages"]');
+  const checkLayout = async () => {
+    await expect.poll(() => list.evaluate(root => {
+      const frame = root.closest(".graph-canvas").getBoundingClientRect();
+      const cards = [...root.querySelectorAll("[data-hierarchy-column]")].map(column =>
+        column.querySelector("[data-graph-list-node]")?.getBoundingClientRect()
+      ).filter(Boolean);
+      return {
+        wide: cards.at(-1).right >= frame.left + frame.width * 0.8,
+        separated: cards.every((card, i) => !i || card.left > cards[i - 1].right),
+        visible: cards.every(card => card.left >= frame.left - 1 && card.right <= frame.right + 1),
+        noOverflow: root.scrollWidth <= root.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth
+      };
+    })).toEqual({ wide: true, separated: true, visible: true, noOverflow: true });
+  };
+
+  await list.getByRole("button", { name: /^软件工程，/ }).click();
+  await expect(directions.getByRole("button")).toHaveCount(3);
+  for (const width of [1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkLayout();
+    await graph.screenshot({ path: testInfo.outputPath(`directions-${width}.png`), animations: "disabled" });
+    await graph.getByRole("button", { name: "全屏查看", exact: true }).click();
+    await expect.poll(() => graph.evaluate(node => document.fullscreenElement === node)).toBe(true);
+    await checkLayout();
+    await graph.screenshot({ path: testInfo.outputPath(`directions-fullscreen-${width}.png`), animations: "disabled" });
+    await directions.getByRole("button", { name: /^Java，/ }).click();
+    await expect(stages.getByRole("button")).toHaveCount(3);
+    await checkLayout();
+    await graph.getByRole("button", { name: "返回上一级", exact: true }).click();
+    await expect(stages).toHaveCount(0);
+    await expect(directions.getByRole("button")).toHaveCount(3);
+    await checkLayout();
+    await graph.getByRole("button", { name: "退出全屏", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await checkLayout();
+  }
+  await page.route("**/api/knowledge/course-targets?*", route => route.fulfill({
+    json: { code: 200, data: [{ courseId: 101, lessonId: 701, courseTitle: "Java 基础：变量的定义与使用", lessonTitle: "变量讲解", topicTitle: "变量" }] }
+  }));
+  await directions.getByRole("button", { name: /^Java，/ }).click();
+  await list.locator('[data-hierarchy-column="topics"] button').first().click();
+  await expect(list.locator(".kind-course button")).toContainText("变量的定义与使用");
+  await expect(list.locator("[data-hierarchy-column]")).toHaveCount(6);
+  for (const width of [1100, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkLayout();
+  }
+  expect(state.writes).toEqual([]);
+});
+
 test("知识分类按阶梯分支展开，阶段互为同级，展开后保留上级", async ({ page }, testInfo) => {
   const state = await setup(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -316,6 +375,14 @@ test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page 
   await expect(toolbar.getByRole("button", { name: "返回上一级", exact: true })).toBeVisible();
   const toolbarBounds = await toolbar.boundingBox(), backBounds = await back.boundingBox();
   expect(Math.abs(backBounds.x + backBounds.width - toolbarBounds.x - toolbarBounds.width + 16)).toBeLessThan(2);
+  const fullscreen = toolbar.getByRole("button", { name: "全屏查看", exact: true });
+  await expect(fullscreen).toBeInViewport();
+  const fullscreenBounds = await fullscreen.boundingBox();
+  expect(fullscreenBounds.x + fullscreenBounds.width).toBeLessThan(backBounds.x);
+  await fullscreen.click();
+  await expect.poll(() => graph.evaluate(node => document.fullscreenElement === node)).toBe(true);
+  await toolbar.getByRole("button", { name: "退出全屏", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   const category = page.getByRole("combobox", { name: "课程大类" });
   await expect(title).toHaveText("全部大类");
   await expect(back).toBeDisabled();

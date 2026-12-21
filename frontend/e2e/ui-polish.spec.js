@@ -24,7 +24,7 @@ test("快速转页与返回保留导航实例，最终内容和选中状态一�
   await page.goto("/home");
   const nav = page.getByRole("navigation", { name: "主导航" });
   const original = await nav.elementHandle();
-  for (const name of ["我的学习", "学情监测", "首页", "学情监测"]) {
+  for (const name of ["我的学习", "学情监测", "课程中心", "学情监测"]) {
     await nav.getByRole("button", { name, exact: true }).click();
   }
   await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
@@ -65,7 +65,7 @@ test("动画API失败和减少动态效果都不会阻断实际转页", async ({
   await page.goto("/home");
   const nav = page.getByRole("navigation", { name: "主导航" });
   await nav.getByRole("button", { name: "我的学习", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "我的学习", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "我的学习", level: 1 })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await nav.getByRole("button", { name: "学情监测", exact: true }).click();
   await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();

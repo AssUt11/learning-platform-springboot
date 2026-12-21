@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { api } from "../utils/viewHelpers";
 import { GraduationCap, BookOpen, ShieldCheck, ArrowRight, CheckCircle2 } from "lucide-react";
 import { fallbackCatalog } from "../utils/catalogData";
+import BrandMark from "../components/BrandMark";
 
 export default function AuthPage({ onDone, notice }) {
   const [mode, setMode] = useState("login");
@@ -124,9 +125,7 @@ export default function AuthPage({ onDone, notice }) {
       </section>
       <section className="auth-panel">
         <div className="auth-panel-head">
-          <span className="brand-mark">
-            <GraduationCap size={22} />
-          </span>
+          <BrandMark />
           <div>
             <span className="eyebrow">欢迎回来</span>
             <h2>{mode === "login" ? "登录学习空间" : "创建你的学习空间"}</h2>

@@ -2,6 +2,7 @@ package com.learning.platform.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learning.platform.ai.context.Neo4jLearningContextService;
+import com.learning.platform.ai.practice.ReinforcementEvidenceService;
 import com.learning.platform.exception.BusinessException;
 import java.time.Instant;
 import java.util.*;
@@ -16,6 +17,10 @@ public class CourseKnowledgeMapService {
     private final KnowledgeTaxonomyService taxonomy;
     private final Neo4jLearningContextService graph;
     private final ObjectMapper mapper;
+    private ReinforcementEvidenceService reinforcement;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setReinforcement(ReinforcementEvidenceService reinforcement) { this.reinforcement = reinforcement; }
 
     public CourseKnowledgeMapService(JdbcTemplate jdbc, CourseContentValidationService validation,
         KnowledgeTaxonomyService taxonomy, Neo4jLearningContextService graph, ObjectMapper mapper) {
@@ -45,11 +50,12 @@ public class CourseKnowledgeMapService {
         if (focusCourseId != null && !catalog.containsKey(focusCourseId)) throw new BusinessException(404, "课程不存在或暂不可学习。");
 
         Map<Long, Map<String, Object>> lessons = new LinkedHashMap<>();
+        Map<String, ReinforcementEvidenceService.Feedback> feedback = reinforcement == null ? Map.of() : reinforcement.feedback(userId);
         for (var row : jdbc.queryForList("""
             select r.id courseId,l.id lessonId,l.title,l.lesson_type lessonType,l.duration_seconds durationSeconds,
               ch.id chapterId,ch.title chapterTitle,ch.sort_order chapterOrder,l.sort_order lessonOrder,
               coalesce(p.progress_percent,0) progressPercent,coalesce(p.completed,0) completed,
-              p.last_studied_at lastStudiedAt,q.score quizScore,q.submitted_at quizSubmittedAt
+              p.last_studied_at lastStudiedAt,q.quiz_id quizId,q.score quizScore,q.submitted_at quizSubmittedAt,q.practice_scope quizScope
             from resources r join courses c on c.legacy_resource_id=r.id
             join course_chapters ch on ch.course_id=c.id join course_lessons l on l.chapter_id=ch.id
             left join lesson_progress p on p.lesson_id=l.id and p.user_id=?
@@ -61,6 +67,11 @@ public class CourseKnowledgeMapService {
             """, userId, userId)) {
             if (!catalog.containsKey(number(row.get("courseId")))) continue;
             var lesson = new LinkedHashMap<>(row);
+            var corrected = feedback.get(Objects.toString(lesson.remove("quizId"), ""));
+            if (corrected != null) {
+                lesson.put("quizScore", corrected.score());
+                lesson.put("quizSubmittedAt", corrected.submittedAt());
+            }
             lesson.put("completed", Boolean.TRUE.equals(row.get("completed")) || number(row.get("completed")) == 1);
             lesson.put("progressPercent", Boolean.TRUE.equals(lesson.get("completed")) ? 100L : Math.max(0, Math.min(99, number(row.get("progressPercent")))));
             lesson.put("topicIds", new ArrayList<String>());

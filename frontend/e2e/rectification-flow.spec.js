@@ -10,10 +10,11 @@ test("课程搜索、首屏路径、章节提问、独立测验和学情更新�
   await expect(search).toBeInViewport();
   await search.fill("面向对象");
   await expect(page.getByRole("region", { name: "课程列表" }).locator(".resource-card")).toHaveCount(1);
-  await page.getByRole("navigation", { name: "学习快捷入口" }).getByRole("button", { name: "我的学习" }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "我的学习" }).click();
   const path = page.getByRole("region", { name: "我的学习计划" });
   await expect(path).toContainText("推荐依据：你选择了 Java 后端 方向");
   await expect(path.locator('[aria-current="step"]')).toContainText("面向对象");
+  await expect(path.locator('[aria-current="step"]')).toContainText("学习中");
   await expect(path.getByRole("button", { name: "继续学习", exact: true })).toBeInViewport();
   await expect(path.getByLabel("先修：Java 语法入门")).toBeVisible();
   await path.getByRole("button", { name: "继续学习", exact: true }).click();
@@ -27,7 +28,7 @@ test("课程搜索、首屏路径、章节提问、独立测验和学情更新�
   expect(state.questions).toEqual([{ content: "finally 在什么情况下不会执行？", lessonId: 21 }]);
   await page.getByRole("button", { name: "完成本课", exact: true }).click();
   await expect(page.getByRole("button", { name: "本课时已完成", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "开始测验", exact: true }).click();
+  await page.getByRole("button", { name: "本节知识点测验", exact: true }).click();
   await expect(page).toHaveURL(/\/quiz\/2\/21$/);
   await page.getByRole("radio").nth(0).check(); await page.getByRole("radio").nth(4).check();
   await page.getByRole("button", { name: "提交并查看解析" }).click();
@@ -37,7 +38,8 @@ test("课程搜索、首屏路径、章节提问、独立测验和学情更新�
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "学情监测", exact: true }).click();
   await expect(page.getByRole("heading", { name: "学情监测", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "学习统计", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "学情分析", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "完整学情报告", exact: true })).toBeVisible();
+  await expect(page.locator(".report-latest-quiz")).toContainText("本节测验 · 答对 1 / 2 题 · 50 分");
   await expect(page.locator(".report-metrics")).toContainText("1 / 1 课时");
   await expect(page.locator(".report-suggestions")).toContainText("答对 1/2 题");
   await page.getByRole("button", { name: "近 30 天" }).click();
@@ -45,8 +47,79 @@ test("课程搜索、首屏路径、章节提问、独立测验和学情更新�
   await page.getByRole("button", { name: "回看对应课时", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/2\/21$/);
   await page.goto("/learning");
-  await expect(path).toContainText("已完成 2 步");
-  await expect(path.locator('[aria-current="step"]')).toContainText("Spring Boot");
+  await expect(path).toContainText("已完成 1 步");
+  await expect(path.locator('[aria-current="step"]')).toContainText("待巩固");
+  await expect(page.locator(".learning-overview")).toContainText("50 分");
+  await page.getByRole("button", { name: "查看完整报告", exact: true }).click();
+  await expect(page.locator(".report-latest-quiz")).toContainText("50 分");
+});
+
+test("本节未提交或全对时均不生成强化题", async ({ page }) => {
+  const state = await setupLearningFlow(page);
+  await page.goto("/quiz/2/21");
+  const tab = page.getByRole("group", { name: "测验范围" }).getByRole("button", { name: "强化练习" });
+  await expect(tab).toBeDisabled();
+  await expect(page.getByText("先完成本节测验", { exact: true })).toBeVisible();
+  await page.getByRole("radio").nth(0).check();
+  await page.getByRole("radio").nth(5).check();
+  await page.getByRole("button", { name: "提交并查看解析" }).click();
+  const result = page.locator(".practice-result");
+  await expect(result).toContainText("100 分");
+  await expect(result).toContainText("本次无待强化知识点");
+  await expect(result.getByRole("button", { name: "开始强化练习" })).toBeDisabled();
+  await expect(tab).toBeDisabled();
+  await page.reload();
+  await expect(result).toContainText("本次无待强化知识点");
+  await expect(tab).toBeDisabled();
+  expect(state.reinforcementRequests).toBe(0);
+});
+
+test("完成阅读后可从待测验节点进入课时，强化只针对本次错题，完成后更新路径和报告", async ({ page }) => {
+  const state = await setupLearningFlow(page);
+  state.completed = true;
+  await page.goto("/learning");
+  const next = page.locator('[aria-current="step"]');
+  await expect(next).toContainText("待测验");
+  await next.click();
+  await expect(page).toHaveURL(/\/learn\/2\/21$/);
+  await page.getByRole("button", { name: "本节知识点测验", exact: true }).click();
+  await page.getByRole("radio").nth(0).check();
+  await page.getByRole("radio").nth(4).check();
+  await page.getByRole("button", { name: "提交并查看解析" }).click();
+  const result = page.locator(".practice-result");
+  await expect(page.locator("fieldset").last()).toContainText("需要巩固");
+  await expect(page.locator("fieldset").last()).toContainText("对应知识点：finally");
+  await expect(result).toContainText("本次待强化：finally");
+  await expect(result).not.toContainText("异常处理");
+  await result.getByRole("button", { name: "开始强化练习" }).click();
+  const reinforcement = page.getByRole("region", { name: "强化练习", exact: true });
+  await expect(reinforcement).toContainText("待强化：finally");
+  await expect(reinforcement).not.toContainText("异常处理");
+  const generate = reinforcement.getByRole("button", { name: "按本节错题生成强化练习" });
+  state.failReinforcement = true;
+  await generate.click();
+  await expect(reinforcement).toContainText("强化出题暂不可用");
+  state.failReinforcement = false;
+  await generate.click();
+  await expect(reinforcement.locator("fieldset")).toHaveCount(1);
+  await expect(reinforcement.locator("fieldset")).toContainText("关闭文件");
+  await reinforcement.getByRole("radio", { name: /finally/ }).check();
+  await reinforcement.getByRole("button", { name: "提交并查看解析" }).click();
+  await expect(result).toContainText("100 分");
+  await expect(reinforcement).toContainText("本次无待强化知识点");
+  await expect(generate).toBeDisabled();
+  expect(state.reinforcementAnswers).toEqual([2]);
+  expect(state.reinforcementRequests).toBe(2);
+  await page.getByRole("button", { name: "本节测验", exact: true }).click();
+  await expect(result).toContainText("本次自测 50 分");
+  await expect(result).toContainText("本次无待强化知识点");
+  await expect(result.getByRole("button", { name: "开始强化练习" })).toBeDisabled();
+  await page.getByRole("button", { name: "查看完整学情报告", exact: true }).click();
+  await expect(page.locator(".report-latest-quiz")).toContainText("强化练习 · 答对 1 / 1 题 · 100 分");
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "我的学习" }).click();
+  await expect(page.locator(".learning-route-status")).toContainText("已完成 2 步");
+  await expect(next).toContainText("Spring Boot");
+  await expect(page.locator(".learning-overview")).toContainText("100 分");
 });
 
 test("无测验数据和网络错误有明确状态，可刷新重试", async ({ page }) => {
@@ -54,11 +127,15 @@ test("无测验数据和网络错误有明确状态，可刷新重试", async ({
   await page.goto("/report");
   await expect(page.locator(".report-suggestions")).toContainText("继续完成一次测验后生成分析");
   state.failReport = true;
-  await page.getByRole("button", { name: "刷新记录" }).click();
+  await page.getByRole("button", { name: "重新分析" }).click();
   await expect(page.getByRole("alert")).toContainText("记录暂时不可用");
   state.failReport = false; state.submitted = true;
   await page.getByRole("button", { name: "重新加载" }).click();
   await expect(page.locator(".report-suggestions")).toContainText("答对 1/2 题");
+  await expect(page.locator(".report-latest-quiz")).toContainText("50 分");
+  state.reinforcementAnswers = [2];
+  await page.getByRole("button", { name: "重新分析" }).click();
+  await expect(page.locator(".report-latest-quiz")).toContainText("100 分");
 });
 
 test("提问失败保留草稿，独立测验刷新与浏览器返回保留原章节", async ({ page }) => {
@@ -71,8 +148,8 @@ test("提问失败保留草稿，独立测验刷新与浏览器返回保留原�
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expect(dialog.getByLabel("你的问题")).toHaveValue("资源释放的问题");
   await dialog.getByRole("button", { name: "关闭提问" }).click();
-  await page.getByRole("button", { name: "开始测验", exact: true }).click();
-  await page.reload(); await expect(page.getByRole("heading", { name: "章节测验", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "本节知识点测验", exact: true }).click();
+  await page.reload(); await expect(page.getByRole("heading", { name: "本节知识点测验", level: 1 })).toBeVisible();
   await page.goBack(); await expect(page).toHaveURL(/\/learn\/2\/21$/);
 });
 

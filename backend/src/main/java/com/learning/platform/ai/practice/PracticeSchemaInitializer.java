@@ -53,6 +53,7 @@ public class PracticeSchemaInitializer {
         );
         ensureColumn(jdbc, "ai_practice_sessions", "assessment_chapter_id", "bigint null");
         ensureColumn(jdbc, "ai_practice_sessions", "assessment_mode", "varchar(20) not null default 'adaptive'");
+        ensureColumn(jdbc, "ai_practice_sessions", "source_quiz_id", "varchar(36) null");
     }
 
     static void ensureColumn(JdbcTemplate jdbc, String table, String name, String declaration) {

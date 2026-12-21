@@ -131,6 +131,11 @@ public class CatalogService {
         int pageSize,
         String learningStage
     ) {
+        return courses(studentId, keyword, categoryId, directionId, type, difficulty, pageNum, pageSize, learningStage, null);
+    }
+
+    public PageResult<Map<String, Object>> courses(Long studentId, String keyword, Long categoryId,
+        Long directionId, String type, String difficulty, int pageNum, int pageSize, String learningStage, String track) {
         if (hasText(learningStage)) LearningStages.require(learningStage);
         int resolvedPage = Math.max(pageNum, 1);
         int resolvedSize = Math.min(Math.max(pageSize, 1), 50);
@@ -139,6 +144,17 @@ public class CatalogService {
         List<Object> filters = new ArrayList<Object>();
         conditions.add("r.status=1");
         conditions.add("r.review_status='approved'");
+        conditions.add("r.lifecycle_status='active'");
+        if (hasText(track)) {
+            String subjects = switch (track) {
+                case "frontend" -> "前端开发|HTML|CSS|JavaScript|TypeScript|React|Vue";
+                case "backend" -> "Java([^[:alpha:]]|$)|Python|后端开发|数据库|Spring|MySQL|Go语言|C#|微服务";
+                case "mobile" -> "Android|iOS|移动开发|移动与物联网|Flutter|鸿蒙";
+                default -> throw new BusinessException(400, "请选择有效的开发分类。");
+            };
+            conditions.add("(r.subject regexp ? or d.name regexp ?)");
+            filters.add(subjects); filters.add(subjects);
+        }
         if (categoryId != null) {
             conditions.add("r.category_id=?");
             filters.add(categoryId);

@@ -95,6 +95,7 @@
 .course-cover.course-cover-artwork::before,
 .course-cover.course-cover-artwork::after { display: none; }
 .course-cover-artwork .course-video-preview { opacity: 0; transition: opacity 180ms ease-out; }
+.course-home .course-cover-artwork:not(:has(.course-artwork-photo, .course-preview-note)) .course-video-preview.is-ready,
 .course-cover-artwork:hover .course-video-preview.is-ready,
 .course-cover-artwork:focus-visible .course-video-preview.is-ready { opacity: 1; }
 .course-cover-artwork .course-video-preview.is-error { display: none; }

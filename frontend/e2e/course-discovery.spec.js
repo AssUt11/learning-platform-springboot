@@ -99,18 +99,123 @@ test("从课程卡片进入图谱并定位课时，桌面图文代码保留缩�
   await expect(page.locator(".learn-chapter-list [aria-current=page]")).toContainText("日志与服务监听排查");
 });
 
-test("首页保留搜索条件，图谱与学情快捷入口可用", async ({ page }) => {
+test("首页搜索后可从轮播图进入专业图谱、规划师与完整报告", async ({ page }) => {
   await setup(page);
   await page.goto("/home");
-  const shortcuts = page.getByRole("navigation", { name: "学习快捷入口" });
+  const carousel = page.getByRole("region", { name: "平台功能轮播" });
+  const preview = carousel.getByRole("tabpanel").locator("img");
+  const checkImage = async id => {
+    await expect(preview).toHaveAttribute("src", "/images/platform-" + id + ".png");
+    await expect.poll(() => preview.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  };
+  await expect(page.getByRole("navigation", { name: "学习快捷入口" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "搜索课程或知识点" }).fill("日志");
   await expect(page.getByRole("heading", { name: "匹配课程", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "搜索课程或知识点" })).toHaveValue("日志");
-  await shortcuts.getByRole("button", { name: "知识图谱", exact: true }).click();
-  await expect(page).toHaveURL(/\/graph\?view=catalog$/);
+  await checkImage("graph");
+  await carousel.getByRole("button", { name: "浏览专业知识图谱", exact: true }).click();
+  await expect(page).toHaveURL(/\/graph\?view=catalog&mode=knowledge$/);
   await page.goto("/home");
-  await shortcuts.getByRole("button", { name: "学情监测", exact: true }).click();
-  await expect(page).toHaveURL(/\/agents$/);
+  await carousel.getByRole("tab", { name: "专业知识图谱" }).press("ArrowRight");
+  await expect(carousel.getByRole("tab", { name: "学习路径规划师" })).toBeFocused();
+  await checkImage("planner");
+  await preview.click();
+  await expect(page).toHaveURL(/\/planning$/);
+  await page.goto("/home");
+  await carousel.getByRole("button", { name: "上一项功能" }).click();
+  await checkImage("report");
+  await carousel.getByRole("button", { name: "查看完整学情报告", exact: true }).click();
+  await expect(page).toHaveURL(/\/report$/);
+});
+
+test("首页轮播自动循环，悬停、键盘聚焦与手动暂停都可控", async ({ page }, testInfo) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
+  await page.goto("/home");
+  const banner = page.getByRole("region", { name: "平台功能轮播" });
+  const active = banner.getByRole("tabpanel");
+  const advance = () => page.clock.fastForward(3100);
+  const checkSlide = async (label, image) => {
+    await expect(active).toHaveAccessibleName(label);
+    await expect(banner.getByRole("tab", { selected: true })).toHaveAccessibleName(label);
+    await expect(active.locator("img")).toHaveJSProperty("complete", true);
+    await banner.screenshot({ path: testInfo.outputPath(image + ".png"), animations: "disabled" });
+  };
+
+  await checkSlide("专业知识图谱", "graph");
+  await advance();
+  await checkSlide("学习路径规划师", "planner");
+  await banner.hover();
+  await advance();
+  await expect(active).toHaveAccessibleName("学习路径规划师");
+  await page.mouse.move(1, 1);
+  await advance();
+  await checkSlide("完整学情报告", "report");
+  await advance();
+  await expect(active).toHaveAccessibleName("专业知识图谱");
+
+  await banner.getByRole("button", { name: "暂停轮播" }).click();
+  await page.mouse.move(1, 1);
+  await advance();
+  await expect(active).toHaveAccessibleName("专业知识图谱");
+  await banner.getByRole("button", { name: "播放轮播" }).click();
+  await page.mouse.move(1, 1);
+  await advance();
+  await expect(active).toHaveAccessibleName("学习路径规划师");
+
+  await banner.getByRole("tab", { name: "学习路径规划师" }).press("End");
+  await advance();
+  await expect(active).toHaveAccessibleName("完整学情报告");
+  await banner.getByRole("button", { name: "下一项功能" }).click();
+  await expect(active).toHaveAccessibleName("专业知识图谱");
+  await banner.getByRole("tab", { name: "学习路径规划师" }).click();
+  await active.click();
+  await expect(page).toHaveURL(/\/planning$/);
+});
+
+test("轮播连续切换时仅保留当前画面和正在退出的画面", async ({ page }) => {
+  await setup(page);
+  await page.goto("/home");
+  const banner = page.getByRole("region", { name: "平台功能轮播" });
+  const first = banner.getByRole("tabpanel", { name: "专业知识图谱" });
+  await expect(first).toBeVisible();
+  const firstId = await first.getAttribute("id");
+  await banner.getByRole("button", { name: "下一项功能" }).dblclick({ delay: 50 });
+  await expect(banner.getByRole("tabpanel")).toHaveAccessibleName("完整学情报告");
+  expect(await page.locator("#" + firstId).isVisible()).toBe(false);
+  await expect(banner.locator('[role="tabpanel"]:visible')).toHaveCount(1);
+});
+
+test("减少动态效果时轮播默认静止，手动切换不滑动", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.goto("/home");
+  const banner = page.getByRole("region", { name: "平台功能轮播" });
+  await expect(banner.getByRole("button", { name: "播放轮播" })).toBeVisible();
+  await page.clock.fastForward(6000);
+  await expect(banner.getByRole("tabpanel")).toHaveAccessibleName("专业知识图谱");
+  await banner.getByRole("button", { name: "上一项功能" }).click();
+  await expect(banner.getByRole("tabpanel")).toHaveAccessibleName("完整学情报告");
+  await expect(banner.getByRole("tabpanel")).toHaveCSS("transform", "none");
+});
+
+test("开发方向分类和搜索词可组合使用，切回全部课程会清除方向", async ({ page }) => {
+  await setup(page);
+  await page.goto("/home");
+  const tracks = page.getByRole("group", { name: "开发方向分类" });
+  await page.getByRole("textbox", { name: "搜索课程或知识点" }).fill("日志");
+  await expect(page.getByRole("heading", { name: "匹配课程", exact: true })).toBeVisible();
+  for (const [label, track] of [["前端开发", "frontend"], ["后端开发", "backend"], ["移动开发", "mobile"]]) {
+    const request = page.waitForRequest(req => new URL(req.url()).searchParams.get("track") === track);
+    const choice = tracks.getByRole("button", { name: label });
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    expect(new URL((await request).url()).searchParams.get("keyword")).toBe("日志");
+  }
+  await page.getByRole("tab", { name: "全部课程", exact: true }).click();
+  await expect(tracks.getByRole("button", { name: "全部开发方向" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("三个电脑宽度下搜索与分类首屏可用，课程推荐可滚动查看", async ({ page }, testInfo) => {
@@ -127,11 +232,12 @@ test("三个电脑宽度下搜索与分类首屏可用，课程推荐可滚动�
   }
 });
 
-test("学生首页首屏续学直达上次课时，课程卡续学也不绕过课程内容", async ({ page }) => {
+test("学生首页续学直达上次课时，课程卡续学也不绕过课程内容", async ({ page }) => {
   await setup(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/home");
   const resume = page.getByRole("region", { name: "学习概况" }).getByRole("button", { name: "接着上次学" });
+  await resume.scrollIntoViewIfNeeded();
   await expect(resume).toBeInViewport({ ratio: 1 });
   await resume.click();
   await expect(page).toHaveURL(/\/learn\/54\/702$/);
@@ -147,24 +253,4 @@ test("没有学习记录时，课程卡明确进入课程详情", async ({ page 
   await expect(page.getByRole("region", { name: "学习概况" }).getByRole("button", { name: "查看我的学习" })).toBeVisible();
   await page.getByRole("region", { name: "课程列表" }).getByRole("button", { name: "查看课程", exact: true }).click();
   await expect(page).toHaveURL(/\/course\/54$/);
-});
-
-test("首页展示知识图谱和 AI 学习工具的用途，切换后入口可用", async ({ page }, testInfo) => {
-  for (const width of [1280, 1440, 1920]) {
-    await setup(page);
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/home");
-    const feature = page.getByRole("region", { name: /知识图谱.*多智能体/ });
-    await expect(feature).toBeVisible();
-    await feature.getByRole("tab", { name: "学情监测", exact: true }).click();
-    await expect(feature.getByRole("tabpanel")).toContainText("结合平台学情或教师上传材料");
-    await feature.getByRole("tab", { name: "个性化练习", exact: true }).click();
-    await expect(feature.getByRole("tabpanel")).toContainText("按本节讲义出题");
-    await feature.getByRole("button", { name: "选择课程练习", exact: true }).click();
-    await expect(page.getByRole("region", { name: "课程目录", exact: true })).toBeFocused();
-    await feature.getByRole("tab", { name: "知识图谱", exact: true }).click();
-    await expect(feature.getByRole("button", { name: "打开智慧图谱", exact: true })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath(`home-ai-tools-${width}.png`), fullPage: false });
-  }
 });

@@ -77,7 +77,7 @@ async function student(page, { unavailable = false, generating = false } = {}) {
         }))
       };
       data = saved;
-    } else if (path.startsWith("/api/learning/paths/"))
+    } else if (path.startsWith("/api/learning/paths/") || path === "/api/learning/planning/current") {
       data = {
         available: true,
         pathId: "p1",
@@ -96,18 +96,23 @@ async function student(page, { unavailable = false, generating = false } = {}) {
             courseId: 12,
             progressPercent: 100,
             quizScore: 50,
+            nodeState: "needs_review",
+            nextLessonId: 34,
             learningState: "优先复习",
             recommendationReason: "最近一次课时测验低于60分，建议重看讲义。"
           }
         ],
         links: [],
         nextAction: {
+          nodeId: "step-1",
           title: lesson.title,
           courseId: 12,
           lessonId: 34,
           reason: "最近一次课时测验低于60分，建议重看讲义。"
         }
       };
+      if (path === "/api/learning/planning/current") data = { profile: { answers: { subject: "数据库", dailyMinutes: 30 } }, path: data };
+    }
     await route.fulfill({ json: { code: 200, data } });
   });
 }
@@ -129,9 +134,10 @@ test("课时练习可生成、作答、保存解析，刷新恢复后进入复�
   await expect(panel.getByRole("radio").first()).toBeDisabled();
   await page.screenshot({ path: "../.runtime/adaptive-practice-preview.png", fullPage: true });
   await panel.getByRole("button", { name: "查看更新后的学习路径" }).click();
-  await expect(page.getByRole("region", { name: "自适应学习建议" })).toContainText("低于60分");
-  await expect(page.locator(".personal-path-detail")).toContainText("优先复习");
-  await page.getByRole("button", { name: "开始这一步" }).click();
+  const plan = page.getByRole("region", { name: "我的学习计划", exact: true });
+  await expect(plan).toContainText("低于60分");
+  await expect(plan).toContainText("待巩固");
+  await plan.getByRole("button", { name: "继续学习", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/12\/34$/);
 });
 

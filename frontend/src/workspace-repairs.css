@@ -159,7 +159,7 @@
 }
 .knowledge-plot-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
 .knowledge-plot-toolbar .graph-view-toggle { margin: 0; }
-.knowledge-plot-toolbar .knowledge-plot-back { margin-left: auto; }
+.knowledge-plot-toolbar .knowledge-plot-fullscreen { margin-left: auto; }
 .knowledge-plot-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .knowledge-plot-back { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 7px 12px; border: 1px solid var(--color-control-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); font-size: 13px; white-space: nowrap; }
 .knowledge-plot-back:hover:not(:disabled) { border-color: var(--color-accent); background: var(--color-selected); color: var(--color-accent-hover); }
@@ -272,31 +272,71 @@
 .knowledge-hierarchy-edge { fill: none; stroke: var(--color-control-border); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .knowledge-hierarchy-edge.is-active { stroke: var(--color-accent); }
 .knowledge-hierarchy-edge.is-course { stroke: var(--color-accent); }
-.neo4j-graph-plot:fullscreen .knowledge-hierarchy {
-  --hierarchy-inline-padding: clamp(28px, 3.5vw, 72px);
-  --hierarchy-gap: clamp(36px, calc(12vw / var(--hierarchy-column-count)), 104px);
-  --hierarchy-node-width: clamp(164px, calc((100vw - 2 * var(--hierarchy-inline-padding) - (var(--hierarchy-column-count) - 1) * var(--hierarchy-gap)) / var(--hierarchy-column-count)), 320px);
-  --hierarchy-root-width: var(--hierarchy-node-width);
-  --radius-control: 20px;
-  height: 100%;
-  padding: clamp(32px, 4vh, 56px) var(--hierarchy-inline-padding);
+/* Only the catalogue tree has a known depth. Leave the personal path network independent. */
+.neo4j-graph-plot .knowledge-hierarchy {
+  container-type: inline-size;
+  padding-inline: clamp(20px, 3%, 56px);
 }
-.neo4j-graph-plot:fullscreen .knowledge-hierarchy-columns {
+.neo4j-graph-plot .knowledge-hierarchy-content {
+  width: 100%;
+  min-width: min-content;
+}
+.neo4j-graph-plot .knowledge-hierarchy-columns {
+  --count: var(--hierarchy-column-count);
+  --hierarchy-gap: clamp(25px, calc(96cqi / var(--count) / var(--count)), 20cqi);
+  --column-share: calc((100cqi - (var(--count) - 1) * var(--hierarchy-gap)) / var(--count));
+  --hierarchy-root-width: clamp(128px, calc(var(--column-share) * .76), 300px);
   gap: var(--hierarchy-gap);
+  width: 100%;
   margin-inline: auto;
 }
-.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column {
-  flex-basis: var(--hierarchy-node-width);
-  width: var(--hierarchy-node-width);
-  height: auto;
+.neo4j-graph-plot .knowledge-hierarchy-columns:has(> .kind-category:last-child) {
+  width: 80cqi;
 }
-.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column.kind-root {
+.neo4j-graph-plot .knowledge-hierarchy-column {
+  flex: 1 0 120px;
+  width: auto;
+  min-width: 0;
+}
+.neo4j-graph-plot .knowledge-hierarchy-column.kind-root {
   left: 0;
-  flex-basis: var(--hierarchy-root-width);
-  width: var(--hierarchy-root-width);
+  flex: 0 0 var(--hierarchy-root-width);
 }
-.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column.kind-category {
+.neo4j-graph-plot .knowledge-hierarchy-column.kind-category {
+  flex-basis: 144px;
   left: calc(var(--hierarchy-root-width) + var(--hierarchy-gap));
+}
+.neo4j-graph-plot .kind-knowledge { flex-basis: 154px; }
+.neo4j-graph-plot .kind-course { flex-basis: 170px; }
+.neo4j-graph-plot:not(:fullscreen) .knowledge-hierarchy-column h3 {
+  position: static;
+  flex: none;
+  margin: -30px 0 10px 12px;
+  font-size: 13px;
+}
+.neo4j-graph-plot .knowledge-hierarchy-node {
+  min-height: 46px;
+  padding-inline: clamp(10px, calc(var(--column-share) * .055), 18px);
+}
+.neo4j-graph-plot .kind-root .knowledge-hierarchy-node {
+  min-height: 98px;
+  gap: 13px;
+}
+.neo4j-graph-plot .knowledge-hierarchy-node-main { width: 100%; }
+.neo4j-graph-plot .knowledge-hierarchy-column:not(.kind-root) strong {
+  font-size: clamp(13px, calc(var(--column-share) * .07), 14px);
+}
+.neo4j-graph-plot .knowledge-hierarchy-node .hierarchy-node-percent { font-size: 12px; }
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy {
+  --radius-control: 20px;
+  height: 100%;
+  padding: clamp(32px, 4vh, 56px) clamp(28px, 3.5vw, 72px);
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-columns {
+  --hierarchy-root-width: clamp(148px, var(--column-share), 416px);
+}
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column {
+  height: auto;
 }
 .neo4j-graph-plot:fullscreen .knowledge-hierarchy-column h3 {
   inset: auto 0 calc(100% + 16px) 14px;
@@ -315,7 +355,7 @@
 .neo4j-graph-plot:fullscreen .knowledge-hierarchy-node-main {
   gap: 10px;
 }
-.neo4j-graph-plot:fullscreen .knowledge-hierarchy-node-main strong {
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column .knowledge-hierarchy-node-main strong {
   font-size: clamp(15px, 1.05vw, 19px);
   line-height: 1.5;
 }
@@ -333,7 +373,7 @@
   gap: 16px;
   border-radius: 28px;
 }
-.neo4j-graph-plot:fullscreen .kind-root .knowledge-hierarchy-node-main strong {
+.neo4j-graph-plot:fullscreen .knowledge-hierarchy-column.kind-root .knowledge-hierarchy-node-main strong {
   font-size: clamp(20px, 1.25vw, 25px);
 }
 .neo4j-graph-plot:fullscreen .knowledge-hierarchy-edge {

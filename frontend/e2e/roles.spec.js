@@ -40,7 +40,7 @@ async function openRegistration(page) {
   await expect(page.getByRole("heading", { name: "创建你的学习空间" })).toBeVisible();
 }
 
-test("学生注册、兴趣选择和首页主流程", async ({ page }, testInfo) => {
+test("学生注册后可打开规划师并稍后规划，进入课程中心", async ({ page }, testInfo) => {
   const email = uniqueEmail("student", testInfo.workerIndex);
   const pageErrors = collectPageErrors(page);
   try {
@@ -51,9 +51,10 @@ test("学生注册、兴趣选择和首页主流程", async ({ page }, testInfo)
     await page.getByRole("button", { name: "学生", exact: true }).click();
     await page.getByRole("button", { name: "创建账号" }).click();
 
-    await expect(page.getByRole("heading", { name: "选择你感兴趣的学习方向" })).toBeVisible();
-    await page.getByRole("button", { name: /软件工程/ }).click();
-    await page.getByRole("button", { name: "保存选择，进入学习空间" }).click();
+    await expect(page.getByRole("heading", { name: "学习路径规划师", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "选择经典路线" })).toBeVisible();
+    await page.getByRole("button", { name: "按目标生成路线" }).click();
+    await page.getByRole("button", { name: "稍后规划，先进入首页" }).click();
     await expect(page.getByRole("heading", { name: "课程中心" })).toBeVisible();
     expect(pageErrors).toEqual([]);
   } finally {

@@ -97,7 +97,7 @@ export default function LearningRoutePreview({ data, next, layout, onOpen, setPa
       </div>
       <p>还剩 <b>{nodes.length - done}</b> 步{weeks && <> · 每天 {answers.dailyMinutes} 分钟，预计约 {weeks} 周</>}</p>
       <div className="route-option-legend" aria-label="节点状态与连线说明">
-        <span><CheckCircle2 size={13} />已完成</span><span><i className="is-current" />当前</span><span><i className="is-active" />进行中</span><span><i />待学习</span>
+        <span><CheckCircle2 size={13} />已完成</span><span><i className="is-current" />当前</span><span><i className="is-active" />学习中</span><span><i />未开始</span>
         <span className="route-edge-legend"><i />先修</span>
         <span className="route-edge-legend is-suggested"><i />建议顺序</span>
       </div>
@@ -137,9 +137,9 @@ export default function LearningRoutePreview({ data, next, layout, onOpen, setPa
           return <li key={node.id}>
             {localIndex > 0 && <><span className={"learning-route-connector" + (prerequisite ? " is-prerequisite" : "")} title={(prerequisite ? "先修：" : "建议先学：") + cleanLearningTitle(previous.title)} aria-hidden="true"><ArrowRight size={13} /></span><span className="route-sr-only">{prerequisite ? "先修" : "建议先学"}：{cleanLearningTitle(previous.title)}。</span></>}
             <button type="button" className={"learning-route-node is-" + state + (current ? " is-current" : "")} data-route-index={index} data-route-state={state} aria-current={current ? "step" : undefined} aria-label={"第 " + (index + 1) + " 步，" + title + "，" + routeStateText(node, state) + "，" + progress + "%" + (current ? "，当前学习节点" : "")} title={title} ref={current ? active : undefined} disabled={!node.courseId || node.learningState === "课程已下架"} onClick={() => onOpen(node)}>
-              <span className="learning-route-node-top"><span className="route-node-number">{state === "done" ? <CheckCircle2 size={14} /> : <i />}{index + 1}</span><span className={"route-state-pill" + (current ? " is-current" : "")}>{current ? progress > 0 ? "继续学习" : "开始学习" : routeStateText(node, state)}</span></span>
+              <span className="learning-route-node-top"><span className="route-node-number">{state === "done" ? <CheckCircle2 size={14} /> : <i />}{index + 1}</span><span className={"route-state-pill" + (current ? " is-current" : "")}>{current && state === "active" ? "继续学习" : routeStateText(node, state)}</span></span>
               <strong>{title}</strong>
-              <span className="learning-route-node-bottom"><b>{progress}%</b></span>
+              <span className="learning-route-node-bottom">{state === "quiz" || state === "review" ? "课时进度" : ""}<b>{progress}%</b></span>
               {progress > 0 ? <progress value={progress} max="100" aria-label={title + "学习进度"} /> : <span className="route-progress-empty" aria-hidden="true" />}
             </button>
           </li>;

@@ -1,6 +1,6 @@
 export const routeProgress = node => Math.max(0, Math.min(100, Number(node?.progressPercent) || 0));
-export const routeState = node => routeProgress(node) >= 100 ? "done" : routeProgress(node) > 0 ? "active" : "todo";
-export const routeStateText = (node, state = routeState(node)) => node?.learningState === "课程已下架" ? "暂不可用" : state === "done" ? "已完成" : node?.learningState === "优先复习" ? "需复习" : state === "active" ? "进行中" : "待学习";
+export const routeState = node => ({ completed: "done", needs_review: "review", pending_quiz: "quiz", learning: "active", not_started: "todo" }[node?.nodeState] || (routeProgress(node) >= 100 ? "done" : routeProgress(node) > 0 ? "active" : "todo"));
+export const routeStateText = (node, state = routeState(node)) => node?.learningState === "课程已下架" ? "暂不可用" : ({ done: "已完成", review: "待巩固", quiz: "待测验", active: "学习中", todo: "未开始" }[state] || "未开始");
 export const cleanLearningTitle = value => String(value || "").replace(/【功能演示】\s*/g, "").replace(/与\s*与/g, "与").replace("并发编程与安全与任务", "并发编程、安全与任务").trim();
 
 export function nextLearningAction(path) {

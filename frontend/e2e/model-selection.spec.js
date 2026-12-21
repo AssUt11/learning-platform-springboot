@@ -37,7 +37,10 @@ async function fixture(page, { offline = false } = {}) {
 
 test("选择真实目录模型后，SSE使用对应请求头且刷新保留选择", async ({ page }) => {
   const state = await fixture(page);
+  await expect(page.getByLabel("选择 AI 模型").getByRole("option")).toHaveText(["知度·课程专研", "通义千问·通用智答"]);
+  await expect(page.locator(".agent-chat-model")).toContainText("知度·课程专研");
   await page.getByLabel("选择 AI 模型").selectOption("ollama-test");
+  await expect(page.locator(".agent-chat-model")).toContainText("通义千问·通用智答");
   await page.getByRole("textbox", { name: "发送给 Agent 的问题" }).fill("解释事务");
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect(page.locator(".agent-chat-transcript")).toContainText("这次回答来自选中的模型。");

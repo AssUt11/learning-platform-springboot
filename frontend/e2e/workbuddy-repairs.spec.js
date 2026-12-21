@@ -123,7 +123,7 @@ test("AI 对话保留演示来源，回答支持安全的代码、列表和公�
     if (request.url().includes("invalid.example")) remoteRequests.push(request.url());
   });
   await page.goto("/chat");
-  await expect(page.getByRole("combobox", { name: "选择 AI 模型" })).toHaveText("通义千问学习助手");
+  await expect(page.getByRole("combobox", { name: "选择 AI 模型" })).toHaveText("通义千问·通用智答");
   await expect(page.locator(".agent-chat-history strong")).toHaveText("Java 对象与引用");
   await expect(page.locator(".conversation-demo-label")).toHaveText("演示记录 ·");
   await page.getByRole("button", { name: /Java 对象与引用.*演示记录/ }).click();
@@ -209,7 +209,7 @@ test("页面模块加载失败时显示可恢复入口", async ({ page }) => {
   await expect(page.getByRole("link", { name: "返回首页", exact: true })).toBeVisible();
   await page.unroute("**/src/pages/MyLearningPage.jsx*");
   await page.getByRole("button", { name: "重新加载", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "我的学习", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "我的学习", level: 1 })).toBeVisible();
 });
 
 test("按需打开的 AI 对话在切换页面后保留草稿", async ({ page }) => {
@@ -217,7 +217,7 @@ test("按需打开的 AI 对话在切换页面后保留草稿", async ({ page })
   await page.goto("/chat");
   await page.getByRole("textbox", { name: "发送给 Agent 的问题" }).fill("继续解释引用的区别");
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "我的学习", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "我的学习", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "我的学习", level: 1 })).toBeVisible();
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "AI伴学", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "发送给 Agent 的问题" })).toHaveValue("继续解释引用的区别");
 });

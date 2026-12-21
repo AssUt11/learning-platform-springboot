@@ -88,6 +88,7 @@ public class StudentLearningReportService {
         long correct = 0, answered = 0, invalidAttempts = 0;
         var topics = new LinkedHashMap<String, Map<String, Object>>();
         var topicAttempts = new HashMap<String, Set<Long>>();
+        Map<String, Object> recentQuiz = null;
         for (var attempt : attempts) {
             String date = attempt.get("submitted_at").toString().substring(0, 10);
             activeDates.add(date);
@@ -97,6 +98,7 @@ public class StudentLearningReportService {
                 JsonNode questions = json.readTree(String.valueOf(attempt.get("questions_json")));
                 JsonNode answers = json.readTree(String.valueOf(attempt.get("answers_json")));
                 if (!questions.isArray() || !answers.isArray() || questions.size() != answers.size()) throw new IllegalArgumentException();
+                int attemptAnswered = 0, attemptCorrect = 0;
                 for (int i = 0; i < questions.size(); i++) {
                     var question = questions.get(i);
                     if (!question.path("answer").isIntegralNumber() || !answers.get(i).isIntegralNumber()
@@ -104,6 +106,7 @@ public class StudentLearningReportService {
                         || answers.get(i).asInt() < 0 || answers.get(i).asInt() > 3) continue;
                     boolean right = question.path("answer").asInt() == answers.get(i).asInt();
                     answered++; if (right) correct++;
+                    attemptAnswered++; if (right) attemptCorrect++;
                     long lessonId = question.path("sourceLessonId").asLong(0);
                     if (lessonId == 0 && !"course".equals(attempt.get("practice_scope"))) lessonId = number(attempt.get("lesson_id"));
                     if (lessonId == 0 && !question.path("sourceLessonTitle").asText().isBlank()) {
@@ -123,6 +126,22 @@ public class StudentLearningReportService {
                     topic.put("correct", number(topic.get("correct")) + (right ? 1 : 0));
                     topic.put("answered", number(topic.get("answered")) + 1);
                     topic.put("attempts", ids.size());
+                }
+                if (recentQuiz == null && attemptAnswered > 0 && attemptAnswered == questions.size()) {
+                    recentQuiz = new LinkedHashMap<>();
+                    recentQuiz.put("courseId", attempt.get("course_id"));
+                    recentQuiz.put("lessonId", attempt.get("lesson_id"));
+                    recentQuiz.put("scope", attempt.get("practice_scope"));
+                    recentQuiz.put("submittedAt", attempt.get("submitted_at"));
+                    recentQuiz.put("correct", attemptCorrect);
+                    recentQuiz.put("answered", attemptAnswered);
+                    // Match the integer score returned when the student submitted the quiz.
+                    recentQuiz.put("score", attemptCorrect * 100L / attemptAnswered);
+                    var target = targets.get(number(attempt.get("lesson_id")));
+                    if (target != null && number(target.get("courseId")) == number(attempt.get("course_id"))) {
+                        recentQuiz.put("lessonTitle", target.get("lessonTitle"));
+                        recentQuiz.put("courseTitle", target.get("courseTitle"));
+                    }
                 }
             } catch (Exception missingEvidence) { invalidAttempts++; }
         }
@@ -151,6 +170,7 @@ public class StudentLearningReportService {
         result.put("quizCount", attempts.size()); result.put("correctAnswers", correct); result.put("answeredQuestions", answered); result.put("accuracy", answered == 0 ? null : rate(correct, answered));
         result.put("invalidAttempts", invalidAttempts); result.put("trend", trend.values()); result.put("courses", courses); result.put("weakTopics", weak); result.put("suggestions", suggestions);
         result.put("mappedTopicCount", topics.size());
+        result.put("recentQuiz", recentQuiz);
         return result;
     }
 

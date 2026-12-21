@@ -167,7 +167,6 @@ public class LearningAgentAiService {
                             path = LearningPathParser.parse(content, objectMapper, context);
                         } catch (BusinessException invalidPath) {
                             if (
-                                !provider.requiresPrefetchedEvidence() ||
                                 pathRepairAttempted ||
                                 invalidPath.getCode() != 502 ||
                                 round + 1 >= MAX_ROUNDS
@@ -178,7 +177,7 @@ public class LearningAgentAiService {
                                     "user",
                                     "上次返回未通过路径结构或课程引用校验。请根据已有证据修正一次，" +
                                         "只输出一个完整JSON对象，不要Markdown或解释。每个步骤必须包含非空字符串" +
-                                        "title、goal、completionCriteria；courseId必须是候选课程的整数ID或null。" +
+                                        "title、goal、completionCriteria；有候选课程时，每个courseId必须是候选课程的整数ID且不重复。无候选时才填null。" +
                                         "保留顶层title、summary、steps字段，控制为1-3步、每个字段一句短句。"
                                 )
                             );
@@ -275,13 +274,14 @@ public class LearningAgentAiService {
         if ("path".equals(type)) {
             return (
                 "基于学习概况、候选课程和图谱先修工具提供的证据，生成1-5步个人学习路径。" +
-                "如有studyIntent，依据其中的学习目标、经验、自述学过的内容、期望起点和每日时间规划；自述不等于完成记录。" +
+                "如有studyIntent，标题中写明方向和用途purpose，并按用途选择课程与实践任务。后端开发侧重服务和数据库，数据分析侧重数据处理与可视化。不要声称课程教授资料里没有的框架。" +
+                "结合学习目标、经验、自述学过的内容、期望起点和每日时间规划；自述不等于完成记录。" +
                 "按foundation基础、intermediate中期、advanced进阶安排阶段；优先匹配起点，必要时补前置基础。" +
                 "每步附stage和简短reason，阶段应匹配候选课程的learningStage。" +
                 "结合lessonAndQuizEvidence：低于60分先复习，达到80分可进阶；未测验不能断言薄弱或掌握。说明推荐原因，并给出可验证的完成标准。" +
                 "最终只输出JSON：{\"title\":\"路径名称\",\"summary\":\"规划说明\",\"steps\":[" +
                 "{\"title\":\"步骤名称\",\"goal\":\"学习目标\",\"completionCriteria\":\"完成标准\",\"stage\":\"foundation\",\"reason\":\"推荐原因\",\"courseId\":null}]}。" +
-                "courseId只允许引用get_learning_resources返回的课程ID；无匹配课程必须为null。" +
+                "有候选课程时，每一步都必须关联get_learning_resources返回的整数课程ID，每门课程只出现一次；无候选课程时填null。" +
                 "遵守工具中明确的先修关系；建议学习顺序不代表新增公共先修关系。每步描述简短，总字数约400字。"
             );
         }

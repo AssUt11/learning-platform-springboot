@@ -26,7 +26,7 @@ test("已完成的下一步回退到未完成课时，状态和继续学习一�
   const plan = page.getByRole("region", { name: "我的学习计划", exact: true });
   await expect(plan.locator('[aria-current="step"]')).toContainText("数据库事务与索引");
   await expect(plan.locator(".is-done.is-current")).toHaveCount(0);
-  await expect(plan.locator(".learning-route-status")).toContainText("第 2 步进行中");
+  await expect(plan.locator(".learning-route-status")).toContainText("第 2 步学习中");
   await expect(plan.locator(".learning-route-node").first()).toContainText("已完成");
   await plan.getByRole("button", { name: "继续学习", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/2\/21$/);
@@ -38,6 +38,7 @@ test("A 按原顺序切换模块，桌面一屏显示当前模块且只突出未
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/learning?planPreview=A");
     const plan = page.getByRole("region", { name: "我的学习计划", exact: true });
+    await plan.scrollIntoViewIfNeeded();
     const tabs = plan.getByRole("tab");
     await expect(tabs).toHaveCount(5);
     await expect(plan.locator(".learning-route-node")).toHaveCount(7);

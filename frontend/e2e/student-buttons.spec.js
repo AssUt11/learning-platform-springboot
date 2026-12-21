@@ -62,7 +62,7 @@ test("分类键盘切换与全部课程重选可用，首页移除大标语和�
   await tabs(page).getByRole("tab", { name: "全部课程" }).click();
   await expect.poll(() => requests.length).toBeGreaterThan(before);
   await expect(page.locator(".studio-hero, .studio-map-card, .home-learning-plan")).toHaveCount(0);
-  await cards(page).first().scrollIntoViewIfNeeded();
+  await cards(page).first().evaluate(card => card.scrollIntoView({ block: "center", behavior: "instant" }));
   await expect(cards(page).first()).toBeInViewport({ ratio: 1 });
 });
 

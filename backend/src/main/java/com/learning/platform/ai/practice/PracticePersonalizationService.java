@@ -37,10 +37,10 @@ public class PracticePersonalizationService {
             from course_lessons l join course_chapters ch on ch.id=l.chapter_id join courses c on c.id=ch.course_id
             join resources r on r.id=c.legacy_resource_id
             left join lesson_progress p on p.lesson_id=l.id and p.user_id=?
-            join lesson_assets a on a.lesson_id=l.id and a.status=1 and a.transcoding_status='ready'
+            left join lesson_assets a on a.lesson_id=l.id and a.status=1 and a.transcoding_status='ready'
+              and a.content_text is not null and a.content_text<>''
             where c.legacy_resource_id=? and r.status=1 and r.review_status='approved' and r.lifecycle_status='active'
               and ch.status='published' and l.status='published' and l.lesson_type<>'exercise'
-              and a.content_text is not null and a.content_text<>''
             order by ch.sort_order,ch.id,l.sort_order,l.id,a.id
             """, userId, courseId);
         Map<Long, Source> sources = new LinkedHashMap<>();
@@ -60,6 +60,9 @@ public class PracticePersonalizationService {
         for (var alias : aliases) {
             Source source = sources.get(number(alias.get("lessonId")));
             if (source != null && !source.title.equals(alias.get("topic"))) source.topics.add(String.valueOf(alias.get("topic")));
+        }
+        if (fixedLessonId != null && !sources.containsKey(fixedLessonId)) {
+            usePairedReading(fixedLessonId, rows, sources);
         }
         List<Map<String, Object>> history = adaptive ? jdbc.queryForList("""
             select id,lesson_id,practice_scope,difficulty,questions_json,answers_json,score
@@ -123,6 +126,7 @@ public class PracticePersonalizationService {
         summary.put("difficulty", difficulty);
         summary.put("sourceLessonId", selected.id);
         summary.put("sourceLessonTitle", selected.title);
+        if (selected.readingId != null) summary.put("readingLessonId", selected.readingId);
         summary.put("knowledgePoints", selected.knowledgePoints());
         summary.put("lessonProgressPercent", selected.progress);
         summary.put("recentAccuracy", accuracy);
@@ -139,6 +143,64 @@ public class PracticePersonalizationService {
         if (target != null && !normalize(evidence).contains(normalize(target.reference())))
             evidence = "【" + selected.title + "】\n" + target.reference() + "\n" + evidence;
         return new Plan(summary, selected, List.copyOf(sources.values()), evidence, focus, target, recentStems);
+    }
+
+
+    // A video without a transcript can use its one same-chapter companion reading.
+    // Substitute the material only for this lesson quiz, retaining video progress and history.
+    private void usePairedReading(long lessonId, List<Map<String, Object>> rows, Map<Long, Source> sources) {
+        var video = rows.stream().filter(row -> number(row.get("lessonId")) == lessonId
+            && "video".equals(row.get("lessonType"))).findFirst().orElse(null);
+        if (video == null || video.get("chapterId") == null) return;
+        String title = Objects.toString(video.get("lessonTitle"), "");
+        String topic = title.replaceFirst("\\s*·\\s*(讲解视频|视频讲解)$", "").strip();
+        if (topic.isEmpty()) return;
+        var readings = rows.stream()
+            .filter(row -> "article".equals(row.get("lessonType")) && video.get("chapterId").equals(row.get("chapterId")))
+            .map(row -> sources.get(number(row.get("lessonId"))))
+            .filter(Objects::nonNull)
+            .filter(source -> topic.equals(source.title.replaceFirst("\\s*·\\s*图文精讲$", "").strip()))
+            .distinct().toList();
+        if (readings.size() != 1) return;
+        Source reading = readings.get(0);
+        int progress = clamp(number(video.get("progressPercent")));
+        Source paired = new Source(lessonId, title, progress, progress == 100 && truth(video.get("completed")));
+        paired.text = reading.text;
+        paired.readingId = reading.id;
+        paired.topics.addAll(reading.topics.isEmpty() ? List.of(topic) : reading.topics);
+        sources.remove(reading.id);
+        sources.put(lessonId, paired);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Plan reinforcementPlan(long userId, long courseId, long lessonId, Map<String, Object> state) {
+        var baseline = plan(userId, courseId, lessonId, false, "基础");
+        if (!baseline.eligible()) throw new BusinessException(409, String.valueOf(baseline.summary().get("reason")));
+        var targetItem = ((List<Map<String, Object>>) state.get("targets")).get(0);
+        var question = (Map<String, Object>) targetItem.get("question");
+        String reference = Objects.toString(question.get("reference"), "").strip();
+        var topics = ReinforcementEvidenceService.topics(question);
+        if (reference.isBlank() || !normalize(baseline.selected.text).contains(normalize(reference)))
+            throw new BusinessException(409, "错题依据已不在当前讲义中，请重新完成本节测验。");
+        if (!(question.get("options") instanceof List<?> choices) || !(question.get("answer") instanceof Number answerValue)
+            || answerValue.intValue() < 0 || answerValue.intValue() >= choices.size())
+            throw new BusinessException(409, "错题记录不完整，请重新完成本节测验。");
+        int answer = answerValue.intValue();
+        if (!(choices.get(answer) instanceof String phrase) || normalize(phrase).isEmpty()
+            || !normalize(reference).contains(normalize(phrase))) throw new BusinessException(409, "错题缺少可核对的讲义依据，请重新完成本节测验。");
+        var source = new Source(lessonId, baseline.selected.title, baseline.selected.progress, baseline.selected.completed);
+        source.text = reference; source.topics.addAll(topics);
+        var summary = new LinkedHashMap<String, Object>();
+        summary.put("eligible", true); summary.put("difficulty", "基础"); summary.put("sourceLessonId", lessonId);
+        summary.put("sourceLessonTitle", source.title);
+        if (baseline.selected.readingId != null) summary.put("readingLessonId", baseline.selected.readingId);
+        summary.put("mode", "reinforcement"); summary.put("strategy", "REINFORCE_WRONG");
+        summary.put("sourceQuizId", state.get("sourceQuizId")); summary.put("sourceQuestionIndex", targetItem.get("index"));
+        summary.put("knowledgePoints", topics); summary.put("reason", "本轮仅强化本节错题：" + String.join("、", topics));
+        // Only the original sentence is citable. Labels can otherwise be selected as the shortest match.
+        return new Plan(summary, source, List.of(source), reference, String.join("、", topics),
+            new Target("请更换情境检验“" + String.join("、", topics) + "”，不要重复原题：" + question.get("stem"), phrase, reference),
+            List.of(Objects.toString(question.get("stem"), "")));
     }
 
     /** Give small models a source-backed answer target, rather than asking them to paraphrase a fact. */
@@ -238,6 +300,7 @@ public class PracticePersonalizationService {
         final String title;
         final int progress;
         final boolean completed;
+        Long readingId;
         String text = "", wrongReference = "";
         final Set<String> topics = new LinkedHashSet<>();
         final List<Feedback> results = new ArrayList<>();
@@ -278,10 +341,18 @@ public class PracticePersonalizationService {
         public long lessonId() { return selected == null ? 0 : selected.id; }
         public String difficulty() { return String.valueOf(summary.get("difficulty")); }
         public String promptContext() {
+            if ("reinforcement".equals(summary.get("mode"))) return String.valueOf(summary.get("reason"));
             return "学习情况：已开始学习 " + summary.get("studiedTextLessons") + "/" + summary.get("totalTextLessons") + " 个有文字资料的课时。"
                 + summary.get("reason") + "本次重点：" + summary.get("sourceLessonTitle") + "。";
         }
         public void requireFresh(List<Map<String, Object>> questions) {
+            if ("reinforcement".equals(summary.get("mode"))) {
+                if (questions.size() != 1) throw new BusinessException(502, "请只针对当前错题生成一道强化题。");
+                var question = questions.get(0);
+                var choice = ((List<?>) question.get("options")).get(((Number) question.get("answer")).intValue());
+                if (!normalize(target.correctPhrase()).equals(normalize(String.valueOf(choice))))
+                    throw new BusinessException(502, "本次答案偏离原错题，请使用指定的正确选项。");
+            }
             for (var question : questions) if (recentStems.stream().limit(3).anyMatch(stem -> normalize(stem).equals(normalize(String.valueOf(question.get("stem"))))))
                 throw new BusinessException(502, "本次题目与近期练习重复，请重新生成。");
         }
@@ -295,7 +366,15 @@ public class PracticePersonalizationService {
                 Map<String, Object> tagged = new LinkedHashMap<>(question);
                 tagged.put("sourceLessonId", source.id);
                 tagged.put("sourceLessonTitle", source.title);
-                tagged.put("knowledgePoints", source.knowledgePoints());
+                String questionText = normalize(String.valueOf(question.get("stem")) + question.get("reference"));
+                var matchedTopics = source.topics.stream().filter(topic -> questionText.contains(normalize(topic))).toList();
+                var fallback = source.topics.size() > 1 ? List.of(source.title) : source.knowledgePoints();
+                tagged.put("knowledgePoints", matchedTopics.isEmpty() ? fallback : matchedTopics);
+                if ("reinforcement".equals(summary.get("mode"))) {
+                    tagged.put("knowledgePoints", summary.get("knowledgePoints"));
+                    tagged.put("sourceQuestionIndex", summary.get("sourceQuestionIndex"));
+                    tagged.put("sourceQuizId", summary.get("sourceQuizId"));
+                }
                 tagged.put("personalization", new LinkedHashMap<>(summary));
                 result.add(tagged);
             }

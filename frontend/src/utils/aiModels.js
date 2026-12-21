@@ -22,7 +22,8 @@ export function modelDisplayName(model) {
   if (!label) return "学习助手";
   // Preserve configured human-readable names, and keep deployment identifiers
   // out of student-facing controls. API selection still uses the original ID.
-  if (/qwen/i.test(label)) return "通义千问学习助手";
+  if (/llamafactory/i.test(String(model?.provider || "")) || /lora|微调|自训练/i.test(label)) return "知度·课程专研";
+  if (/qwen|通义千问/i.test(label)) return "通义千问·通用智答";
   if (/deepseek/i.test(label)) return "深度求索学习助手";
   if (/llama/i.test(label)) return "Llama 学习助手";
   if (/:|_q\d|q\d[_-]|[0-9]+b[-_]/i.test(label)) return "学习助手";

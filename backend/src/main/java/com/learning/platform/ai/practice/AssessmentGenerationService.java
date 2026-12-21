@@ -48,7 +48,7 @@ public class AssessmentGenerationService {
         String difficulty=requested==null||requested.isBlank()?String.valueOf(current.get("nextDifficulty")):requested;
         var levels=List.of("基础","巩固","进阶");
         if(!levels.contains(difficulty))throw new BusinessException(400,"测试难度只能是基础、巩固或进阶。");
-        if(current.get("quiz") instanceof Map<?,?> quiz&&!Boolean.TRUE.equals(quiz.get("submitted"))){Map<String,Object> result=new LinkedHashMap<>();quiz.forEach((key,value)->result.put(String.valueOf(key),value));return result;}
+        if(current.get("quiz") instanceof Map<?,?> quiz && PracticeService.isPendingAssessment(quiz)){Map<String,Object> result=new LinkedHashMap<>();quiz.forEach((key,value)->result.put(String.valueOf(key),value));return result;}
         var active=store.active(user);if(active!=null){if(number(active.get("courseId"))==course&&scope.equals(scopeOf(active)))return response(active);throw new BusinessException(409,"其他课程、章节或出题方式的测试正在生成，请等待当前任务完成后再出题。");}
         requireEnabled(user);
         var prepared=preparation.prepare(user,course,difficulty,count,focus,scope);
@@ -60,7 +60,7 @@ public class AssessmentGenerationService {
     }
     public synchronized Map<String,Object> retry(long user,long course,String id){
         var job=store.owned(user,course,id);var current=practice.courseAssessment(user,course,scopeOf(job));requireAvailable(current);
-        if(current.get("quiz") instanceof Map<?,?> quiz&&!Boolean.TRUE.equals(quiz.get("submitted")))throw new BusinessException(409,"已有待作答的课程测试，请先完成这套题。");
+        if(current.get("quiz") instanceof Map<?,?> quiz && PracticeService.isPendingAssessment(quiz))throw new BusinessException(409,"已有待作答的课程测试，请先完成这套题。");
         if(!"failed".equals(job.get("status")))throw new BusinessException(409,"只有未完成的出题任务可以重试。");
         if(store.active(user)!=null)throw new BusinessException(409,"已有测试正在生成，请先等待。");
         requireEnabled(user);job.put("status","queued");job.put("error",null);store.save(job);enqueue(job);return response(job);

@@ -19,7 +19,7 @@ class LearningKnowledgeMapControllerTest {
         assertThrows(BusinessException.class, () -> controller.map("Bearer current", "foreign-path", 12L));
         verifyNoInteractions(maps);
         var owned = Map.<String, Object>of("available", true);
-        when(paths.latest(7L)).thenReturn(owned);
+        when(paths.activeOrLatest(7L)).thenReturn(owned);
         controller.map("Bearer current", null, 12L);
         verify(maps).build(7L, owned, 12L);
     }

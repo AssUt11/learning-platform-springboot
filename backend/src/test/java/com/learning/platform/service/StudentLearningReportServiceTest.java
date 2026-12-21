@@ -77,6 +77,17 @@ class StudentLearningReportServiceTest {
         assertEquals(1,weak.size()); assertEquals(0L,weak.get(0).get("correct")); assertEquals(2L,weak.get(0).get("answered"));
     }
 
+    @Test void latestSubmittedQuizIsVisibleImmediatelyAndRespectsOwnershipAndPeriod() throws Exception {
+        attempt(1,7,1,12,"lesson",List.of(question(12,0),question(12,0),question(12,0)),List.of(0,1,0),"2026-12-03 12:00:00");
+        attempt(2,8,1,12,"lesson",List.of(question(12,0)),List.of(0),"2026-12-04 12:00:00");
+        var first = (Map<?,?>) reports.report(7,7).get("recentQuiz");
+        assertEquals(66L,first.get("score")); assertEquals("异常处理",first.get("lessonTitle"));
+        attempt(3,7,1,12,"reinforcement",List.of(question(12,0)),List.of(0),"2026-12-04 12:00:00");
+        var fresh = (Map<?,?>) reports.report(7,7).get("recentQuiz");
+        assertEquals(100L,fresh.get("score")); assertEquals("reinforcement",fresh.get("scope"));
+        assertNull(reports.report(99,7).get("recentQuiz"));
+    }
+
     @Test void malformedHistoricalQuizDoesNotBecomeZeroAccuracy() {
         jdbc.update("insert into ai_practice_sessions values(1,7,1,11,'course','broken','[]','2026-12-04 10:00:00')");
         var result=reports.report(7,7);

@@ -59,7 +59,7 @@ export function defaultPageForUser(savedUser, setupPending, routePage = "") {
   if (!localStorage.getItem("learning_token")) return "auth";
   if (savedUser.role === "admin") return routePage === "course" ? "course" : "admin";
   if (savedUser.role === "teacher") return teacherPages.has(routePage) ? routePage : "home";
-  if (setupPending) return "planning";
+  if (setupPending && !learnerPages.has(routePage)) return "planning";
   return learnerPages.has(routePage) ? routePage : "home";
 }
 
@@ -85,6 +85,11 @@ export function readStoredUser() {
 export function readStoredPreferences() {
   const storedPreferences = readStoredJson("learning_preferences", []);
   return Array.isArray(storedPreferences) ? storedPreferences : [];
+}
+
+export function readPlanningMode(search) {
+  const mode = new URLSearchParams(search).get("mode");
+  return ["classic", "personalized"].includes(mode) ? mode : "home";
 }
 
 export function readGraphSelection(search) {

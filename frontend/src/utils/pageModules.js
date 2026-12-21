@@ -1,7 +1,7 @@
 export const pageModules = {
   home: () => import("../components/CourseHomePage"),
   catalog: () => import("../components/CourseHomePage"),
-  planning: () => import("../components/LearningPlanningPage"),
+  planning: () => import("../components/LearningPlannerPage"),
   graph: () => import("../components/LearningPathGraph"),
   publicGraph: () => import("../components/PublicCourseGraph"),
   knowledge: () => import("../pages/KnowledgeGraph"),

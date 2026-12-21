@@ -56,8 +56,9 @@ test("真实接口保存个人路径，读取最新版本并隔离不同学生",
     expect(latest.data.source).toBe(process.env.E2E_PATH_NEO4J === "1" ? "neo4j" : "snapshot");
     await page
       .getByRole("navigation", { name: "主导航" })
-      .getByRole("button", { name: "智慧图谱" })
+      .getByRole("button", { name: "专业知识图谱", exact: true })
       .click();
+    await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "我的学习路径" }).click();
     await expect(page.getByRole("heading", { name: second.learningPath.title })).toBeVisible();
   } finally {
     const c = await mysql.createConnection({

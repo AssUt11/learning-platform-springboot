@@ -327,6 +327,7 @@
   cursor: pointer;
   font-size: 12px;
 }
+.planning-review-actions { justify-content: flex-end; }
 .planning-page button.primary-btn {
   color: #fff;
   background: var(--ui-accent, #426a87);
@@ -344,12 +345,40 @@
   outline: 2px solid var(--ui-accent, #426a87);
   outline-offset: 3px;
 }
-.planning-defer {
-  display: block;
-  margin: 24px auto 0;
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.planning-topbar .planning-defer,
+.planning-topbar .planning-edit-answers {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  margin: 0;
+  padding: 10px 20px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-accent-hover);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--motion-fast), background var(--motion-fast);
+}
+.planning-topbar .planning-edit-answers {
+  border-color: var(--color-control-border);
+  color: var(--color-text);
+  font-size: 14px;
+}
+.planning-topbar .planning-defer:hover:not(:disabled),
+.planning-topbar .planning-edit-answers:hover:not(:disabled) {
+  background: var(--color-selected);
+}
+.planning-topbar .planning-topbar-actions > button:not(.planning-defer):not(.planning-edit-answers) {
+  padding: 10px 12px;
+  border: 0;
+  color: var(--color-muted);
+  background: transparent;
 }
 .planning-profile-review {
   margin: 0 0 24px;

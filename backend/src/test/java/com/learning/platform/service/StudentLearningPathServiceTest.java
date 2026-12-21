@@ -36,6 +36,17 @@ class StudentLearningPathServiceTest {
         verifyNoInteractions(neo4j);
     }
 
+    @Test void historyIsOwnerScopedAndContainsOnlyRouteSummaries() {
+        when(jdbc.queryForList(contains("select path_id,snapshot_json"), eq(7L))).thenReturn(List.of(
+            Map.of("path_id","java","snapshot_json","{\"title\":\"Java 后端\",\"kind\":\"classic\",\"nodes\":[{},{}],\"studyIntent\":{\"purpose\":\"后端开发\"}}"),
+            Map.of("path_id","python","snapshot_json","{\"title\":\"Python 数据分析\",\"nodes\":[{}]}")));
+        var history = service.history(7);
+        assertEquals(2,history.size()); assertEquals(2,history.get(0).get("stepCount"));
+        assertEquals("classic",history.get(0).get("kind")); assertEquals("personalized",history.get(1).get("kind"));
+        assertFalse(history.get(0).containsKey("nodes"));
+        verifyNoInteractions(neo4j);
+    }
+
     @Test
     void keepsTheGeneratedPathWhenNeo4jIsUnavailable() {
         Map<String, Object> path = Map.of(

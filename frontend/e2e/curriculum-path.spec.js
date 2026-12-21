@@ -152,15 +152,27 @@ test("图谱位于课程列表上方，切换课程保留列表顺序和内部�
   await expect(cards.getByRole("button", { name: /Java 应用实践/ })).toHaveAttribute("aria-pressed","true");
 });
 
-test("路径规划入口首屏可见，点击后进入五问设置且不会直接调用出题", async ({ page }) => {
+test("图谱首屏进入规划师，选择按目标生成路线后进入六问，不自动生成路线或出题", async ({ page }) => {
   const state = await setupCurriculum(page);
+  const planningWrites = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" && /^\/api\/learning\/(planning|profile)(\/|$)/.test(path)) planningWrites.push(path);
+  });
   await page.goto("/graph");
   const planner = page.getByRole("region", { name: "AI 学习路径规划", exact: true });
   await expect(planner).toBeInViewport();
   await planner.getByRole("button", { name: "调整并重新规划", exact: true }).click();
   await expect(page).toHaveURL(/\/planning$/);
-  await expect(page.getByRole("region", { name: "学习规划对话" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "你现在最想学习什么？", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "学习路径规划师", level: 1 })).toBeVisible();
+  const choices = page.getByRole("region", { name: "选择规划方式" });
+  await expect(choices.getByRole("button", { name: "选择经典路线" })).toBeVisible();
+  await choices.getByRole("button", { name: "按目标生成路线" }).click();
+  await expect(page).toHaveURL(/\/planning\?mode=personalized$/);
+  const questions = page.getByRole("region", { name: "学习规划对话" });
+  await expect(questions.getByText("第 1 / 6 问", { exact: true })).toBeVisible();
+  await expect(questions.getByRole("heading", { name: "你现在最想学习什么？", exact: true })).toBeVisible();
+  expect(planningWrites).toEqual([]);
   expect(state.generationCalls).toBe(0);
   expect(state.writes).toEqual([]);
 });
@@ -310,7 +322,7 @@ test("从个人路径进入 Neo4j 保留课程定位，分批显示实时节点�
       const canvas = document.querySelector(".graph-canvas").getBoundingClientRect();
       const detail = document.querySelector(".node-detail").getBoundingClientRect();
       const controls = document.querySelector(".graph-tools").getBoundingClientRect();
-      return canvas.bottom <= controls.top && (canvas.right <= detail.left || canvas.bottom <= detail.top) &&
+      return (canvas.bottom <= controls.top || controls.bottom <= canvas.top) && (canvas.right <= detail.left || canvas.bottom <= detail.top) &&
         document.documentElement.scrollWidth <= innerWidth;
     })).toBe(true);
   }

@@ -1,8 +1,9 @@
 import { GraphViewToggle } from "./GraphNodeList";
 import CurriculumHierarchyList from "./CurriculumHierarchyList";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, FileText, GitBranch, Pause, Play, PlayCircle, Search } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, GitBranch, Pause, Play, Search } from "lucide-react";
 import { stageLabel } from "../utils/learningStages";
+import { cleanLearningTitle } from "../utils/learningRoute";
 import CurriculumCourseList from "./CurriculumCourseList";
 import { curriculumCoveragePath, curriculumPageSize, curriculumPrerequisitePath, layoutCurriculumGraph } from "../utils/curriculumGraph";
 import { graphEdgePath } from "../utils/stageGraph";
@@ -12,7 +13,7 @@ import "../curriculum-path.css";
 
 export const KNOWLEDGE_STATES = { not_started: "未开始", learning: "学习中", learned: "已学完 · 待验证", review: "待巩固", mastered: "自测达标" };
 const includes = (values, id) => (values || []).some(value => String(value) === String(id));
-const quizLabel = lesson => lesson.quizScore == null ? "未自测" : lesson.quizScope === "course" ? `整课关联题 ${lesson.quizQuestionCount} 道 · ${lesson.quizScore} 分` : `自测 ${lesson.quizScore} 分`;
+const quizLabel = lesson => lesson.quizScore == null ? "未自测" : "已自测";
 const NODE_STATE_LABELS = { ...KNOWLEDGE_STATES, learned: "待验证", mastered: "已达标" };
 const nodeStyle = ({ x, y, radius }) => ({ left: x, top: y, width: radius * 2, height: radius * 2 });
 const orderedCourseCards = data => {
@@ -186,6 +187,28 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
         <section className="curriculum-network" aria-label="课程知识网络" ref={networkRef}>
           {!compact && <header><div><h3>课程知识图谱</h3></div><button className="curriculum-course-link" onClick={() => setPage("course", { courseId: focus.courseId })}>课程详情<ArrowRight size={14} aria-hidden="true" /></button></header>}
           <div className="curriculum-tools"><label><Search size={15} /><input aria-label="搜索路径知识点" placeholder="搜索这门课的知识点" value={query} onChange={event => { setQuery(event.target.value); setPageIndex(0); }} /></label><select aria-label="知识学习状态" value={filter} onChange={event => { setFilter(event.target.value); setPageIndex(0); }}><option value="all">全部知识点</option><option value="unfinished">尚未学完</option><option value="review">需要巩固</option></select></div>
+          <div className="curriculum-network-footer" role="group" aria-label="课程图谱图例与分页">
+            <div className="curriculum-edge-legend">
+              {covered.length > 0 && <span className="is-coverage"><i />课程覆盖</span>}
+              <span className="is-prerequisite"><i />知识先修 →</span>
+              {hiddenRelations > 0 && <span className="curriculum-hidden-edges">另有 {hiddenRelations} 条先修关系通往当前画布之外的知识点</span>}
+              {!hiddenRelations && knownRelations <= 1 && <span>已配置 {knownRelations} 条先修关系</span>}
+            </div>
+            <div>
+              {presentation === "graph" && <button
+                type="button"
+                aria-label={motionPaused ? "继续动效" : "暂停动效"}
+                title={motionPaused ? "继续动效" : "暂停动效"}
+                aria-pressed={motionPaused}
+                onClick={() => setMotionPaused(value => !value)}
+              >
+                {motionPaused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
+              </button>}
+              <button aria-label="上一页知识点" disabled={currentPage === 0} onClick={() => setPageIndex(currentPage - 1)}><ChevronLeft size={15} /></button>
+              <span>{currentPage + 1}/{pageCount} · {filtered.length} 个知识点</span>
+              <button aria-label="下一页知识点" disabled={currentPage >= pageCount - 1} onClick={() => setPageIndex(currentPage + 1)}><ChevronRight size={15} /></button>
+            </div>
+          </div>
           <><GraphViewToggle value={presentation} onChange={setPresentation} /><div hidden={presentation === "list"} className="curriculum-canvas" ref={canvas} style={{ height: graph.height }}>
             <svg viewBox={`0 0 ${width} ${graph.height}`} preserveAspectRatio="none" aria-hidden="true">
               <defs>
@@ -240,35 +263,28 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
             </button>)}
             {!visible.length && <p className="curriculum-no-topics">{topics.length ? "没有符合条件的知识点，可调整搜索或状态筛选。" : "本课程尚未配置可用的知识关联。"}</p>}
           </div>{presentation === "list" && <CurriculumHierarchyList course={focus} topics={visible} allTopics={data.topics} relations={data.relations} active={active} lessons={linkedLessons} states={KNOWLEDGE_STATES} onSelect={topic => setActiveId(topic.id)} onOpenCourse={course => setPage("course", { courseId: course.courseId })} onOpenLesson={openLesson} />}</>
-          <footer className="curriculum-network-footer">
-            <div className="curriculum-edge-legend">
-              {covered.length > 0 && <span className="is-coverage"><i />课程覆盖</span>}
-              <span className="is-prerequisite"><i />知识先修 →</span>
-              {hiddenRelations > 0 && <span className="curriculum-hidden-edges">另有 {hiddenRelations} 条先修关系通往当前画布之外的知识点</span>}
-              {!hiddenRelations && knownRelations <= 1 && <span>已配置 {knownRelations} 条先修关系</span>}
-            </div>
-            <div>
-              {presentation === "graph" && <button
-                type="button"
-                aria-label={motionPaused ? "继续动效" : "暂停动效"}
-                title={motionPaused ? "继续动效" : "暂停动效"}
-                aria-pressed={motionPaused}
-                onClick={() => setMotionPaused(value => !value)}
-              >
-                {motionPaused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
-              </button>}
-              <button aria-label="上一页知识点" disabled={currentPage === 0} onClick={() => setPageIndex(currentPage - 1)}><ChevronLeft size={15} /></button>
-              <span>{currentPage + 1}/{pageCount} · {filtered.length} 个知识点</span>
-              <button aria-label="下一页知识点" disabled={currentPage >= pageCount - 1} onClick={() => setPageIndex(currentPage + 1)}><ChevronRight size={15} /></button>
-            </div>
-          </footer>
+
         </section>
         <aside className="curriculum-topic-detail" ref={detailRef} aria-label="知识点与课程课时详情" aria-live="polite">
           {active ? <><div className="curriculum-topic-summary"><span className="curriculum-detail-caption">{active.directionName} · {stageLabel(active.learningStage)}</span><h3>{active.title}</h3><span className={`curriculum-state state-${active.state}`}>{KNOWLEDGE_STATES[active.state]}</span><dl className="curriculum-evidence"><div><dt>学习覆盖</dt><dd>{active.progressPercent}%</dd></div><div><dt>最近关联测验最低分</dt><dd>{active.quizScore == null ? "暂无自测" : `${active.quizScore} 分`}</dd></div></dl></div>
             <section className="curriculum-relation-list"><h4>先修知识 <span>{prerequisites.length}</span></h4>{prerequisites.length ? prerequisites.map(edge => { const topic = data.topics.find(item => item.id === edge.source); return topic && <button key={edge.source} onClick={() => selectTopic(topic.id)}><span>{topic.title}</span><small>{KNOWLEDGE_STATES[topic.state]}</small></button>; }) : <p>暂无已配置的先修关系。</p>}
               {followups.length > 0 && <><h4>接下来连接</h4>{followups.map(edge => { const topic = data.topics.find(item => item.id === edge.target); return topic && <button key={edge.target} onClick={() => selectTopic(topic.id)}><span>{topic.title}</span><ArrowRight size={13} /></button>; })}</>}
             </section>
-            <section className="curriculum-lesson-list"><h4>对应课程课时 <span>{linkedLessons.length}</span></h4>{linkedLessons.length ? linkedLessons.map(lesson => <button key={lesson.lessonId} className={String(selection.lessonId) === String(lesson.lessonId) ? "is-located" : ""} onClick={() => openLesson(lesson)}>{lesson.completed ? <CheckCircle2 size={17} /> : lesson.lessonType === "video" ? <PlayCircle size={17} /> : <FileText size={17} />}<span><small>{lesson.courseTitle} / {lesson.chapterTitle}</small><strong>{lesson.title}</strong><small>{lesson.lessonType === "video" ? "视频" : "图文/资料"} · {lesson.progressPercent}% · {quizLabel(lesson)}</small></span><ArrowRight size={14} /></button>) : <p>此先修知识尚未关联可学课时，可向教师申请补充资源。</p>}</section>
+            <section className="curriculum-lesson-list">
+              <h4>对应课程课时 <span>{linkedLessons.length}</span></h4>
+              {linkedLessons.length ? linkedLessons.map(lesson => (
+                <button
+                  key={lesson.lessonId}
+                  type="button"
+                  className={String(selection.lessonId) === String(lesson.lessonId) ? "is-located" : ""}
+                  title={[cleanLearningTitle(lesson.courseTitle), lesson.chapterTitle].filter(Boolean).join(" / ")}
+                  onClick={() => openLesson(lesson)}
+                >
+                  <strong>{cleanLearningTitle(lesson.title)}</strong>
+                  <small>{lesson.lessonType === "video" ? "视频" : "图文/资料"} · {lesson.progressPercent}% · {quizLabel(lesson)}</small>
+                </button>
+              )) : <p>此先修知识尚未关联可学课时，可向教师申请补充资源。</p>}
+            </section>
           </> : <p>选择一个知识点，查看课程与学习记录。</p>}
         </aside>
       </div>

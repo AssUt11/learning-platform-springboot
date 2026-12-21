@@ -7,6 +7,7 @@ import {
   courseIdFromPath,
   lessonIdFromPath,
   readGraphSelection,
+  readPlanningMode,
   readMonitoringSelection,
   pagePaths
 } from "./utils/routing";
@@ -22,7 +23,7 @@ import { clearAuthStorage } from "./utils/auth";
 import { getKnowledgeCategoryTree, getCategories } from "./api/category";
 import { api } from "./utils/viewHelpers";
 import { getLearningProfile } from "./api/planning";
-import { GraduationCap } from "lucide-react";
+import BrandMark from "./components/BrandMark";
 import HeaderNav from "./components/HeaderNav";
 import AuthPage from "./pages/AuthPage";
 const AgentChatPage = lazy(() => import("./components/AgentChatPage"));
@@ -45,6 +46,8 @@ import "./neo4j-graph.css";
 import "./workspace-repairs.css";
 import "./student-learning-flow.css";
 import "./compact-page-layout.css";
+import "./planner-workspace.css";
+import "./text-buttons.css";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 import PageLoading from "./components/PageLoading";
 import { pageModules } from "./utils/pageModules";
@@ -91,6 +94,7 @@ function App() {
     readGraphSelection(window.location.search)
   );
   const [monitoringSelection, setMonitoringSelection] = useState(() => readMonitoringSelection(window.location.search));
+  const [planningMode, setPlanningMode] = useState(() => readPlanningMode(window.location.search));
   const [needsInterestSetup, setNeedsInterestSetup] = useState(
     () => localStorage.getItem("learning_needs_interest_setup") === "1"
   );
@@ -169,6 +173,10 @@ function App() {
       const preview = new URLSearchParams(window.location.search).get("planPreview");
       if (["A", "B"].includes(preview)) path += `?planPreview=${preview}`;
     }
+    if (nextPage === "planning") {
+      const mode = options.mode ?? "home";
+      if (["classic", "personalized"].includes(mode)) path += `?mode=${mode}`;
+    }
     if (nextPage === "agents") {
       const selection = options.monitoringSelection || monitoringSelection;
       const query = new URLSearchParams();
@@ -231,6 +239,7 @@ function App() {
       setSelectedCourseId(Number(options.courseId));
     if (["learn", "quiz"].includes(resolved) && options.lessonId) setSelectedLessonId(Number(options.lessonId));
     if (resolved === "graph") setGraphSelection(nextGraphSelection);
+    if (resolved === "planning") setPlanningMode(readPlanningMode(window.location.search));
     if (resolved === "agents") setMonitoringSelection({ reportId: options.reportId || null, tab: options.tab || "new" });
     setPageState(resolved);
     if (!changingLessonInSameCourse && !options.preserveScroll) scheduleScrollRestore(0);
@@ -248,6 +257,7 @@ function App() {
         : "";
     currentPathRef.current = updateBrowserHistory(page, {
       replace: true,
+      mode: planningMode,
       courseId: selectedCourseId,
       lessonId: selectedLessonId
     });
@@ -269,6 +279,7 @@ function App() {
       if (routeCourseId) setSelectedCourseId(routeCourseId);
       if (routeLessonId) setSelectedLessonId(routeLessonId);
       if (routePage === "graph") setGraphSelection(readGraphSelection(window.location.search));
+      if (routePage === "planning") setPlanningMode(readPlanningMode(window.location.search));
       if (routePage === "agents") setMonitoringSelection(readMonitoringSelection(window.location.search));
       setPageState(defaultPageForUser(user, needsInterestSetup, routePage));
       scheduleScrollRestore(scrollPositionsRef.current.get(targetPath) || 0, true);
@@ -419,7 +430,7 @@ function App() {
   ) {
     return (
       <main className="planning-loading" role="status">
-        <GraduationCap size={30} />
+        <BrandMark />
         <p>正在准备你的学习空间…</p>
       </main>
     );
@@ -427,7 +438,7 @@ function App() {
 
   return (
     <div className="app-shell" ref={appShellRef} data-page={page}>
-      {user && !["interests", "planning"].includes(page) && (
+      {user && page !== "interests" && (
         <HeaderNav
           user={user}
           page={page}
@@ -449,10 +460,12 @@ function App() {
           {user && ["planning", "interests"].includes(page) && (
             <LearningPlanningPage
               key={user.id}
+              mode={planningMode}
               user={user}
               categoryTree={categoryTree}
+              setPage={navigatePage}
               onLogout={logout}
-              onFinish={({ answers, deferred }) => {
+              onFinish={({ answers, deferred, path }) => {
                 if (!deferred && answers.subject) {
                   setPreferences([answers.subject]);
                   setSelectedSubject(answers.subject);
@@ -461,7 +474,7 @@ function App() {
                 setNeedsInterestSetup(false);
                 setPlanningChecked(true);
                 localStorage.removeItem("learning_needs_interest_setup");
-                navigatePage("home", { replace: true });
+                navigatePage(path ? "learning" : "home", { replace: true });
               }}
             />
           )}

@@ -1,0 +1,108 @@
+/* A shared text-link treatment for actions across pages and portal dialogs.
+   Keep hit areas and layout. Spatial nodes, content tiles and icon controls
+   retain their own appearance. The layer takes precedence over page styles
+   loaded on demand, so navigation and forms use the same treatment. */
+@layer text-buttons {
+  button:where(:not(
+    .graph-tools button,
+    .neo4j-plot-pages button,
+    .curriculum-network-footer button,
+    .brand-button,
+    .profile-trigger,
+    .course-cover-button,
+    .course-enroll-visual,
+    .home-map-media,
+    .course-theme-link,
+    .course-theme-controls button,
+    .course-theme-prev,
+    .course-theme-next,
+    .course-home-search button,
+    .icon-button,
+    .ai-model-refresh,
+    .avatar-dialog-close,
+    .compact-record-dialog-close,
+    .public-course-node,
+    .curriculum-root,
+    .curriculum-topic,
+    .knowledge-hierarchy-node,
+    .graph-node,
+    .center-node,
+    .learning-route-node,
+    .graph-node-list button,
+    .route-modules button,
+    .planning-options button,
+    .demo-login-options button,
+    .curriculum-picker-option,
+    [role="radio"],
+    [role="switch"],
+    [data-button-style="tile"]
+  )):not(:empty):not(:has(> img:only-child)) {
+    background: transparent !important;
+    border-color: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: var(--color-text) !important;
+    text-shadow: none !important;
+    text-decoration: none;
+    transition: color var(--motion-fast), text-decoration-color var(--motion-fast);
+
+    & > :is(strong, h2, h3) {
+      color: inherit !important;
+    }
+
+    &:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: transparent !important;
+      color: var(--color-accent-hover) !important;
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 5px;
+      transform: none !important;
+    }
+
+    &:is(.active, .is-active, .is-located, .selected, .is-selected, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [aria-current="step"]) {
+      color: var(--color-accent-hover) !important;
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 7px;
+    }
+
+    &:is(.primary-btn, .next, .monitoring-confirm, .monitoring-download, .courseware-confirm, .avatar-save-button, .ai-model-start, [type="submit"]) {
+      font-weight: 600;
+    }
+
+    &:is(.danger-button, .profile-logout, .stop, [data-variant="danger"]) {
+      color: var(--color-danger) !important;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+
+    &:disabled,
+    &[aria-disabled="true"] {
+      color: var(--color-muted) !important;
+      opacity: .65;
+      text-decoration: none;
+      cursor: not-allowed;
+    }
+  }
+
+  :is(.topbar nav, .course-category-tabs, .studio-course-tabs, .course-tabbar, .admin-tabs) button::after {
+    content: none !important;
+  }
+
+  .course-theme-link .course-theme-action {
+    padding-inline: 0;
+    border-radius: 0;
+    background: transparent !important;
+    color: var(--color-text) !important;
+  }
+
+  .course-theme-link:hover .course-theme-action {
+    color: var(--color-accent-hover) !important;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+}

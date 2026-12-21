@@ -23,9 +23,7 @@ async function selectScope(page, subject) {
 }
 
 async function openKnowledgeView(page, subject = "软件工程") {
-  await nav(page).getByRole("button", { name: "智慧图谱", exact: true }).click();
-  await page.getByRole("button", { name: "返回总分类", exact: true }).click();
-  await page.getByRole("button", { name: "查看知识点关系", exact: true }).click();
+  await nav(page).getByRole("button", { name: "专业知识图谱", exact: true }).click();
   await selectScope(page, subject);
 }
 
@@ -187,7 +185,7 @@ test("重复点击暂无关联课时的节点不会产生学习记录", async ({
   await expect(page.getByRole("button", { name: "标记已完成", exact: true })).toHaveCount(0);
   expect(state.legacyWrites).toEqual([]);
   expect(state.lessonSaves).toEqual([]);
-  await nav(page).getByRole("button", { name: "首页", exact: true }).click();
+  await nav(page).getByRole("button", { name: "课程中心", exact: true }).click();
   await openKnowledgeView(page);
   await expect(target).toHaveAttribute("data-learning-status", "not-started");
   await page.reload();
