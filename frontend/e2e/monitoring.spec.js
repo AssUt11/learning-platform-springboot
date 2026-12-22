@@ -228,7 +228,9 @@ test("教师材料先核对确认，外部学生只使用导入记录分析", as
   await expect(page.getByRole("button", { name: "开始学情分析", exact: true })).toBeDisabled();
   await expect(page.getByText("这份材料没有当前学生的记录，请切换学生或材料批次。", { exact: true })).toBeVisible();
   await page.getByLabel("分析对象", { exact: true }).selectOption("external:ST-902");
-  await page.getByRole("button", { name: "开始学情分析", exact: true }).click(); expect(state.uploads).toBe(1); expect(state.confirms).toBe(1); expect(state.creates[0]).toMatchObject({ studentId: "external:ST-902", importId, source: "upload" });
+  await page.getByRole("button", { name: "开始学情分析", exact: true }).click();
+  await expect.poll(() => state.creates).toHaveLength(1);
+  expect(state.uploads).toBe(1); expect(state.confirms).toBe(1); expect(state.creates[0]).toMatchObject({ studentId: "external:ST-902", importId, source: "upload" });
 });
 
 test("异常材料阻止确认与生成", async ({ page }) => {
@@ -330,6 +332,7 @@ test("在分析操作旁选择并启动模型，任务固定使用所选模型",
   await expect(page.getByRole("button", { name: "开始学情分析", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "开始学情分析", exact: true }).click();
   expect(starts).toBe(1);
+  await expect.poll(() => state.creates).toHaveLength(1);
   expect(state.creates[0].modelId).toBe("local-demo-model");
   await expect(controls.getByLabel("选择 AI 模型", { exact: true })).toBeDisabled();
   await expect(page.locator(".monitoring-task-model")).toContainText("合成测试模型");

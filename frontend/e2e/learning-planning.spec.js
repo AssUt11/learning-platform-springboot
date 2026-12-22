@@ -217,7 +217,7 @@ test("首次进入规划师，完成用途问答并确认后直接打开我的�
   await expect(page.getByRole("heading", { name: "你现在最想学习什么？" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("planning-choices.png"), fullPage: true });
   await answerQuestions(page);
-  expect(state.answers).toMatchObject({
+  await expect.poll(() => state.answers).toMatchObject({
     subject: "Java",
     purpose: "应用开发",
     background: "basics",
