@@ -160,8 +160,7 @@ test("首页轮播自动循环，悬停、键盘聚焦与手动暂停都可控",
   await advance();
   await expect(active).toHaveAccessibleName("专业知识图谱");
   await banner.getByRole("button", { name: "播放轮播" }).click();
-  await page.mouse.move(1, 1);
-  await page.getByRole("textbox", { name: "搜索课程或知识点" }).focus();
+  await page.getByRole("textbox", { name: "搜索课程或知识点" }).click();
   await expect(banner.locator(".course-theme-slides")).toHaveAttribute("aria-live", "off");
   await advance();
   await expect(active).toHaveAccessibleName("学习路径规划师");
