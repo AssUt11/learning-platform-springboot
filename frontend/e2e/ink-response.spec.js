@@ -196,15 +196,15 @@ test("减少动态效果设置关闭水墨与打字延迟", async ({ page }) => 
 test("课时答疑收起时继续生成，输入框位置稳定且旧课时回复不串入新问题", async ({ page }) => {
   await setup(page, { ignoreAbort: true });
   await page.goto("/learn/12/34");
-  const launcher = page.getByRole("button", { name: "AI 伴学", exact: true });
-  const panel = page.getByRole("dialog", { name: "AI 伴学", exact: true });
+  const launcher = page.locator(".learn-tutor-launcher");
+  const panel = page.getByRole("dialog", { name: "知小度", exact: true });
   await expect(panel).toBeHidden();
   await launcher.click();
   await panel.locator("textarea").fill("解释事务");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
   await start(page);
   const position = await panel.locator(".ai-tutor-form").boundingBox();
-  await panel.getByRole("button", { name: "收起 AI 伴学" }).click();
+  await panel.getByRole("button", { name: "收起 知小度" }).click();
   await expect(panel).toBeHidden();
   await emit(page, 0, "message.delta", { content: "先理解一致性。".repeat(20) });
   await launcher.click();
@@ -213,7 +213,16 @@ test("课时答疑收起时继续生成，输入框位置稳定且旧课时回�
   expect(
     Math.abs((await panel.locator(".ai-tutor-form").boundingBox()).y - position.y)
   ).toBeLessThan(1);
-  await page.locator(".learn-chapter-list").getByRole("button", { name: /索引与查询/ }).click();
+  const outline = page.getByRole("button", { name: /课程目录/ });
+  const otherLesson = page.locator(".learn-chapter-list").getByRole("button", { name: /索引与查询/ });
+  await expect(outline).toHaveAttribute("aria-expanded", "false");
+  await expect(otherLesson).toBeHidden();
+  await outline.press("Enter");
+  await expect(outline).toHaveAttribute("aria-expanded", "true");
+  await otherLesson.press("Enter");
+  await expect(page.getByRole("heading", { name: "索引与查询", exact: true })).toBeVisible();
+  await expect(outline).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeVisible();
   await panel.locator("textarea").fill("解释索引");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
   await start(page, 1);

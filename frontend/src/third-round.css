@@ -1,0 +1,71 @@
+/* Desktop learning workspace: ordered routes and an evidence-led report. */
+.classic-route-preview { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; padding: 28px 32px; }
+.classic-route-preview > header { display: flex; justify-content: space-between; align-items: center; gap: 32px; }
+.classic-route-preview h2 { margin: 8px 0 12px; font-size: 26px; }
+.classic-route-preview p, .classic-preview-label, .classic-route-purpose dt { color: var(--color-muted); font-size: 14px; }
+.classic-route-purpose { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 24px 0; border-bottom: 1px solid var(--color-border); }
+.classic-route-purpose dd { margin: 8px 0 0; line-height: 1.7; }
+.classic-route-sequence { list-style: none; margin: 24px 0 0; padding: 0; }
+.classic-route-sequence li { position: relative; display: flex; gap: 20px; padding: 0 0 26px; }
+.classic-route-sequence li:not(:last-child)::after { content: ""; position: absolute; top: 36px; left: 17px; bottom: 3px; width: 1px; background: var(--color-border); }
+.classic-course-order { width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: var(--color-accent-soft); border-radius: 50%; color: var(--color-accent-hover); font-variant-numeric: tabular-nums; }
+.classic-route-sequence li > div > span { color: var(--color-muted); font-size: 12px; }
+.classic-route-sequence h3 { margin: 6px 0; font-size: 16px; }
+.classic-route-sequence p { margin: 6px 0; }
+.course-home { max-width: none; }
+.course-home .course-home-about { margin-inline: 0; }
+.course-home > .learning-strip { margin: 24px 0; }
+.home-recommendations { margin: 28px 0 32px; }
+.home-recommendations > header { display: flex; align-items: center; gap: 24px; margin-bottom: 18px; }
+.home-recommendations h2 { font-size: 20px; margin: 0; }
+.home-recommendations header > div { display: flex; gap: 12px; }
+.home-recommendations header > span { margin-left: auto; color: var(--color-muted); font-size: 13px; }
+.home-recommendation-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px; }
+.home-recommendation-grid article { min-width: 0; }
+.home-recommendation-grid .recommendation-cover { width: 100%; aspect-ratio: 2.2; padding: 0; border: 0; border-radius: 12px; overflow: hidden; display: block; text-align: left; position: relative; }
+.recommendation-cover > :first-child { width: 100%; height: 100%; }
+.home-recommendation-grid article > button:not(.recommendation-cover) { padding: 0; text-align: left; width: 100%; margin: 12px 0 5px; }
+.home-recommendation-grid h3 { margin: 0; font-size: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.home-recommendation-grid article > span { color: var(--color-muted); font-size: 13px; }
+.student-report-page { --monitor-blue: var(--color-accent); --monitor-navy: var(--color-text); --monitor-muted: var(--color-muted); }
+.student-report-page .report-metrics { margin-bottom: 20px; }
+.report-quality-layout { display: grid; grid-template-columns: minmax(310px,.9fr) minmax(0,1.4fr); align-items: center; gap: 32px; }
+.report-quality-layout h3 { font-size: 16px; margin: 0 0 12px; }
+.report-quality-layout p { font-size: 14px; line-height: 1.85; margin: 8px 0; }
+.student-report-page .monitoring-quality-radar { margin: 0; max-width: 360px; }
+.student-report-page .monitoring-quality-radar svg { display: block; width: 100%; }
+.student-report-page .monitoring-quality-radar figcaption, .report-chart-note { font-size: 12px; line-height: 1.6; color: var(--color-muted); }
+.student-report-page .quality-radar-grid, .student-report-page .quality-radar-axis { fill: none; stroke: var(--color-border); stroke-width: 1; }
+.student-report-page .quality-radar-area { fill: #2563eb18; stroke: var(--color-accent); stroke-width: 2; }
+.student-report-page .quality-radar-value { stroke: var(--color-accent); stroke-width: 2; }
+.student-report-page .quality-radar-dot { fill: var(--color-accent); stroke: white; stroke-width: 1.5; }
+.student-report-page .quality-radar-label { fill: var(--color-text); font-size: 13px; }
+.student-report-page .quality-radar-score { fill: var(--color-accent-hover); font-size: 13px; }
+.student-report-page .quality-radar-missing, .student-report-page .quality-radar-tick { fill: var(--color-muted); font-size: 11px; }
+.report-chart-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; align-items: start; }
+.report-chart-grid > .report-panel { margin: 0; min-width: 0; }
+.report-chart-grid + .report-detail-grid { margin-top: 20px; }
+.report-quality details { margin-top: 12px; }
+.student-report-page details summary { cursor: pointer; padding: 10px 0; color: var(--color-muted); font-size: 13px; }
+.student-report-page table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.student-report-page th, .student-report-page td { text-align: left; padding: 10px; border-top: 1px solid var(--color-border); font-variant-numeric: tabular-nums; font-weight: 400; line-height: 1.6; }
+.student-report-page td small { display: block; color: var(--color-muted); }
+.report-trend circle { fill: var(--color-accent); }
+.report-weekly { margin: 0; }
+.report-weekly svg { width: 100%; max-height: 220px; }
+.report-weekly line { stroke: var(--color-border); stroke-width: 1; }
+.report-weekly text { fill: var(--color-muted); font-size: 12px; }
+.report-weekly rect { fill: var(--color-accent); }
+.report-weekly figcaption, .report-study-share figcaption { color: var(--color-muted); font-size: 12px; line-height: 1.6; }
+.report-study-share { margin: 0; display: grid; grid-template-columns: minmax(140px,210px) minmax(0,1fr); align-items: center; gap: 12px 24px; }
+.report-study-share svg { width: 100%; max-height: 210px; }
+.report-study-share text { font-size: 24px; fill: var(--color-text); font-variant-numeric: tabular-nums; }
+.report-study-share .share-unit { font-size: 13px; fill: var(--color-muted); }
+.report-share-track { fill: none; stroke: var(--color-border); stroke-width: 10; }
+.report-study-share > div > div { display: flex; align-items: center; gap: 8px; margin: 14px 0; font-size: 13px; }
+.report-study-share i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.report-study-share strong { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 500; }
+.report-study-share > div > p { color: var(--color-muted); font-size: 13px; line-height: 1.7; }
+.report-study-share figcaption { grid-column: 1 / -1; }
+.learning-route-next, .route-preview-next { margin: 16px 0; padding: 14px 16px; border-radius: 10px; background: var(--color-accent-soft); }
+.explore-related { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 12px; font-weight: 600; }

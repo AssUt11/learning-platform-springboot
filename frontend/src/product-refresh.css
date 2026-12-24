@@ -1,25 +1,38 @@
-/* White work surfaces, a compact navy frame, and blue on actions and real data.
+/* White work surfaces, a pale blue navigation bar, and blue on actions and real data.
    At 1440px: canvas 1376px = 4 × 332px + 3 × 16px; all sections share its edges. */
 body, button, input, textarea, select { font-family: var(--font-ui); }
 body { font-variant-numeric: tabular-nums; }
-.topbar { min-height: 64px; padding: 8px 32px; background: var(--color-dark); border: 0; gap: 20px; }
+.topbar { min-height: 64px; padding: 8px 32px; background: #eef4fc; border: 0; border-bottom: 1px solid #d5e1f0; gap: 20px; }
 .topbar .brand { min-width: 180px; gap: 11px; }
-.topbar .brand strong { color: #fff; font-size: 19px; }
-.topbar .brand > div > span { color: #c3d1e5; font-size: 11px; }
+.topbar .brand strong { color: var(--color-text); font-size: 19px; }
+.topbar .brand > div > span { color: var(--color-muted); font-size: 11px; }
 .topbar .brand-mark { width: 38px; height: 38px; border-radius: 8px; background: var(--color-accent); color: #fff; box-shadow: none; }
 .topbar nav { gap: 3px; }
-.topbar nav button { position: relative; border-radius: 5px; padding: 10px 12px; min-height: 42px; font-size: 14px; color: #d6e0ee; background: transparent; }
-.topbar nav button:hover, .topbar nav button.active { color: #fff; background: #ffffff10; }
-.topbar nav button.active::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: 0; height: 2px; background: #8cb7ff; }
+.topbar nav button { position: relative; border-radius: 5px; padding: 10px 12px; min-height: 42px; font-size: 14px; color: #3d5370; background: transparent; }
+.topbar nav button:hover { color: var(--color-text); background: #e2ebf8; }
+.topbar nav button.active { color: var(--color-accent-hover); background: #dce9fc; }
+.topbar nav button.active::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: 0; height: 2px; background: var(--color-accent); }
 .topbar nav button svg { color: currentColor; }
-.topbar .profile-trigger { color: #fff; background: transparent; border: 0; }
-.topbar .profile-trigger-copy strong { color: #fff; }
-.topbar .profile-trigger-copy small { color: #c3d1e5; }
-.topbar .navigation-toggle { color: #fff; background: #ffffff10; border-color: #ffffff30; }
+.topbar .profile-trigger { color: var(--color-text); background: transparent; border: 0; }
+.topbar .profile-trigger:hover, .topbar .profile-trigger[aria-expanded="true"] { background: #e2ebf8; }
+.topbar .profile-trigger-copy strong { color: var(--color-text); }
+@media (min-width: 1181px) and (max-width: 1499px) {
+  .topbar { padding-inline: 20px; gap: 12px; }
+  .topbar .brand { min-width: 148px; }
+  .topbar nav button { padding-inline: clamp(7px, 5vw - 58px, 12px); gap: 5px; }
+  .topbar .profile-trigger-copy strong { max-width: 92px; }
+}
+@media (min-width: 1181px) and (max-width: 1299px) {
+  .topbar nav button { padding-inline: clamp(4px, 5vw - 55px, 7px); gap: 4px; font-size: 13px; }
+  .topbar nav button svg { width: 15px; height: 15px; }
+}
+.topbar .profile-trigger-copy small { color: var(--color-muted); }
+.topbar .navigation-toggle { color: var(--color-text); background: var(--color-surface); border-color: var(--color-control-border); }
 .topbar .profile-dropdown { color: var(--color-text); }
 .content { --radius-panel: 10px; }
 .course-home { width: min(1440px, calc(100% - 64px)); max-width: none; margin: 0 auto; padding: 25px 0 24px; background: transparent; }
 .course-home-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 0 21px; }
+.course-home-about + .course-home-heading { margin-top: 24px; }
 .workspace-caption { color: var(--color-muted); font-size: 12px; }
 .course-home-heading h1 { margin: 6px 0; color: var(--color-text); font-family: var(--font-ui); font-size: 28px; font-weight: 700; letter-spacing: -.5px; line-height: 1.3; }
 .course-home-heading p { margin: 0; color: var(--color-muted); font-size: 13px; }

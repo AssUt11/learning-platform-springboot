@@ -52,6 +52,27 @@ class LearningPathParserTest {
     }
 
     @Test
+    void questionBasedPlansKeepOnlyUniqueNavigableStepsInTheirOriginalOrder() throws Exception {
+        var guided = new RecommendationContext.Builder()
+            .studyIntent(Map.of("subject", "Python", "purpose", "后端开发"))
+            .resources(List.of(Map.of("id", 12L), Map.of("id", 13L)))
+            .build();
+        var exercise = Map.of("title", "自主练习", "goal", "复习", "completionCriteria", "练习");
+        var foundation = Map.of("title", "Python", "goal", "学习语法", "completionCriteria", "作答", "courseId", 12);
+        var application = Map.of("title", "SQL", "goal", "学习查询", "completionCriteria", "测验", "courseId", 13);
+        String json = mapper.writeValueAsString(Map.of("title", "后端路径", "summary", "由浅入深",
+            "steps", List.of(exercise, foundation, foundation, application)));
+        var result = LearningPathParser.parse(json, mapper, guided);
+        var nodes = (List<?>) result.get("nodes");
+        assertEquals(2, nodes.size());
+        assertEquals(12L, ((Map<?, ?>) nodes.get(0)).get("courseId"));
+        assertEquals(13L, ((Map<?, ?>) nodes.get(1)).get("courseId"));
+        assertEquals(List.of(Map.of("source", "step-1", "target", "step-2", "type", "NEXT_STEP")), result.get("links"));
+        var unlinked = mapper.writeValueAsString(Map.of("title", "路径", "summary", "练习", "steps", List.of(exercise)));
+        assertThrows(BusinessException.class, () -> LearningPathParser.parse(unlinked, mapper, guided));
+    }
+
+    @Test
     void rejectsUnapprovedCourseReferences() throws Exception {
         String json = mapper.writeValueAsString(
             Map.of(

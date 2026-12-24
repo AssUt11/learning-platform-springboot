@@ -6,6 +6,8 @@ export const pagePaths = {
   graph: "/graph",
   learning: "/learning",
   agents: "/agents",
+  report: "/report",
+  quiz: "/quiz",
   messages: "/messages",
   chat: "/chat",
   teacher: "/teacher",
@@ -22,6 +24,8 @@ export const learnerPages = new Set([
   "graph",
   "learning",
   "agents",
+  "report",
+  "quiz",
   "messages",
   "chat",
   "course",
@@ -34,18 +38,19 @@ export function pageFromPath(pathname) {
   const normalized = String(pathname || "");
   if (/^\/course\/\d+\/?$/.test(normalized)) return "course";
   if (/^\/learn\/\d+\/\d+\/?$/.test(normalized)) return "learn";
+  if (/^\/quiz\/\d+\/\d+\/?$/.test(normalized)) return "quiz";
   const page = normalized.replace(/^\/+/, "") || "";
   if (page === "login") return "auth";
   return pagePaths[page] ? page : "";
 }
 
 export function courseIdFromPath(pathname) {
-  const match = String(pathname || "").match(/^\/(?:course|learn)\/(\d+)(?:\/\d+)?\/?$/);
+  const match = String(pathname || "").match(/^\/(?:course|learn|quiz)\/(\d+)(?:\/\d+)?\/?$/);
   return match ? Number(match[1]) : null;
 }
 
 export function lessonIdFromPath(pathname) {
-  const match = String(pathname || "").match(/^\/learn\/\d+\/(\d+)\/?$/);
+  const match = String(pathname || "").match(/^\/(?:learn|quiz)\/\d+\/(\d+)\/?$/);
   return match ? Number(match[1]) : null;
 }
 
@@ -54,7 +59,7 @@ export function defaultPageForUser(savedUser, setupPending, routePage = "") {
   if (!localStorage.getItem("learning_token")) return "auth";
   if (savedUser.role === "admin") return routePage === "course" ? "course" : "admin";
   if (savedUser.role === "teacher") return teacherPages.has(routePage) ? routePage : "home";
-  if (setupPending) return "planning";
+  if (setupPending && !learnerPages.has(routePage)) return "planning";
   return learnerPages.has(routePage) ? routePage : "home";
 }
 
@@ -82,6 +87,11 @@ export function readStoredPreferences() {
   return Array.isArray(storedPreferences) ? storedPreferences : [];
 }
 
+export function readPlanningMode(search) {
+  const mode = new URLSearchParams(search).get("mode");
+  return ["classic", "personalized"].includes(mode) ? mode : "home";
+}
+
 export function readGraphSelection(search) {
   const params = new URLSearchParams(search);
   return {
@@ -96,4 +106,9 @@ export function readGraphSelection(search) {
     directionId: params.get("directionId"),
     learningStage: params.get("stage")
   };
+}
+
+export function readMonitoringSelection(search) {
+  const params = new URLSearchParams(search);
+  return { reportId: params.get("report") || null, tab: params.get("tab") === "history" ? "history" : "new" };
 }

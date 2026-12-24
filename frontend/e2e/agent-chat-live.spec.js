@@ -33,8 +33,7 @@ test("真实微调模型独立对话、多轮追问、数据库历史、账号�
   await page.getByPlaceholder("请输入密码").fill(password);
   await page.getByRole("button", { name: "登录系统", exact: true }).click();
   await page
-    .getByRole("navigation", { name: "主导航" })
-    .getByRole("button", { name: "AI伴学", exact: true })
+    .getByRole("button", { name: "知小度", exact: true })
     .click();
   await expect(page.getByText("已连接微调模型", { exact: true })).toBeVisible();
   const input = page.getByRole("textbox", { name: "发送给 Agent 的问题" });

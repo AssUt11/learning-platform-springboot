@@ -1,0 +1,43 @@
+/* Keep page headings and their controls compact without shrinking learning content. */
+.course-home .course-home-heading,
+.student-page-heading,
+.message-center-hero,
+.admin-hero,
+.agent-chat-page .agent-chat-title,
+.monitoring-page .monitoring-heading {
+  margin-bottom: 16px;
+}
+.course-home .course-home-heading h1,
+.my-learning-page .home-head h1,
+.student-page-heading h1,
+.message-center-hero h1,
+.admin-hero h1,
+.teacher-page > .page-title h1,
+.agent-chat-page .agent-chat-title h1,
+.monitoring-page .monitoring-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.4;
+}
+.message-center-hero,
+.admin-hero {
+  gap: 24px;
+  padding: 16px 20px;
+}
+.admin-hero { grid-template-columns: minmax(0, 1fr) auto; }
+.admin-live-status { display: flex; align-items: baseline; gap: 8px; padding-left: 20px; }
+.message-summary { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 12px; }
+.admin-live-status strong, .message-summary strong { font-size: 24px; line-height: 1.2; }
+.admin-live-status strong { margin: 0; }
+.teacher-page .page-title.compact { margin-bottom: 12px; }
+.teacher-page > .page-title:first-child { padding-bottom: 12px; }
+.my-learning-page .learning-route { padding: 18px 20px; }
+.learning-route-status { margin: 16px 0; }
+.learning-route-next { padding-top: 12px; }
+.report-panel { padding: 18px 20px; margin-bottom: 16px; }
+.report-panel > header { gap: 16px; margin-bottom: 14px; }
+.report-detail-grid { gap: 16px; }
+.planning-layout { padding-top: 28px; gap: 5%; }
+.planning-intro { padding-top: 0; }
+.planning-intro h1 { margin: 0 0 20px; font-size: 26px; }
+.planning-milestones { gap: 20px; margin: 24px 0; }

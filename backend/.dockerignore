@@ -1,9 +1,0 @@
-target/
-uploads/
-reports/
-backups/
-*.log
-*.local
-.env
-.env.*
-!.env.example

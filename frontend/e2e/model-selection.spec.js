@@ -37,7 +37,10 @@ async function fixture(page, { offline = false } = {}) {
 
 test("选择真实目录模型后，SSE使用对应请求头且刷新保留选择", async ({ page }) => {
   const state = await fixture(page);
+  await expect(page.getByLabel("选择 AI 模型").getByRole("option")).toHaveText(["知度·课程专研", "通义千问·通用智答"]);
+  await expect(page.locator(".agent-chat-model")).toContainText("知度·课程专研");
   await page.getByLabel("选择 AI 模型").selectOption("ollama-test");
+  await expect(page.locator(".agent-chat-model")).toContainText("通义千问·通用智答");
   await page.getByRole("textbox", { name: "发送给 Agent 的问题" }).fill("解释事务");
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect(page.locator(".agent-chat-transcript")).toContainText("这次回答来自选中的模型。");
@@ -70,12 +73,13 @@ test("模型偏好按账号保存，另一账号使用自己的默认模型", as
 
 test("启动模型后，同页与保活页面的控件自动同步服务状态", async ({ page }) => {
   const state = await fixture(page, { offline: true });
-  await page.getByRole("button", { name: "学情监测", exact: true }).click();
+  await page.getByRole("button", { name: "学情分析", exact: true }).click();
+  await page.getByRole("button", { name: "AI 深度分析" }).click();
   await expect(page.getByLabel("选择 AI 模型", { exact: true })).toHaveCount(2);
   await expect(page.locator(".ai-model-status")).toHaveText(["未运行", "未运行"]);
   await page.getByRole("button", { name: "启动模型", exact: true }).click();
   await expect(page.locator(".ai-model-status")).toHaveText(["就绪", "就绪"], { timeout: 10000 });
-  await page.getByRole("button", { name: "AI伴学", exact: true }).click();
+  await page.getByRole("button", { name: "知小度", exact: true }).click();
   await page.getByRole("textbox", { name: "发送给 Agent 的问题" }).fill("启动后继续答疑");
   await expect(page.getByRole("button", { name: "发送", exact: true })).toBeEnabled();
   expect(state.starts).toBe(1);

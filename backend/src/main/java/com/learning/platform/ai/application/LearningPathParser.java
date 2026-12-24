@@ -41,7 +41,12 @@ public final class LearningPathParser {
                         courses.put(id, course);
                     }
                 });
+            boolean guided = !courses.isEmpty() && context.getStudyIntent().containsKey("purpose");
+            Set<Long> assigned = new HashSet<>();
             for (JsonNode step : steps) {
+                // A planner node opens a real course. Ignore optional standalone tasks and
+                // duplicate course suggestions, retaining the original order of usable steps.
+                if (guided && !step.hasNonNull("courseId")) continue;
                 Map<String, Object> node = new LinkedHashMap<>();
                 node.put("id", "step-" + (nodes.size() + 1));
                 node.put("order", nodes.size() + 1);
@@ -56,6 +61,7 @@ public final class LearningPathParser {
                         throw new IllegalArgumentException();
                     }
                     node.put("courseId", step.get("courseId").longValue());
+                    if (guided && !assigned.add(step.get("courseId").longValue())) continue;
                 }
                 Map<String, Object> course = courses.getOrDefault(node.get("courseId"), Map.of());
                 String stage = Objects.toString(
@@ -90,6 +96,7 @@ public final class LearningPathParser {
                 );
                 nodes.add(node);
             }
+            if (nodes.isEmpty()) throw new IllegalArgumentException();
             List<Map<String, Object>> links = new ArrayList<>();
             for (int i = 1; i < nodes.size(); i++) {
                 links.add(

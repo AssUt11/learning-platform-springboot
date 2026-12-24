@@ -131,37 +131,48 @@ for (const [entry, url] of [["个人路径", "/graph?view=path&courseId=12"], ["
   });
 }
 
-test("切换关联课程只移动高亮，卡片顺序、位置和页面滚动保持不变", async ({ page }) => {
+test("图谱位于课程列表上方，切换课程保留列表顺序和内部排版", async ({ page }) => {
   await setupCurriculum(page, { courseCards: true });
   await page.goto("/graph?view=path&courseId=12");
   const cards = page.getByLabel("路径关联课程");
   await expect(cards.locator("button strong")).toHaveText(["面向对象系统分析与设计", "Java 应用实践", "Java 并发练习"]);
-  const before = await cards.locator("button").evaluateAll(elements => elements.map(element => ({ title: element.querySelector("strong").textContent, left: element.offsetLeft, top: element.offsetTop })));
-  await page.evaluate(() => { window.__courseCards = document.querySelector(".curriculum-courses"); window.scrollTo(0,100); });
-  const scrollBefore = await page.evaluate(() => window.scrollY);
+  const layout = () => cards.locator("button").evaluateAll(elements => elements.map(element => ({ title: element.querySelector("strong").textContent, left: element.offsetLeft, top: element.getBoundingClientRect().top - element.parentElement.getBoundingClientRect().top })));
+  const before = await layout();
+  expect((await network(page).boundingBox()).y).toBeLessThan((await cards.boundingBox()).y);
+  await page.evaluate(() => { window.__courseCards = document.querySelector(".curriculum-courses"); });
   await cards.getByRole("button", { name: /Java 应用实践/ }).click();
   await expect(cards.getByRole("button", { name: /Java 应用实践/ })).toHaveAttribute("aria-pressed","true");
   await expect(page).toHaveURL(/courseId=13/);
   await expect(network(page).locator(".curriculum-root")).toContainText("Java 应用实践");
-  expect(await cards.locator("button").evaluateAll(elements => elements.map(element => ({ title: element.querySelector("strong").textContent, left: element.offsetLeft, top: element.offsetTop })))).toEqual(before);
+  expect(await layout()).toEqual(before);
   expect(await page.evaluate(() => window.__courseCards === document.querySelector(".curriculum-courses"))).toBe(true);
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  await expect(cards.getByRole("button", { name: /Java 应用实践/ })).toBeInViewport();
   await page.reload();
   await expect(cards.locator("button strong")).toHaveText([...before.map(course => course.title), "Java 语法基础"]);
   await expect(cards.getByRole("button", { name: /Java 应用实践/ })).toHaveAttribute("aria-pressed","true");
 });
 
-test("路径规划作为主要板块说明用途，点击后进入五问设置且不会直接调用出题", async ({ page }) => {
+test("图谱首屏进入规划师，选择按目标生成路线后进入六问，不自动生成路线或出题", async ({ page }) => {
   const state = await setupCurriculum(page);
+  const planningWrites = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" && /^\/api\/learning\/(planning|profile)(\/|$)/.test(path)) planningWrites.push(path);
+  });
   await page.goto("/graph");
   const planner = page.getByRole("region", { name: "AI 学习路径规划", exact: true });
   await expect(planner).toBeInViewport();
-  await expect(planner).toContainText("学习方向、基础、目标、起点和每日时间");
-  await expect(planner).toContainText("先预览后采用");
   await planner.getByRole("button", { name: "调整并重新规划", exact: true }).click();
   await expect(page).toHaveURL(/\/planning$/);
-  await expect(page.getByRole("region", { name: "学习规划对话" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "你现在最想学习什么？", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "学习路径规划师", level: 1 })).toBeVisible();
+  const choices = page.getByRole("region", { name: "选择规划方式" });
+  await expect(choices.getByRole("button", { name: "选择经典路线" })).toBeVisible();
+  await choices.getByRole("button", { name: "按目标生成路线" }).click();
+  await expect(page).toHaveURL(/\/planning\?mode=personalized$/);
+  const questions = page.getByRole("region", { name: "学习规划对话" });
+  await expect(questions.getByText("第 1 / 6 问", { exact: true })).toBeVisible();
+  await expect(questions.getByRole("heading", { name: "你现在最想学习什么？", exact: true })).toBeVisible();
+  expect(planningWrites).toEqual([]);
   expect(state.generationCalls).toBe(0);
   expect(state.writes).toEqual([]);
 });
@@ -297,7 +308,7 @@ test("从个人路径进入 Neo4j 保留课程定位，分批显示实时节点�
   await page.goto("/graph?view=path&courseId=12&lessonId=103");
   await expect(network(page)).toBeVisible();
   const nav = page.getByRole("navigation", { name: "图谱视图" });
-  await nav.getByRole("button", { name: "Neo4j 知识图谱", exact: true }).click();
+  await nav.getByRole("button", { name: "知识图谱", exact: true }).click();
   await expect(page).toHaveURL(/courseId=12&lessonId=103&mode=knowledge&subject=Java$/);
   await expect(page.locator(".graph-source-status")).toHaveText("Neo4j 实时数据");
   await expect(page.locator(".graph-stage button")).toHaveCount(4);
@@ -311,7 +322,7 @@ test("从个人路径进入 Neo4j 保留课程定位，分批显示实时节点�
       const canvas = document.querySelector(".graph-canvas").getBoundingClientRect();
       const detail = document.querySelector(".node-detail").getBoundingClientRect();
       const controls = document.querySelector(".graph-tools").getBoundingClientRect();
-      return canvas.bottom <= controls.top && (canvas.right <= detail.left || canvas.bottom <= detail.top) &&
+      return controls.bottom <= canvas.top + 1 && (canvas.right <= detail.left || canvas.bottom <= detail.top) &&
         document.documentElement.scrollWidth <= innerWidth;
     })).toBe(true);
   }

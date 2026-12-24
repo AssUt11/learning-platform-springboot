@@ -23,10 +23,9 @@ export default function CourseKnowledgeBridge({ courseId, lessonId, setPage, ref
     <header>
       <div>
         <h2>本课程知识图谱</h2>
-        <p>点选知识点，查看先修关系并进入对应课时。</p>
       </div>
       <div className="course-knowledge-actions">
-        {course?.directionName && <button type="button" onClick={() => setPage("graph", { view: "catalog", mode: "knowledge", subject: course.directionName, courseId })}><GitBranch size={15} aria-hidden="true" />Neo4j 知识图谱</button>}
+        {course?.directionName && <button type="button" onClick={() => setPage("graph", { view: "catalog", mode: "knowledge", subject: course.directionName, courseId })}><GitBranch size={15} aria-hidden="true" />知识图谱</button>}
         <button type="button" onClick={() => open()}>在我的路径中查看<ArrowRight size={15} aria-hidden="true" /></button>
       </div>
     </header>

@@ -18,6 +18,8 @@ public class PageController {
         "/graph",
         "/learning",
         "/agents",
+        "/report",
+        "/quiz/{courseId}/{lessonId}",
         "/messages",
         "/chat",
         "/teacher",

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 export default function UserAvatar({ name, src, className = "", label }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
-  const initial = Array.from(String(name || "用户").trim())[0]?.toUpperCase() || "用";
+  const rawName = String(name || "用户").trim().replace(/^[【\[（(][^】\]）)]*[】\]）)]\s*/, "");
+  const initial = Array.from(rawName || String(name || "用户").trim())[0]?.toUpperCase() || "用";
   const allowedSource = typeof src === "string" && /^(?:\/uploads\/avatars\/|blob:)/.test(src);
 
   return (

@@ -3,14 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   BookOpen,
-  Bot,
   Brain,
   Camera,
   ChevronDown,
   GitBranch,
-  GraduationCap,
   LogOut,
   Menu,
+  Route,
   MessageCircle,
   ShieldCheck,
   Upload,
@@ -20,6 +19,8 @@ import { getProfile } from "../api/profile";
 import request from "../utils/request";
 import ProfileAvatarDialog from "./ProfileAvatarDialog";
 import UserAvatar from "./UserAvatar";
+import BrandMark from "./BrandMark";
+import FloatingLearningAssistant from "./FloatingLearningAssistant";
 import "../profile-avatar.css";
 
 export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChange }) {
@@ -34,28 +35,19 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
   const profileTriggerRef = useRef(null);
   const onUserChangeRef = useRef(onUserChange);
   onUserChangeRef.current = onUserChange;
-  const activePage = ["catalog", "course", "learn"].includes(page) ? "home" : page;
+  const activePage = ["catalog", "course", "learn", "quiz"].includes(page) ? "home" : page === "agents" ? "report" : page;
   const navigation =
     user.role === "admin"
       ? [{ id: "admin", label: "管理控制台", icon: ShieldCheck }]
-      : user.role === "teacher"
-        ? [
-            { id: "home", label: "首页", icon: BookOpen },
-            { id: "graph", label: "智慧图谱", icon: GitBranch },
-            { id: "learning", label: "我的学习", icon: BarChart3 },
-            { id: "agents", label: "学情监测", icon: BarChart3 },
-            { id: "messages", label: "师生互动", icon: MessageCircle },
-            { id: "chat", label: "AI伴学", icon: Bot },
-            { id: "teacher", label: "课程上传/管理", icon: Upload }
-          ]
-        : [
-            { id: "home", label: "首页", icon: BookOpen },
-            { id: "graph", label: "智慧图谱", icon: GitBranch },
-            { id: "learning", label: "我的学习", icon: BarChart3 },
-            { id: "agents", label: "学情监测", icon: BarChart3 },
-            { id: "messages", label: "师生互动", icon: MessageCircle },
-            { id: "chat", label: "AI伴学", icon: Bot }
-          ];
+      : [
+          { id: "home", label: "课程中心", icon: BookOpen },
+          { id: "graph", label: "专业知识图谱", icon: GitBranch },
+          { id: "planning", label: "学习路径规划师", icon: Route },
+          { id: "learning", label: "我的学习", icon: BarChart3 },
+          { id: "report", label: "学情分析", icon: Brain },
+          { id: "messages", label: "师生互动", icon: MessageCircle },
+          ...(user.role === "teacher" ? [{ id: "teacher", label: "课程上传/管理", icon: Upload }] : [])
+        ];
   const roleLabel = user.role === "teacher" ? "教师" : user.role === "admin" ? "管理员" : "学生";
 
   useEffect(() => {
@@ -119,7 +111,7 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
   const go = (target) => {
     setMenuOpen(false);
     setNavigationOpen(false);
-    onNavigate(target);
+    onNavigate(target, target === "graph" ? { view: "catalog", mode: "knowledge" } : {});
   };
 
   return (
@@ -130,12 +122,9 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
         onClick={() => go(user.role === "admin" ? "admin" : "home")}
         aria-label="返回首页"
       >
-        <span className="brand-mark">
-          <GraduationCap size={23} strokeWidth={1.75} aria-hidden="true" />
-        </span>
+        <BrandMark />
         <div>
           <strong>知度课堂</strong>
-          <span>课程 · 图谱 · 成长</span>
         </div>
       </button>
       <button
@@ -170,13 +159,20 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
               onFocus={() => prefetchPage(item.id)}
               title={item.label}
             >
-              <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+              <Icon size={16} aria-hidden="true" />
               <span>{item.label}</span>
               {item.id === "messages" && unreadCount > 0 && <span className="navigation-unread" aria-label={`${unreadCount} 条未读私信`}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
             </button>
           );
         })}
       </nav>
+      {["student", "teacher"].includes(user.role) && (
+        <FloatingLearningAssistant
+          onNavigate={onNavigate}
+          active={page === "chat"}
+          className="topbar-ai-entry"
+        />
+      )}
       <div className="profile-menu-wrap" ref={menuRef}>
         <button
           className="profile-trigger"
@@ -217,7 +213,6 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
               <Camera size={17} />
               <span>
                 <strong>更换头像</strong>
-                <small>选择你喜欢的照片</small>
               </span>
             </button>
             {avatarStatus && <p className="profile-avatar-status">{avatarStatus}</p>}
@@ -226,7 +221,6 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
                 <MessageCircle size={17} />
                 <span>
                   <strong>师生互动</strong>
-                  <small>查看回复并与他人对话</small>
                 </span>
               </button>
             )}
@@ -235,7 +229,6 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
                 <Brain size={17} />
                 <span>
                   <strong>调整学习目标</strong>
-                  <small>重新规划适合你的学习路线</small>
                 </span>
               </button>
             )}
@@ -269,7 +262,6 @@ export default function HeaderNav({ user, page, onNavigate, onLogout, onUserChan
               <LogOut size={17} />
               <span>
                 <strong>退出登录</strong>
-                <small>安全退出当前账号</small>
               </span>
             </button>
           </div>

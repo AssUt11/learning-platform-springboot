@@ -298,6 +298,54 @@ class PracticeServiceTest {
     }
 
     @Test
+    void correctedShortExcerptStaysGroundedAndExcludesOtherQuizTopics() throws Exception {
+        properties.setEnabled(true);
+        var mapper = new ObjectMapper();
+        var base = new LinkedHashMap<>(row);
+        base.put("submitted_at", Timestamp.valueOf("2026-12-12 09:00:00"));
+        base.put("answers_json", "[0,0]");
+        when(jdbc.queryForList(contains("practice_scope='lesson' and submitted_at"), eq(7L), eq(12L), eq(34L)))
+            .thenReturn(List.of(base));
+        when(jdbc.queryForList(contains("a.content_text contentText"), eq(7L), eq(12L))).thenReturn(List.of(
+            Map.of("lessonId", 34L, "lessonTitle", "事务", "progressPercent", 70, "completed", 0,
+                "contentText", "事务用于保证一致性。提交表示确认修改。".repeat(4))));
+        var response = mapper.readTree(PracticeQuestionParserTest.QUESTIONS);
+        ((com.fasterxml.jackson.databind.node.ArrayNode) response.get("questions")).remove(0);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) response.at("/questions/0")).put("stem", "成功提交事务后，系统会怎样处理？");
+        when(provider.chatTurn(anyList(), anyList(), eq(true), any())).thenAnswer(call -> {
+            List<Map<String, Object>> messages = call.getArgument(0);
+            assertTrue(messages.get(1).get("content").toString().contains("确认修改"));
+            assertFalse(messages.get(1).get("content").toString().contains("保证一致性"));
+            return mapper.createObjectNode().set("message", mapper.createObjectNode().put("content", response.toString()));
+        });
+        when(jdbc.update(contains("'reinforcement',?"), any(), eq(7L), eq(12L), eq(34L), eq("基础"), any(), any(), any(), eq("quiz-a")))
+            .thenAnswer(call -> {
+                row.put("questions_json", call.getArgument(6));
+                row.put("practice_scope", "reinforcement");
+                return 1;
+            });
+        when(jdbc.queryForList(startsWith("select * from ai_practice_sessions where quiz_id=?"), anyString(), eq(7L))).thenReturn(List.of(row));
+        var quiz = service.generateReinforcement(7L, 12L, 34L);
+        var question = (Map<?,?>)((List<?>) quiz.get("questions")).get(0);
+        assertEquals(1,question.get("sourceQuestionIndex"));
+        assertFalse(question.containsKey("answer"));
+        assertEquals("确认修改",mapper.readTree(row.get("questions_json").toString()).at("/0/reference").asText());
+    }
+
+    @Test
+    void reinforcementFromAnOlderLessonQuizCannotBeSubmittedAfterARetake() {
+        row.put("practice_scope", "reinforcement");
+        row.put("source_quiz_id", "old-quiz");
+        var latest = new LinkedHashMap<>(row);
+        latest.put("quiz_id","new-quiz");
+        latest.put("answers_json","[1,0]");
+        when(jdbc.queryForList(contains("practice_scope='lesson' and submitted_at"), eq(7L), eq(12L), eq(34L)))
+            .thenReturn(List.of(latest));
+        assertEquals(409, assertThrows(BusinessException.class, () -> service.submit(7L,"quiz-a",List.of(0,1))).getCode());
+        verify(jdbc,never()).update(anyString(),any(Object[].class));
+    }
+
+    @Test
     void smartGenerationPersistsActualSourceAndBasisButKeepsAnswersPrivate() throws Exception {
         courseState(0, 0);
         properties.setEnabled(true);

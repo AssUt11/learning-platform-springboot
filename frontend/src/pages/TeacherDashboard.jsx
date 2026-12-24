@@ -3,8 +3,7 @@ import { subjects } from "../utils/catalogData";
 import {
   api,
   buildResourceTextContent,
-  formatWarningReason,
-  formatCommunityDate
+  formatWarningReason
 } from "../utils/viewHelpers";
 import { handleActionError } from "../utils/auth";
 import { inferLearningStage, LEARNING_STAGES } from "../utils/learningStages";
@@ -17,13 +16,14 @@ import {
   Clock3,
   AlertTriangle,
   BarChart3,
-  Eye,
-  Star,
-  Send,
-  MessageCircle
+  Eye
 } from "lucide-react";
-import { AnalyticsCard, ResourceStatsTable, ResourceCard } from "../components/WorkspaceShared";
+import { AnalyticsCard, ResourceStatsTable } from "../components/WorkspaceShared";
 import TeacherCourseEditor from "../components/TeacherCourseEditor";
+import TeacherCourseTable from "../components/TeacherCourseTable";
+import TeacherFeedbackInbox from "../components/TeacherFeedbackInbox";
+import { SegmentedTabs, WorkspaceDialog, useWorkspaceFeedback, useWorkspaceTab } from "../components/WorkspaceUI";
+import "../teaching-workspace.css";
 
 export default function TeacherDashboard({
   resources,
@@ -31,14 +31,12 @@ export default function TeacherDashboard({
   setResourceMeta,
   categoryTree = []
 }) {
-  const [workspaceTab, setWorkspaceTab] = useState("overview");
-  const [submissionPage, setSubmissionPage] = useState(1);
-  useEffect(
-    () => setSubmissionPage((page) => Math.min(page, Math.max(1, Math.ceil(resources.length / 6)))),
-    [resources.length]
-  );
+  const [workspaceTab, setWorkspaceTab] = useWorkspaceTab(["courses", "overview", "feedback"], "courses");
+  const [courseStatus, setCourseStatus] = useState("");
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [resourcesLoading, setResourcesLoading] = useState(true);
   const [structureCourse, setStructureCourse] = useState(null);
-  const editorRef = useRef(null);
+  const { toast, confirm, feedback } = useWorkspaceFeedback();
   const titleInputRef = useRef(null);
   const [form, setForm] = useState({
     title: "",
@@ -61,6 +59,7 @@ export default function TeacherDashboard({
       ].filter(Boolean)
     )
   ];
+  const [showEditor, setShowEditor] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -124,6 +123,8 @@ export default function TeacherDashboard({
   };
 
   const refreshResources = async () => {
+    setResourcesLoading(true);
+    try {
     const data = await api("/teacher/resources");
     setResources(data.resources || []);
     setResourceMeta?.({
@@ -132,6 +133,7 @@ export default function TeacherDashboard({
       total: data.total || 0,
       totalPages: data.totalPages || 1
     });
+    } finally { setResourcesLoading(false); }
   };
 
   const submit = async (event) => {
@@ -155,7 +157,8 @@ export default function TeacherDashboard({
         ? "修改已提交，等待管理员重新审核"
         : "课程作品已提交，管理员审核通过后将向学生发布";
       resetForm();
-      setResourceNotice(successMessage);
+      setShowEditor(false);
+      toast(successMessage);
       try {
         await refreshResources();
       } catch (refreshError) {
@@ -175,6 +178,7 @@ export default function TeacherDashboard({
 
   const startEdit = (item) => {
     if (!item?.id || saving || deletingId !== null) return;
+    setShowEditor(true);
     setResourceNotice(`正在编辑：${item.title}`);
     setResourceError("");
     setEditingId(item.id);
@@ -188,31 +192,32 @@ export default function TeacherDashboard({
       content: item.content || buildResourceTextContent(item)
     });
     window.requestAnimationFrame(() => {
-      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       titleInputRef.current?.focus({ preventScroll: true });
     });
   };
 
-  const deleteResource = async (id) => {
+  const deleteResource = async (item) => {
+    const id = item.id;
     if (!id || saving || deletingId !== null) return;
+    if (!await confirm({ title: "撤回课程", message: `确认撤回《${item.title}》？\n课程将下架并退回待审核，章节、资料和学习记录会保留。`, confirmLabel: "确认撤回", danger: true })) return;
     setDeletingId(id);
     setResourceNotice("");
     setResourceError("");
     try {
       await api(`/teacher/resources/${id}`, { method: "DELETE" });
       if (editingId === id) resetForm();
-      setResourceNotice("课程资源已删除");
+      toast("课程已下架并退回待审核");
       try {
         await refreshResources();
       } catch (refreshError) {
         setResourceError(
-          `资源已删除，但课程列表刷新失败：${refreshError?.message || "请手动刷新"}`
+          `课程已撤回，但列表刷新失败：${refreshError?.message || "请手动刷新"}`
         );
         handleActionError(refreshError, "课程列表刷新失败");
       }
       await loadAnalytics();
     } catch (error) {
-      setResourceError(error?.message || "资源删除失败，请稍后重试");
+      setResourceError(error?.message || "课程撤回失败，请稍后重试");
       handleActionError(error, "资源删除失败");
     } finally {
       setDeletingId(null);
@@ -231,7 +236,7 @@ export default function TeacherDashboard({
         body: JSON.stringify({ content })
       });
       setReplyDrafts((current) => ({ ...current, [key]: "" }));
-      setResourceNotice("回复已发送，学生可在课程页面查看。");
+      toast("回复已发送，学生可在课程页面查看。");
       await loadAnalytics();
     } catch (error) {
       setAnalyticsError(error?.message || "回复发送失败，请稍后重试");
@@ -243,49 +248,15 @@ export default function TeacherDashboard({
   return (
     <main className="content teacher-page">
       <div className="page-title compact">
-        <span className="eyebrow">TEACHER STUDIO</span>
         <h1>教学工作台</h1>
-        <p>
-          教师可上传视频和文字课程；所有新作品与修改都会进入管理员审核，审核通过后才向学生开放。
-        </p>
       </div>
-      <nav className="teacher-workspace-tabs" role="tablist" aria-label="教学工作区">
-        {[
-          { id: "overview", label: "学情与数据" },
-          { id: "courses", label: "课程管理" },
-          { id: "feedback", label: "评价与问答" }
-        ].map((tab, index, list) => (
-          <button
-            key={tab.id}
-            id={`teacher-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={workspaceTab === tab.id}
-            aria-controls={`teacher-panel-${tab.id}`}
-            tabIndex={workspaceTab === tab.id ? 0 : -1}
-            onClick={() => setWorkspaceTab(tab.id)}
-            onKeyDown={(event) => {
-              const next =
-                event.key === "ArrowRight"
-                  ? (index + 1) % list.length
-                  : event.key === "ArrowLeft"
-                    ? (index + list.length - 1) % list.length
-                    : event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? list.length - 1
-                        : -1;
-              if (next >= 0) {
-                event.preventDefault();
-                setWorkspaceTab(list[next].id);
-                document.getElementById(`teacher-tab-${list[next].id}`)?.focus();
-              }
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
+      <section className="teacher-todos" aria-label="教学待办" aria-busy={analyticsLoading || resourcesLoading}>
+        <strong>待处理</strong>
+        <button type="button" onClick={() => { setCourseStatus("rejected"); setWorkspaceTab("courses"); }}><b>{resourcesLoading ? "—" : resources.filter(item => item.reviewStatus === "rejected").length}</b> 门课程需修改</button>
+        <button type="button" onClick={() => { setPendingOnly(true); setWorkspaceTab("feedback"); }}><b>{analyticsLoading ? "—" : analytics.summary.unansweredFeedbackCount ?? [...analytics.reviews, ...analytics.questions].filter(item => !item.replyCount).length}</b> 条互动待回复</button>
+        <button type="button" onClick={() => { setWorkspaceTab("overview"); requestAnimationFrame(() => document.getElementById("teacher-student-warnings")?.focus()); }}><b>{analyticsLoading ? "—" : analytics.warningStudents.filter(item => item.riskLevel === "high").length}</b> 名高风险学生</button>
+      </section>
+      <SegmentedTabs prefix="teacher" label="教学工作区" value={workspaceTab} onChange={setWorkspaceTab} tabs={[{ id: "courses", label: "课程管理" }, { id: "overview", label: "学情与数据" }, { id: "feedback", label: "评价与问答" }]} />
       <div
         id="teacher-panel-overview"
         className="teacher-workspace-panel"
@@ -295,8 +266,7 @@ export default function TeacherDashboard({
       >
         <section>
           <div className="page-title compact">
-            <span className="eyebrow">班级学习看板</span>
-            <h2>教师页面数据概览</h2>
+            <h2>学情概览</h2>
           </div>
           {analyticsError && (
             <div className="inline-error-state" role="alert">
@@ -306,36 +276,36 @@ export default function TeacherDashboard({
               </button>
             </div>
           )}
-          <section className="teacher-overview">
+          <section className="teacher-overview" aria-busy={analyticsLoading}>
             <div className="analytics-grid">
               <AnalyticsCard
                 icon={Users}
                 label="学生总人数"
-                value={analytics.summary.studentCount || 0}
+                value={analyticsLoading ? "—" : analytics.summary.studentCount ?? 0}
                 tone="blue"
               />
               <AnalyticsCard
                 icon={TrendingUp}
                 label="近7天活跃"
-                value={analytics.summary.activeStudents || 0}
+                value={analyticsLoading ? "—" : analytics.summary.activeStudents ?? 0}
                 tone="green"
               />
               <AnalyticsCard
                 icon={CheckCircle2}
                 label="课程完成率"
-                value={`${analytics.summary.courseCompletionRate || 0}%`}
+                value={analyticsLoading ? "—" : `${analytics.summary.courseCompletionRate ?? 0}%`}
                 tone="teal"
               />
               <AnalyticsCard
                 icon={BookOpen}
                 label="资源总数"
-                value={analytics.summary.resourceCount || resources.length}
+                value={analyticsLoading ? "—" : analytics.summary.resourceCount ?? resources.length}
                 tone="orange"
               />
               <AnalyticsCard
                 icon={Clock3}
                 label="待审核作品"
-                value={analytics.summary.pendingCount || 0}
+                value={analyticsLoading ? "—" : analytics.summary.pendingCount ?? 0}
                 tone="orange"
               />
             </div>
@@ -345,12 +315,11 @@ export default function TeacherDashboard({
             <div className="analytics-panel">
               <div className="panel-head">
                 <div>
-                  <span className="eyebrow">学生预警列表</span>
                   <h3>需要关注的学生</h3>
                 </div>
                 <AlertTriangle size={22} />
               </div>
-              <div className="warning-list">
+              <div id="teacher-student-warnings" tabIndex={-1} className="warning-list">
                 {analyticsLoading && <p className="muted">正在加载预警数据...</p>}
                 {!analyticsLoading && !analytics.warningStudents.length && (
                   <p className="muted">暂无需要预警的学生</p>
@@ -376,7 +345,6 @@ export default function TeacherDashboard({
             <div className="analytics-panel">
               <div className="panel-head">
                 <div>
-                  <span className="eyebrow">热门与薄弱</span>
                   <h3>教学关注点</h3>
                 </div>
                 <BarChart3 size={22} />
@@ -409,8 +377,7 @@ export default function TeacherDashboard({
         <section className="analytics-panel resource-analysis">
           <div className="panel-head">
             <div>
-              <span className="eyebrow">课程资源数据分析</span>
-              <h3>每个资源的播放次数、完成率、收藏数、平均学习进度</h3>
+              <h3>课程学习数据</h3>
             </div>
             <Eye size={22} />
           </div>
@@ -424,12 +391,14 @@ export default function TeacherDashboard({
         aria-labelledby="teacher-tab-courses"
         hidden={workspaceTab !== "courses"}
       >
-        <section className="teacher-layout">
-          <section id="teacher-course-editor" className="teacher-course-editor" ref={editorRef}>
-            <div className="page-title compact">
-              <span className="eyebrow">资源管理</span>
-              <h2>{editingId ? "修改课程作品" : "提交视频或文字课程"}</h2>
-            </div>
+        <section>
+          <div className="page-title compact"><h2>我的课程</h2><button className="primary-btn" onClick={() => { resetForm(); setShowEditor(true); requestAnimationFrame(() => titleInputRef.current?.focus()); }}>新建课程</button></div>
+          {!showEditor && resourceError && <p className="inline-error-state" role="alert">{resourceError}</p>}
+          <TeacherCourseTable resources={resources} loading={resourcesLoading} status={courseStatus} onStatusChange={setCourseStatus} busy={saving || deletingId !== null} onEdit={startEdit} onStructure={item => setStructureCourse({ id: item.id, title: item.title })} onWithdraw={deleteResource} />
+        </section>
+        {showEditor && <WorkspaceDialog title={editingId ? "修改课程" : "新建课程"} drawer busy={saving} onClose={() => { setShowEditor(false); resetForm(); }}><section className="teacher-layout">
+          <section id="teacher-course-editor" className="teacher-course-editor">
+<p className="muted">新建或修改课程后需审核发布。</p>
             {resourceNotice && (
               <p className="inline-success-state" role="status">
                 {resourceNotice}
@@ -443,6 +412,7 @@ export default function TeacherDashboard({
             <form className="teacher-form" onSubmit={submit} aria-busy={saving}>
               <input
                 ref={titleInputRef}
+                aria-label="课程标题"
                 placeholder="课程或资源标题"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -458,6 +428,7 @@ export default function TeacherDashboard({
                 ))}
               </select>
               <select
+                aria-label="课程资料类型"
                 value={form.type}
                 onChange={(e) => setForm({ ...form, type: e.target.value })}
               >
@@ -465,6 +436,7 @@ export default function TeacherDashboard({
                 <option value="material">学习资料</option>
               </select>
               <select
+                aria-label="课程难度"
                 value={form.level}
                 onChange={(e) => setForm({ ...form, level: e.target.value })}
               >
@@ -514,107 +486,13 @@ export default function TeacherDashboard({
                 {saving ? "提交中..." : editingId ? "提交重新审核" : "提交管理员审核"}
               </button>
               {editingId && (
-                <button type="button" disabled={saving || deletingId !== null} onClick={resetForm}>
+                <button type="button" disabled={saving || deletingId !== null} onClick={() => { resetForm(); setShowEditor(false); }}>
                   取消编辑
                 </button>
               )}
             </form>
           </section>
-        </section>
-        {structureCourse && (
-          <TeacherCourseEditor
-            key={structureCourse.id}
-            course={structureCourse}
-            onClose={() => setStructureCourse(null)}
-            onChanged={() => {
-              refreshResources().catch((err) => setResourceError(err.message));
-              loadAnalytics();
-            }}
-          />
-        )}
-        <section>
-          <div className="page-title compact">
-            <span className="eyebrow">SUBMISSIONS</span>
-            <h2>我的课程作品与审核状态</h2>
-          </div>
-          <div className="teacher-course-list">
-            {resources.slice((submissionPage - 1) * 6, submissionPage * 6).map((item) => (
-              <div
-                className={`teacher-resource-item${editingId === item.id ? " is-editing" : ""}`}
-                key={item.id}
-              >
-                <div className={`review-status-chip ${item.reviewStatus || "pending"}`}>
-                  {item.reviewStatus === "approved"
-                    ? "已通过"
-                    : item.reviewStatus === "rejected"
-                      ? "已驳回"
-                      : "审核中"}
-                </div>
-                <ResourceCard item={item} />
-                {item.reviewFeedback && (
-                  <p className="teacher-review-feedback">
-                    <MessageCircle size={14} />
-                    <span>
-                      <strong>管理员反馈</strong>
-                      {item.reviewFeedback}
-                    </span>
-                  </p>
-                )}
-                <div className="teacher-resource-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStructureCourse({ id: item.id, title: item.title });
-                      window.requestAnimationFrame(() =>
-                        document
-                          .querySelector(".course-structure-editor")
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                      );
-                    }}
-                  >
-                    管理章节与资料
-                  </button>
-                  <button
-                    type="button"
-                    aria-controls="teacher-course-editor"
-                    aria-pressed={editingId === item.id}
-                    disabled={saving || deletingId !== null}
-                    onClick={() => startEdit(item)}
-                  >
-                    编辑
-                  </button>
-                  <button
-                    disabled={saving || deletingId !== null}
-                    onClick={() => deleteResource(item.id)}
-                  >
-                    {deletingId === item.id ? "删除中..." : "删除"}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-        {resources.length > 6 && (
-          <div className="pager-row" aria-label="课程作品分页">
-            <button
-              type="button"
-              disabled={submissionPage <= 1}
-              onClick={() => setSubmissionPage((page) => page - 1)}
-            >
-              上一页
-            </button>
-            <span>
-              {submissionPage} / {Math.ceil(resources.length / 6)} · 共 {resources.length} 门课程
-            </span>
-            <button
-              type="button"
-              disabled={submissionPage >= Math.ceil(resources.length / 6)}
-              onClick={() => setSubmissionPage((page) => page + 1)}
-            >
-              下一页
-            </button>
-          </div>
-        )}
+        </section></WorkspaceDialog>}
       </div>
       <div
         id="teacher-panel-feedback"
@@ -623,126 +501,12 @@ export default function TeacherDashboard({
         aria-labelledby="teacher-tab-feedback"
         hidden={workspaceTab !== "feedback"}
       >
-        <section className="teacher-feedback-section">
-          <div className="page-title compact">
-            <span className="eyebrow">STUDENT VOICE</span>
-            <h2>学生评价与课程反馈</h2>
-            <p>集中查看学生对你所发布课程的评价和问题，及时优化章节内容。</p>
-          </div>
-          <div className="teacher-feedback-grid">
-            <section className="analytics-panel">
-              <div className="panel-head">
-                <div>
-                  <span className="eyebrow">课程评价</span>
-                  <h3>最新学生评价</h3>
-                </div>
-                <Star size={21} />
-              </div>
-              <div className="teacher-feedback-list">
-                {analytics.reviews.map((item) => {
-                  const replyKey = `review-${item.id}`;
-                  return (
-                    <article key={item.id}>
-                      <header>
-                        <strong>{item.resourceTitle}</strong>
-                        <span>
-                          {Array.from({ length: 5 }, (_, index) => (
-                            <Star
-                              key={index}
-                              size={12}
-                              className={index < item.rating ? "filled" : ""}
-                            />
-                          ))}
-                        </span>
-                      </header>
-                      <p>{item.content}</p>
-                      <small>
-                        {item.authorName} · {formatCommunityDate(item.updatedAt)} · 已回复{" "}
-                        {item.replyCount || 0} 次
-                      </small>
-                      <div className="teacher-reply-form">
-                        <textarea
-                          maxLength={1000}
-                          value={replyDrafts[replyKey] || ""}
-                          onChange={(event) =>
-                            setReplyDrafts((current) => ({
-                              ...current,
-                              [replyKey]: event.target.value
-                            }))
-                          }
-                          placeholder="回复这条课程评价…"
-                        />
-                        <button
-                          type="button"
-                          disabled={
-                            !String(replyDrafts[replyKey] || "").trim() || Boolean(replyingKey)
-                          }
-                          onClick={() => submitTeacherReply("review", item)}
-                        >
-                          {replyingKey === replyKey ? "发送中…" : "回复"}
-                          <Send size={13} />
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-                {!analytics.reviews.length && <p className="muted">暂时没有学生评价。</p>}
-              </div>
-            </section>
-            <section className="analytics-panel">
-              <div className="panel-head">
-                <div>
-                  <span className="eyebrow">课程问答</span>
-                  <h3>学生最近提出的问题</h3>
-                </div>
-                <MessageCircle size={21} />
-              </div>
-              <div className="teacher-feedback-list">
-                {analytics.questions.map((item) => {
-                  const replyKey = `question-${item.id}`;
-                  return (
-                    <article key={item.id}>
-                      <header>
-                        <strong>{item.resourceTitle}</strong>
-                        <span>{item.answerCount || 0} 条讨论</span>
-                      </header>
-                      <p>{item.content}</p>
-                      <small>
-                        {item.authorName} · {formatCommunityDate(item.createdAt)} · 教师回复{" "}
-                        {item.replyCount || 0} 次
-                      </small>
-                      <div className="teacher-reply-form">
-                        <textarea
-                          maxLength={1000}
-                          value={replyDrafts[replyKey] || ""}
-                          onChange={(event) =>
-                            setReplyDrafts((current) => ({
-                              ...current,
-                              [replyKey]: event.target.value
-                            }))
-                          }
-                          placeholder="回复学生问题…"
-                        />
-                        <button
-                          type="button"
-                          disabled={
-                            !String(replyDrafts[replyKey] || "").trim() || Boolean(replyingKey)
-                          }
-                          onClick={() => submitTeacherReply("question", item)}
-                        >
-                          {replyingKey === replyKey ? "发送中…" : "回复"}
-                          <Send size={13} />
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-                {!analytics.questions.length && <p className="muted">暂时没有课程问题。</p>}
-              </div>
-            </section>
-          </div>
-        </section>
+        <div className="page-title compact"><h2>评价与问答</h2></div>
+        {analyticsError && <p role="alert" className="inline-error-state">{analyticsError}<button onClick={loadAnalytics}>重新加载</button></p>}
+        <TeacherFeedbackInbox reviews={analytics.reviews} questions={analytics.questions} loading={analyticsLoading} drafts={replyDrafts} setDrafts={setReplyDrafts} replyingKey={replyingKey} onReply={submitTeacherReply} pendingOnly={pendingOnly} setPendingOnly={setPendingOnly} />
       </div>
+      {structureCourse && <WorkspaceDialog title={`章节与资料 · ${structureCourse.title}`} wide onClose={() => setStructureCourse(null)}><TeacherCourseEditor key={structureCourse.id} course={structureCourse} onClose={() => setStructureCourse(null)} onChanged={() => { refreshResources().catch(err => setResourceError(err.message)); loadAnalytics(); }} /></WorkspaceDialog>}
+      {feedback}
     </main>
   );
 }

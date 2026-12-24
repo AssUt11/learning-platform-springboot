@@ -28,6 +28,8 @@ export default function CourseSectionNav({ scopeKey, onExpand }) {
       frame = undefined;
       const targets = SECTIONS.map(section => ({ ...section, element: document.getElementById(section.id) })).filter(section => section.element);
       if (!targets.length) return;
+      const practice = targets.find(section => section.element.classList.contains("practice-launcher") && section.element.querySelector("dialog[open]"));
+      if (practice) { setActive(practice.id); return; }
       const offset = (parseFloat(getComputedStyle(targets[0].element).scrollMarginTop) || 88) + (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
       let current = targets[0].id;
       for (const section of targets) if (section.element.getBoundingClientRect().top <= offset + 24) current = section.id;
@@ -83,6 +85,13 @@ export default function CourseSectionNav({ scopeKey, onExpand }) {
     if (!target) return;
     event.preventDefault();
     initialTarget.current = null;
+    const practiceTrigger = target.classList.contains("practice-launcher") ? target.querySelector("[data-practice-open]") : null;
+    if (practiceTrigger) {
+      practiceTrigger.click();
+      setActive(id);
+      setOpen(false);
+      return;
+    }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     scrollToSection(target, reduced ? "instant" : "smooth");
     target.focus({ preventScroll: true });

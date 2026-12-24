@@ -25,6 +25,7 @@ class AdaptiveLearningServiceTest {
         AdaptiveLearningService.applyFeedback(node, List.of(lesson(1, 100, null)));
         assertEquals("建议自测", node.get("learningState"));
         assertNull(node.get("quizScore"));
+        assertEquals("pending_quiz", node.get("nodeState"));
     }
 
     @Test
@@ -35,6 +36,7 @@ class AdaptiveLearningServiceTest {
             List.of(lesson(1, 100, 100), lesson(2, 100, 0))
         );
         assertEquals("优先复习", node.get("learningState"));
+        assertEquals("needs_review", node.get("nodeState"));
         assertEquals(2L, node.get("nextLessonId"));
     }
 
@@ -46,6 +48,14 @@ class AdaptiveLearningServiceTest {
             List.of(lesson(1, 100, 100), lesson(2, 100, 70))
         );
         assertEquals("建议自测", node.get("learningState"));
+    }
+
+    @Test
+    void consolidationOpensTheWeakLessonEvenWithOtherUnfinishedLessons() {
+        var node = new HashMap<String, Object>();
+        AdaptiveLearningService.applyFeedback(node, List.of(lesson(1, 0, null), lesson(2, 100, 70)));
+        assertEquals("needs_review", node.get("nodeState"));
+        assertEquals(2L, node.get("nextLessonId"));
     }
 
     @Test
@@ -82,5 +92,13 @@ class AdaptiveLearningServiceTest {
         Map<String, Object> node = new HashMap<>();
         AdaptiveLearningService.applyFeedback(node, List.of());
         assertEquals("课程已下架", node.get("learningState"));
+    }
+
+    @Test
+    void finishedPathClearsSavedNextAction() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.queryForList(anyString(), eq(7L), eq(7L), eq(11L))).thenReturn(List.of(lesson(1, 100, 100)));
+        var snapshot = new HashMap<String,Object>(Map.of("nodes", List.of(Map.of("id","a","courseId",11L)), "nextAction", Map.of("courseId",11L)));
+        assertFalse(new AdaptiveLearningService(jdbc).enrich(7L, snapshot).containsKey("nextAction"));
     }
 }

@@ -25,7 +25,7 @@ public class LearningKnowledgeMapController {
         @RequestHeader(value = "Authorization", required = false) String authorization,
         @RequestParam(required = false) String pathId, @RequestParam(required = false) Long courseId) {
         long userId = ((Number) users.requireLearner(authorization).get("id")).longValue();
-        Map<String, Object> path = pathId == null || pathId.isBlank() ? paths.latest(userId) : paths.get(userId, pathId);
+        Map<String, Object> path = pathId == null || pathId.isBlank() ? paths.activeOrLatest(userId) : paths.get(userId, pathId);
         return Result.success(maps.build(userId, path, courseId));
     }
 }

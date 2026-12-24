@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, BrainCircuit, Send, Square, ThumbsDown, ThumbsUp, UserRound, X } from "lucide-react";
+import { BrainCircuit, Send, Square, ThumbsDown, ThumbsUp, UserRound, X } from "lucide-react";
+import ZhixiaoduIcon from "./ZhixiaoduIcon";
 import { cancelAiTutorRequest, sendAiTutorFeedback, streamAiTutor } from "../api/aiTutor";
 import InkResponse from "./InkResponse";
 import CoursewareSources from "./CoursewareSources";
@@ -183,16 +184,19 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
       <header className="ai-tutor-head">
         <BrainCircuit className="ai-tutor-mark" size={20} aria-hidden="true" />
         <div>
-          <h2>AI 伴学</h2>
+          <h2>知小度</h2>
           <span title={lessonTitle}>{lessonTitle || "当前课时"}</span>
         </div>
-        <button className="ai-tutor-dismiss" type="button" aria-label="收起 AI 伴学" onClick={onClose}>
+        <button className="ai-tutor-dismiss" type="button" aria-label="收起 知小度" onClick={onClose}>
           <X size={18} aria-hidden="true" />
         </button>
       </header>
 
       <div className="ai-tutor-modelbar">
-        <AIModelSelector compact disabled={streaming} onStatusChange={setModelStatus} />
+        <details className="ai-tutor-settings">
+          <summary>模型设置</summary>
+          <AIModelSelector compact disabled={streaming} onStatusChange={setModelStatus} />
+        </details>
         <small className={knowledgeSource.includes("neo4j") ? "graph-on" : ""}>
           {knowledgeSource.includes("neo4j") ? "Neo4j 图谱增强" : "课程资料模式"}
         </small>
@@ -208,10 +212,14 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
         <div ref={transcript.contentRef}>
           {!messages.length && (
             <div className="ai-tutor-empty">
-              <Bot size={24} aria-hidden="true" />
+              <ZhixiaoduIcon size={24} className="zhixiaodu-icon" />
               <div>
                 <strong>有什么没听懂？</strong>
                 <p>我会结合 {courseTitle || "本课程"} 的当前课时和知识图谱给出提示与例子。</p>
+                <div className="ai-tutor-starters" aria-label="提问示例">
+                  <button type="button" disabled={streaming} onClick={() => setInput(`请解释「${lessonTitle || "本节课"}」的核心概念，并给一个例子。`)}>解释本节核心概念</button>
+                  <button type="button" disabled={streaming} onClick={() => setInput(`围绕「${lessonTitle || "本节课"}」给我一道练习题，先不要透露答案。`)}>给我一道练习题</button>
+                </div>
               </div>
             </div>
           )}
@@ -221,7 +229,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
               key={`${message.role}-${index}`}
             >
               <div>
-                {message.role === "assistant" ? <Bot size={17} /> : <UserRound size={17} />}
+                {message.role === "assistant" ? <ZhixiaoduIcon size={17} className="zhixiaodu-icon" /> : <UserRound size={17} />}
               </div>
               <section>
                 <strong>{message.role === "assistant" ? "AI 助教" : "我"}</strong>

@@ -52,6 +52,13 @@ public class StudentLearningPathService {
         return adaptive.enrich(userId, view(snapshot, synced, synced ? "neo4j" : "snapshot"));
     }
 
+    public Map<String, Object> activeOrLatest(long userId) {
+        var ids = jdbc.queryForList(
+            "select active_path_id from student_learning_profiles where user_id=? and active_path_id is not null",
+            String.class, userId);
+        return ids.isEmpty() ? latest(userId) : get(userId, ids.get(0));
+    }
+
     public Map<String, Object> latest(long userId) {
         List<Map<String, Object>> rows = jdbc.queryForList(
             "select path_id from student_learning_paths where user_id=? order by id desc limit 1",
@@ -60,6 +67,22 @@ public class StudentLearningPathService {
         return rows.isEmpty()
             ? Map.of("available", false)
             : get(userId, String.valueOf(rows.get(0).get("path_id")));
+    }
+
+    public List<Map<String, Object>> history(long userId) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (var row : jdbc.queryForList("select path_id,snapshot_json from student_learning_paths where user_id=? order by id desc limit 100", userId)) {
+            var snapshot = decode(String.valueOf(row.get("snapshot_json")));
+            var item = new LinkedHashMap<String, Object>();
+            item.put("pathId", row.get("path_id"));
+            item.put("title", snapshot.getOrDefault("title", "学习路线"));
+            item.put("createdAt", snapshot.get("createdAt"));
+            item.put("kind", snapshot.getOrDefault("kind", "personalized"));
+            item.put("studyIntent", snapshot.getOrDefault("studyIntent", Map.of()));
+            item.put("stepCount", snapshot.get("nodes") instanceof List<?> nodes ? nodes.size() : 0);
+            result.add(item);
+        }
+        return result;
     }
 
     public Map<String, Object> get(long userId, String pathId) {

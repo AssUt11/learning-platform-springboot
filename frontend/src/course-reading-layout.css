@@ -242,12 +242,34 @@
 }
 
 .course-home .learning-strip {
-  grid-template-columns: minmax(190px, .85fr) minmax(0, 1.35fr) auto;
+  grid-template-columns: minmax(0, 1.35fr) minmax(190px, .85fr) auto;
   min-height: 0;
   gap: 16px;
   margin-bottom: 16px;
   padding: 10px 16px;
 }
+
+.course-home .learning-strip-resume {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.course-home .learning-strip-resume > strong {
+  display: block;
+  margin: 3px 0 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.course-home .learning-strip-resume .resume-lesson-button {
+  display: inline-flex;
+  min-height: 40px;
+  padding: 8px 12px;
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.course-home .learning-strip-resume .resume-lesson-button svg { color: inherit; }
 
 .course-home .learning-strip dd {
   font-size: 18px;

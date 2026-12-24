@@ -51,6 +51,7 @@ public class CatalogController {
         @RequestParam(required = false) String type,
         @RequestParam(required = false) String difficulty,
         @RequestParam(required = false) String learningStage,
+        @RequestParam(required = false) String track,
         @RequestParam(defaultValue = "1") int pageNum,
         @RequestParam(defaultValue = "12") int pageSize
     ) {
@@ -66,7 +67,8 @@ public class CatalogController {
                 difficulty,
                 pageNum,
                 pageSize,
-                learningStage
+                learningStage,
+                track
             )
         );
     }

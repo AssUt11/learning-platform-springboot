@@ -129,9 +129,7 @@ export default function MessagesPage({ user, setPage }) {
     <main className="content message-center-page">
       <section className="message-center-hero">
         <div>
-          <span className="studio-kicker">MESSAGES & REPLIES</span>
           <h1>师生互动</h1>
-          <p>集中查看课程回复、学生反馈，并与平台中的老师或同学直接交流。</p>
         </div>
         <div className="message-summary">
           <MessageCircle size={23} />
@@ -166,7 +164,6 @@ export default function MessagesPage({ user, setPage }) {
           <aside className="contact-panel">
             <header>
               <div>
-                <span className="eyebrow">联系人</span>
                 <h2>开始对话</h2>
               </div>
               <Users size={20} />
@@ -211,7 +208,7 @@ export default function MessagesPage({ user, setPage }) {
                   </span>
                   <div>
                     <h2>{selectedContact.name}</h2>
-                    <p>{roleName(selectedContact.role)} · 可以发送课程问题和学习建议</p>
+                    <p>{roleName(selectedContact.role)}</p>
                   </div>
                 </header>
                 <div className="conversation-stream">
@@ -228,7 +225,6 @@ export default function MessagesPage({ user, setPage }) {
                     <div className="conversation-empty">
                       <MessageCircle size={30} />
                       <strong>还没有对话记录</strong>
-                      <p>发送第一条消息，开始交流课程或学习问题。</p>
                     </div>
                   )}
                 </div>
@@ -252,7 +248,6 @@ export default function MessagesPage({ user, setPage }) {
               <div className="conversation-empty centered">
                 <Users size={34} />
                 <strong>选择一个联系人</strong>
-                <p>从左侧选择老师或同学后即可开始对话。</p>
               </div>
             )}
           </section>
@@ -261,7 +256,6 @@ export default function MessagesPage({ user, setPage }) {
         <section className="course-update-panel">
           <header>
             <div>
-              <span className="eyebrow">COURSE ACTIVITY</span>
               <h2>{user.role === "teacher" ? "学生反馈与收到的回复" : "老师给你的课程回复"}</h2>
             </div>
             <MessageCircle size={22} />
@@ -308,7 +302,6 @@ export default function MessagesPage({ user, setPage }) {
               <div className="conversation-empty">
                 <MessageCircle size={30} />
                 <strong>暂时没有课程回复</strong>
-                <p>课程中的提问、评价和教师回复会集中显示在这里。</p>
               </div>
             )}
           </div>

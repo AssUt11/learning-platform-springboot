@@ -1,0 +1,117 @@
+/* Explicit button hierarchy without wiping real control surfaces globally.
+   Only controls explicitly marked as text links get bare link treatment;
+   primary/secondary actions, pills, segmented controls and icon buttons
+   retain clear visual affordance across every desktop page. */
+button {
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+button[data-action="primary"],
+.primary-btn:not([data-action="secondary"]):not([data-action="link"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 20px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-control);
+  background-color: var(--color-accent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(15, 23, 42, 0.03) 100%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-primary);
+}
+
+button[data-action="primary"]:hover:not(:disabled),
+.primary-btn:not([data-action="secondary"]):not([data-action="link"]):hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(15, 23, 42, 0.05) 100%);
+  border-color: var(--color-accent-hover);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.34);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+
+button[data-action="primary"]:active:not(:disabled),
+.primary-btn:not([data-action="secondary"]):not([data-action="link"]):active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: var(--shadow-xs);
+}
+
+button[data-action="primary"]:disabled,
+.primary-btn:not([data-action="secondary"]):not([data-action="link"]):disabled {
+  background: #e8eef6;
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.85;
+  transform: none;
+}
+
+button[data-action="secondary"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs);
+}
+
+button[data-action="secondary"]:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+  text-decoration: none;
+}
+
+button[data-action="secondary"]:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+:is(button[data-action="link"], .text-link) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--color-accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:is(button[data-action="link"], .text-link):hover:not(:disabled) {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+button:is(.danger-button, .profile-logout, [data-variant="danger"]) {
+  color: var(--color-danger);
+}

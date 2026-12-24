@@ -49,6 +49,16 @@ public class PracticeController {
 
     public record Submission(List<Integer> answers) {}
 
+    @GetMapping("/courses/{courseId}/lessons/{lessonId}/reinforcement")
+    public Result<Map<String, Object>> reinforcement(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable long courseId, @PathVariable long lessonId) {
+        return Result.success(practice.reinforcementState(userId(auth), courseId, lessonId));
+    }
+
+    @PostMapping("/courses/{courseId}/lessons/{lessonId}/reinforcement/generate")
+    public Result<Map<String, Object>> generateReinforcement(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable long courseId, @PathVariable long lessonId) {
+        return Result.success(practice.generateReinforcement(userId(auth), courseId, lessonId));
+    }
+
     @GetMapping("/courses/{courseId}/assessment")
     public Result<Map<String, Object>> assessment(
         @RequestHeader(value = "Authorization", required = false) String auth,

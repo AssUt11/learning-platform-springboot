@@ -89,8 +89,8 @@ for (const staleSource of [false, true]) test(staleSource ? "过期资料引用�
   const actions = await setup(page, { role: "student", staleSource });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/learn/12/34");
-  await page.getByRole("button", { name: "AI 伴学", exact: true }).click();
-  const tutor = page.getByRole("dialog", { name: "AI 伴学", exact: true });
+  await page.locator(".learn-tutor-launcher").click();
+  const tutor = page.getByRole("dialog", { name: "知小度", exact: true });
   await tutor.getByRole("textbox", { name: "针对当前课时提问" }).fill("什么是最左前缀？");
   await tutor.getByRole("button", { name: "发送", exact: true }).click();
   await expect(tutor.locator(".courseware-sources li")).toHaveCount(1);

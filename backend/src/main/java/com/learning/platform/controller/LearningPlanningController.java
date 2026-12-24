@@ -77,4 +77,24 @@ public class LearningPlanningController {
     ) {
         return Result.success(planning.current(id(auth)));
     }
+
+    @GetMapping("/planning/classic")
+    public Result<java.util.List<Map<String, Object>>> classic(@RequestHeader(value = "Authorization", required = false) String auth) {
+        return Result.success(planning.classicRoutes(id(auth)));
+    }
+
+    @PostMapping("/planning/classic/{templateId}")
+    public Result<Map<String, Object>> adoptClassic(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable String templateId) {
+        return Result.success(planning.adoptClassic(id(auth), templateId));
+    }
+
+    @GetMapping("/planning/history")
+    public Result<java.util.List<Map<String, Object>>> history(@RequestHeader(value = "Authorization", required = false) String auth) {
+        return Result.success(planning.history(id(auth)));
+    }
+
+    @PostMapping("/planning/activate")
+    public Result<Map<String, Object>> activate(@RequestHeader(value = "Authorization", required = false) String auth, @RequestBody Map<String, Object> body) {
+        return Result.success(planning.activate(id(auth), java.util.Objects.toString(body.get("pathId"), null)));
+    }
 }

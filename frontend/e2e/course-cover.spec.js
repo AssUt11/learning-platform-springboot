@@ -58,7 +58,7 @@ test("教师提供的有效封面优先显示，失败资源不会扩展卡片�
   await expect(picture).toBeVisible();
   await picture.scrollIntoViewIfNeeded();
   await expect.poll(() => picture.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
-  await expect(page.locator("[data-course-art=linux] .course-artwork-canvas")).toBeVisible();
+  await expect(page.locator(".studio-course-grid [data-course-art=linux] .course-artwork-canvas")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.COURSE_ARTIFACT_DIR) {
     await page.locator(".studio-course-grid").screenshot({ path: `${process.env.COURSE_ARTIFACT_DIR}/valid-photo-fixture-1280.png` });
@@ -78,15 +78,11 @@ test("相同课程替换预览课时后更新视频，首页预览不写学习�
     return route.fulfill({ json: { code: 200, data: { playable: true, videoUrl: `/preview-${lesson}.mp4` } } });
   });
   await page.goto("/home");
-  const graphPreview = page.locator(".home-map-media .course-video-preview video");
   const cardPreview = page.locator(".resource-card .course-video-preview video");
-  await expect(graphPreview).toHaveAttribute("src", "/preview-801.mp4");
   await page.locator(".resource-card .course-preview-host").scrollIntoViewIfNeeded();
   await expect(cardPreview).toHaveAttribute("src", "/preview-801.mp4");
   state.list = [{ ...original, previewLessonId: 802, updatedAt: "2026-11-14T08:00:00" }];
   await page.getByRole("button", { name: "搜索课程", exact: true }).click();
-  await page.locator(".home-map-media .course-preview-host").scrollIntoViewIfNeeded();
-  await expect(graphPreview).toHaveAttribute("src", "/preview-802.mp4");
   await page.locator(".resource-card .course-preview-host").scrollIntoViewIfNeeded();
   await expect(cardPreview).toHaveAttribute("src", "/preview-802.mp4");
   expect(writes).toEqual([]);

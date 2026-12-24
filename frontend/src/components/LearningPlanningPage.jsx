@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  GraduationCap,
   RotateCcw,
   Sparkles
 } from "lucide-react";
@@ -18,12 +17,18 @@ import {
 import { LEARNING_STAGES, stageLabel } from "../utils/learningStages";
 import GenerationStatus from "./GenerationStatus";
 import AIModelSelector from "./AIModelSelector";
+import BrandMark from "./BrandMark";
 
 const QUESTIONS = [
   {
     key: "subject",
     title: "你现在最想学习什么？",
     hint: "选一个当前最想投入的方向，我们先为它规划一条清晰的路线。"
+  },
+  {
+    key: "purpose",
+    title: "你想用这个方向的知识做什么？",
+    hint: "例如，同样学习 Python，后端开发、数据分析和自动化会使用不同的学习路线。"
   },
   {
     key: "background",
@@ -69,6 +74,9 @@ const QUESTIONS = [
     ]
   }
 ];
+const purposeOptions = subject => /Python/i.test(subject || "")
+  ? [["后端开发", "后端开发", "Web 接口、数据库与服务"], ["数据分析", "数据分析", "数据处理、分析与可视化"], ["自动化脚本", "自动化脚本", "文件处理与重复任务自动化"]]
+  : [["应用开发", "应用与项目开发", "围绕一个可运行的项目学习"], ["岗位提升", "岗位技能提升", "补齐相关技术能力"], ["课程复习", "课程学习与复习", "系统掌握这个方向的知识"]];
 const optionText = (key, value) =>
   QUESTIONS.find((q) => q.key === key)?.options?.find((option) => option[0] === value)?.[1] ||
   value;
@@ -126,7 +134,7 @@ export function PlanStages({ path, onStudy }) {
   );
 }
 
-export default function LearningPlanningPage({ user, categoryTree, onFinish, onLogout }) {
+export default function LearningPlanningPage({ user, categoryTree, onFinish, onLogout, embedded = false, onBack }) {
   const [answers, setAnswers] = useState({});
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -143,7 +151,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
   const draftKey = `learning_planning_draft:${user.id}`;
   const directions = categoryTree.flatMap((category) => category.children || []);
   const selectedDirection = directions.find((direction) => direction.label === answers.subject);
-  const question = QUESTIONS[step];
+  const question = QUESTIONS[step].key === "purpose" ? { ...QUESTIONS[step], options: purposeOptions(answers.subject) } : QUESTIONS[step];
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -169,9 +177,9 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
         setAnswers(saved);
         setStep(
           resume
-            ? Math.min(4, local.step || 0)
+            ? Math.min(QUESTIONS.length - 1, local.step || 0)
             : profile.version
-              ? Math.max(0, unanswered < 0 ? 4 : unanswered)
+              ? Math.max(0, unanswered < 0 ? QUESTIONS.length - 1 : unanswered)
               : 0
         );
         setCustomSubject(
@@ -199,6 +207,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
 
   const update = (patch) => {
     const next = { ...answers, ...patch };
+    if (patch.subject && patch.subject !== answers.subject) delete next.purpose;
     setAnswers(next);
     setError("");
     localStorage.setItem(
@@ -222,7 +231,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
     setError("");
     try {
       await persist();
-      if (step === 4) setReview(true);
+      if (step === QUESTIONS.length - 1) setReview(true);
       else setStep(step + 1);
     } catch (err) {
       setError(err.message);
@@ -272,23 +281,44 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
     }
   };
   return (
-    <main className="planning-page">
+    <main className={`planning-page${embedded ? " is-embedded" : ""}`}>
       <header className="planning-topbar">
-        <div>
-          <GraduationCap size={25} />
-          <strong>知度课堂</strong>
-          <span>为每次出发，找到方向</span>
+        {embedded ? (
+          <button type="button" onClick={onBack}><ArrowLeft size={16} />返回学习路径规划师</button>
+        ) : (
+          <div><BrandMark /><strong>知度课堂</strong></div>
+        )}
+        <div className="planning-topbar-actions">
+          {review && (
+            <button
+              type="button"
+              className="planning-edit-answers"
+              disabled={!!busy}
+              onClick={() => {
+                setReview(false);
+                setPreview(null);
+                setStep(0);
+              }}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              修改回答
+            </button>
+          )}
+          <button
+            type="button"
+            className="planning-defer"
+            disabled={(!!busy && busy !== "generate") || loading}
+            onClick={defer}
+          >
+            {busy === "defer" ? "正在保存…" : "稍后规划，先进入首页"}
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
+          {!embedded && <button type="button" onClick={onLogout}>退出登录</button>}
         </div>
-        <button onClick={onLogout}>退出登录</button>
       </header>
       <div className="planning-layout">
         <aside className="planning-intro">
-          <h1>
-            先聊一聊，
-            <br />
-            安排学习路线。
-          </h1>
-          <p>五个简单选择，让课程与知识图谱从你的目标出发。</p>
+          <h1>{embedded ? "按目标生成路线" : "学习路径规划师"}</h1>
           <div className="planning-milestones">
             {LEARNING_STAGES.map((stage) => (
               <div key={stage.code}>
@@ -300,7 +330,6 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
               </div>
             ))}
           </div>
-          <p className="planning-note">已有学习记录会继续保留。你也可以稍后调整目标。</p>
         </aside>
         <section className="planning-conversation" aria-label="学习规划对话">
           <header>
@@ -308,7 +337,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
               <Sparkles size={20} />
               <strong>你的学习规划师</strong>
             </div>
-            <span>{preview ? "路径预览" : review ? "确认学习档案" : `第 ${step + 1} / 5 问`}</span>
+            <span>{preview ? "路径预览" : review ? "确认学习档案" : `第 ${step + 1} / ${QUESTIONS.length} 问`}</span>
           </header>
           <div className="planning-progress">
             {QUESTIONS.map((q, index) => (
@@ -477,8 +506,8 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
                       <ArrowLeft size={16} />
                       上一题
                     </button>
-                    <button className="primary-btn" disabled={!valid || !!busy} onClick={next}>
-                      {busy === "save" ? "正在保存…" : step === 4 ? "查看我的学习档案" : "继续"}
+                    <button className="primary-btn" data-action="primary" disabled={!valid || !!busy} onClick={next}>
+                      {busy === "save" ? "正在保存…" : step === QUESTIONS.length - 1 ? "查看我的学习档案" : "继续"}
                       <ArrowRight size={16} />
                     </button>
                   </footer>
@@ -532,30 +561,19 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
                   )}
                   {preview && <PlanStages path={preview.path} />}
                   <footer className="planning-review-actions">
-                    <button
-                      disabled={!!busy}
-                      onClick={() => {
-                        setReview(false);
-                        setPreview(null);
-                        setStep(0);
-                      }}
-                    >
-                      <ArrowLeft size={16} />
-                      修改回答
-                    </button>
                     {preview ? (
                       <>
                         <button disabled={!!busy || modelStatus?.available === false} onClick={generate}>
                           <RotateCcw size={16} />
                           重新生成
                         </button>
-                        <button className="primary-btn" disabled={!!busy} onClick={adopt}>
-                          {busy === "adopt" ? "正在保存路径…" : "采用路径并进入首页"}
+                        <button className="primary-btn" data-action="primary" disabled={!!busy} onClick={adopt}>
+                          {busy === "adopt" ? "正在保存路径…" : "采用路径并进入我的学习"}
                           <ArrowRight size={16} />
                         </button>
                       </>
                     ) : (
-                      <button className="primary-btn" disabled={!!busy || modelStatus?.available === false} onClick={generate}>
+                      <button className="primary-btn" data-action="primary" disabled={!!busy || modelStatus?.available === false} onClick={generate}>
                         {busy === "generate" ? "生成中…" : "生成我的学习路径"}
                         <Sparkles size={17} />
                       </button>
@@ -574,13 +592,6 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
               )}
             </div>
           )}
-          <button
-            className="planning-defer"
-            disabled={(!!busy && busy !== "generate") || loading}
-            onClick={defer}
-          >
-            {busy === "defer" ? "正在保存…" : "稍后规划，先进入首页"}
-          </button>
           <div ref={endRef} />
         </section>
       </div>

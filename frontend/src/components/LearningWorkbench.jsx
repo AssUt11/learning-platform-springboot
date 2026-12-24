@@ -61,7 +61,7 @@ export default function LearningWorkbench({ user, subject, branches = [], onOpen
             ))}
           </div>
           <h3>AI 学习分析</h3>
-          <p>结合实际学习记录生成建议，也可以去 AI伴学继续追问。</p>
+          <p>结合实际学习记录生成建议，也可以去知小度继续追问。</p>
           <button className="workbench-link" type="button" onClick={() => setPage("agents")}>打开 学情监测<ArrowRight size={16} /></button>
         </article>
         <article className="workbench-growth">

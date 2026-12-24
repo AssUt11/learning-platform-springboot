@@ -61,10 +61,11 @@ export default function AIModelSelector({ user, disabled = false, onChange, onSt
     load();
     return () => { alive.current = false; epoch.current += 1; controller.abort(); window.clearTimeout(timer); window.removeEventListener("ai:model-change", changed); window.removeEventListener("ai:model-services-change", load); };
   }, [userId]);
-  const displayModels = models.map((item, index) => {
+  const displayModels = models.map(item => {
     const name = modelDisplayName(item);
     const same = models.filter(other => modelDisplayName(other) === name);
-    return { ...item, displayLabel: same.length > 1 ? `${name} · 方案 ${same.findIndex(other => other.id === item.id) + 1}` : name };
+    const variant = String(item.model || item.label || "").match(/(?:qwen|deepseek|llama)[\w.:-]*?\d+(?:\.\d+)?[Bb]/i)?.[0] || item.label || item.model || "";
+    return { ...item, displayLabel: same.length > 1 && variant ? `${name} · ${variant}` : name };
   });
   const model = models.find(item => item.id === selected);
   useEffect(() => { statusCallback.current?.(model || null); }, [model]);

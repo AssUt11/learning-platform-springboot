@@ -98,9 +98,9 @@ export function CourseVideoPreview({ src, title, active = true }) {
           src={safeVideoUrl(src)}
           onLoadedMetadata={event => {
             const video = event.currentTarget;
-            // Recordings often begin with a blank frame; show a frame from the opening content.
+            // Skip the title slate and setup at the start of longer recordings.
             if (Number.isFinite(video.duration) && video.duration > 1) {
-              video.currentTime = Math.min(5, video.duration / 4);
+              video.currentTime = Math.min(90, video.duration / 5);
             }
           }}
           onLoadedData={event => { if (!event.currentTarget.seeking) setReady(true); }}

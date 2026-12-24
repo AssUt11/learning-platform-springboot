@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Play } from "lucide-react";
 import { getCourseArtwork, getCourseCoverUrl } from "../utils/courseArtwork";
 import "../course-artwork.css";
@@ -173,18 +173,35 @@ export default function CourseCover({ item = {}, variant = "card", showBadge = t
   const topic = getCourseArtwork(item);
   const source = getCourseCoverUrl(item);
   const [failedSource, setFailedSource] = useState("");
+  const patternId = `art-dots-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const hasImage = source && failedSource !== source;
 
   return (
     <span className={`course-artwork course-artwork--${variant} course-artwork--${topic.tone} ${className}`} data-course-art={topic.key} aria-hidden="true">
       {hasImage ? <img className="course-artwork-photo" src={source} alt="" loading="lazy" decoding="async" onError={() => setFailedSource(source)} /> :
         <svg className="course-artwork-canvas" viewBox="0 0 400 236" focusable="false">
-          <path d="M157 0V236" className="art-divider" />
-          {topic.symbol ? <image href={`${LOGO_ROOT}${topic.symbol}.svg`} x="22" y="63" width="48" height="48" /> :
-            <path d="M23 74C39 66 57 66 70 73V111C54 104 39 104 23 111ZM70 73C85 66 101 66 114 74V111C99 104 84 104 70 111ZM70 74V111" className="art-paper art-stroke" />}
-          <text x="22" y="145" className="art-topic-title">{topic.title}</text>
-          <text x="22" y="169" className="art-topic-subtitle">{topic.subtitle}</text>
-          <g transform="translate(176 55) scale(.96)"><TopicScene topic={topic} /></g>
+          <defs>
+            <pattern id={patternId} width="16" height="16" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1" className="art-dot-pattern" />
+            </pattern>
+          </defs>
+          <rect width="400" height="236" fill={`url(#${patternId})`} opacity="0.55" />
+          <circle cx="348" cy="24" r="96" className="art-glow" />
+          <path d="M158 24V212" className="art-divider" />
+          {topic.symbol ? (
+            <g>
+              <rect x="22" y="60" width="56" height="56" rx="14" className="art-logo-tile" />
+              <image href={`${LOGO_ROOT}${topic.symbol}.svg`} x="30" y="68" width="40" height="40" />
+            </g>
+          ) : (
+            <g>
+              <rect x="22" y="60" width="56" height="56" rx="14" className="art-logo-tile" />
+              <path d="M35 76C43 72 47 72 50 76C53 72 57 72 65 76V100C57 96 53 96 50 100C47 96 43 96 35 100ZM50 76V100" className="art-strong-line" />
+            </g>
+          )}
+          <text x="22" y="148" className="art-topic-title">{topic.title}</text>
+          <text x="22" y="172" className="art-topic-subtitle">{topic.subtitle}</text>
+          <g transform="translate(178 48) scale(.97)"><TopicScene topic={topic} /></g>
         </svg>
       }
       {showBadge && <span className="course-artwork-badge">{item.type === "video" ? "视频课" : "图文课"}</span>}

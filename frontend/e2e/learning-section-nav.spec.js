@@ -34,11 +34,12 @@ async function setup(page) {
 }
 
 const nav = page => page.getByRole("navigation", { name: "学习页快捷导航" });
-const tutorLauncher = page => page.getByRole("button", { name: "AI 伴学", exact: true });
-const tutorDialog = page => page.getByRole("dialog", { name: "AI 伴学", exact: true });
+const tutorLauncher = page => page.locator(".learn-tutor-launcher");
+const tutorDialog = page => page.getByRole("dialog", { name: "知小度", exact: true });
 
 test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题或学习写入", async ({ page }) => {
   const state = await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/learn/12/34");
   await expect(nav(page)).toBeVisible();
@@ -47,7 +48,19 @@ test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题�
   await expect(page.locator(".learn-stage .ai-tutor-panel")).toHaveCount(0);
   for (const [label, id] of [["课程测试", "course-assessment"], ["智能出题", "lesson-practice"], ["课时内容", "lesson-content"]]) {
     const link = nav(page).getByRole("link", { name: label, exact: true });
+    const scrollBefore = await page.evaluate(() => window.scrollY);
     await link.click();
+    if (id === "course-assessment" || id === "lesson-practice") {
+      const dialog = page.getByRole("dialog", { name: id === "course-assessment" ? "AI 课程测试" : "智能出题", exact: true });
+      await expect(dialog).toBeVisible();
+      await expect(page.locator(`.learn-section-link[href="#${id}"]`)).toHaveAttribute("aria-current", "location");
+      await expect(page).toHaveURL(new RegExp(`/learn/12/34#${id}$`));
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(link).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+      continue;
+    }
     await expect(page.locator(`#${id}`)).toBeFocused();
     await expect(link).toHaveAttribute("aria-current", "location");
     await expect.poll(() => page.locator(`#${id}`).evaluate(element => {
@@ -65,16 +78,27 @@ test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题�
   const tutor = tutorDialog(page);
   await tutorLauncher(page).click();
   await expect(tutor).toBeFocused();
+  const outline = page.getByRole("button", { name: /课程目录/ });
+  await expect(outline).toBeVisible();
+  await expect(outline).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#learn-outline-contents")).toBeHidden();
+  await expect.poll(async () => {
+    const courseBody = await page.locator(".learn-stage").boundingBox();
+    const tutorBox = await tutor.boundingBox();
+    return courseBody && tutorBox ? courseBody.x + courseBody.width <= tutorBox.x : false;
+  }).toBe(true);
   await expect(page).toHaveURL(/\/learn\/12\/34#lesson-content$/);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
   const composer = tutor.getByRole("textbox", { name: "针对当前课时提问" });
+  await tutor.getByRole("button", { name: "解释本节核心概念" }).click();
+  await expect(composer).toHaveValue(/核心概念/);
   await composer.fill("待发送的问题");
   await page.keyboard.press("Escape");
   await expect(tutor).toBeHidden();
   await expect(tutorLauncher(page)).toBeFocused();
   await tutorLauncher(page).click();
   await expect(composer).toHaveValue("待发送的问题");
-  await tutor.getByRole("button", { name: "收起 AI 伴学" }).click();
+  await tutor.getByRole("button", { name: "收起 知小度" }).click();
   await nav(page).getByRole("link", { name: "返回顶部", exact: true }).click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   expect(state.writes).toEqual([]);
@@ -114,16 +138,16 @@ test("窄屏菜单可展开、键盘关闭、点击后收起，三个宽度无�
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
       await toggle.click();
     } else {
-      await tutorDialog(page).getByRole("button", { name: "收起 AI 伴学" }).click();
+      await tutorDialog(page).getByRole("button", { name: "收起 知小度" }).click();
     }
   }
 });
 
-test("旧 AI 伴学锚点打开弹层，收起后可刷新课程", async ({ page }) => {
+test("旧 知小度锚点打开弹层，收起后可刷新课程", async ({ page }) => {
   await setup(page);
   await page.goto("/learn/12/34#lesson-ai-tutor");
   await expect(tutorDialog(page)).toBeVisible();
-  await tutorDialog(page).getByRole("button", { name: "收起 AI 伴学" }).click();
+  await tutorDialog(page).getByRole("button", { name: "收起 知小度" }).click();
   await expect(tutorLauncher(page)).toBeFocused();
   await expect(page).toHaveURL(/\/learn\/12\/34$/);
   await page.reload();
@@ -139,6 +163,7 @@ test("跳转期间课时出题继续生成，减少动态效果和带锚点刷�
   await expect(practice).toBeInViewport();
   await practice.getByRole("button", { name: "生成课时练习", exact: true }).click();
   await expect(practice).toHaveAttribute("aria-busy", "true");
+  await page.getByRole("button", { name: "关闭智能出题", exact: true }).click();
   await nav(page).getByRole("link", { name: "课时内容", exact: true }).click();
   await nav(page).getByRole("link", { name: "智能出题", exact: true }).click();
   await expect(practice).toHaveAttribute("aria-busy", "true");
@@ -147,5 +172,5 @@ test("跳转期间课时出题继续生成，减少动态效果和带锚点刷�
   expect(state.generations).toBe(1);
   await page.reload();
   await expect(practice).toBeInViewport();
-  await expect(nav(page).getByRole("link", { name: "智能出题", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("dialog", { name: "智能出题", exact: true })).toBeVisible();
 });

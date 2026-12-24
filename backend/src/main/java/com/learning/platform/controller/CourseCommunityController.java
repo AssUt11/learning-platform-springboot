@@ -100,6 +100,22 @@ public class CourseCommunityController {
         requireCourse(courseId);
         Map<String, Object> user = currentUserService.requireLearner(authorization);
         String content = requiredText(body == null ? null : body.get("content"), "问题内容", 500);
+        if (body != null && body.get("lessonId") != null) {
+            long lessonId;
+            try { lessonId = new java.math.BigDecimal(String.valueOf(body.get("lessonId"))).longValueExact(); }
+            catch (Exception invalid) { throw new BusinessException(400, "请选择有效课时。"); }
+            var contexts = jdbcTemplate.queryForList("""
+                select r.title courseTitle,ch.title chapterTitle,l.title lessonTitle,coalesce(u.name,'课程教师') teacherName
+                from resources r join courses c on c.legacy_resource_id=r.id
+                join course_chapters ch on ch.course_id=c.id join course_lessons l on l.chapter_id=ch.id
+                left join users u on u.id=r.teacher_id
+                where r.id=? and l.id=? and ch.status='published' and l.status='published'
+                """, courseId, lessonId);
+            if (contexts.isEmpty()) throw new BusinessException(404, "课时不存在或不属于当前课程。");
+            var context = contexts.get(0);
+            content = "【课程：" + context.get("courseTitle") + "｜章节：" + context.get("chapterTitle")
+                + "｜课时：" + context.get("lessonTitle") + "｜授课教师：" + context.get("teacherName") + "】\n" + content;
+        }
         jdbcTemplate.update(
             "insert into course_questions(resource_id,student_id,content) values(?,?,?)",
             courseId,

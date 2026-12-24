@@ -16,3 +16,7 @@ export const adoptLearningPlan = (previewId) =>
     timeout: 30000
   });
 export const getCurrentLearningPlan = () => request("/learning/planning/current");
+export const getClassicRoutes = () => request("/learning/planning/classic");
+export const adoptClassicRoute = id => request(`/learning/planning/classic/${encodeURIComponent(id)}`, { method: "POST" });
+export const getLearningPlanHistory = () => request("/learning/planning/history");
+export const activateLearningPlan = pathId => request("/learning/planning/activate", { method: "POST", body: JSON.stringify({ pathId }) });

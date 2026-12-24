@@ -70,14 +70,14 @@ async function setup(page, { available = true, source = "neo4j", rich = false } 
 test("保存的学习路径可直接打开、点击步骤并刷新恢复", async ({ page }, testInfo) => {
   await setup(page);
   await page.goto("/graph?view=path&pathId=test-path-1");
-  await expect(page.getByRole("heading", { name: "Java 到接口开发" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "学习路径", exact: true })).toBeVisible();
   await expect(page.locator(".personal-path-canvas line")).toHaveCount(1);
   await page.getByRole("button", { name: "步骤 2 接口实战" }).click();
   await expect(page.locator(".personal-path-detail")).toContainText("接口测试通过");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: testInfo.outputPath("learning-path-graph.png"), fullPage: true });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Java 到接口开发" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "学习路径", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "进入学习课程" }).click();
   await expect(page).toHaveURL(/\/course\/12$/);
 });
@@ -85,11 +85,11 @@ test("保存的学习路径可直接打开、点击步骤并刷新恢复", async
 test("智慧图谱默认显示当前学生最新路径，并可返回课程总分类", async ({ page }) => {
   await setup(page);
   await page.goto("/graph");
-  await expect(page.getByRole("heading", { name: "Java 到接口开发" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "学习路径", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "返回总分类", exact: true }).click();
   await expect(page.locator(".graph-toolbar-title")).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Java 到接口开发" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "学习路径", exact: true })).toBeVisible();
 });
 
 test("Neo4j未同步时显示真实状态并允许重试", async ({ page }) => {

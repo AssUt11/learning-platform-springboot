@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api, formatLearningDate } from "../utils/viewHelpers";
 import { getResumeLearning, getCourseLearningProgress } from "../api/learning";
 import {
@@ -14,7 +14,9 @@ import {
   Star
 } from "lucide-react";
 import LearningPlanSummary from "../components/LearningPlanSummary";
+import CompactRecordList from "../components/CompactRecordList";
 import { AnalyticsCard } from "../components/WorkspaceShared";
+import LearningDataOverview from "../components/LearningDataOverview";
 
 export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
   const [learning, setLearning] = useState({
@@ -30,12 +32,15 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
   const [loading, setLoading] = useState(true);
   const [learningError, setLearningError] = useState("");
   const [completingResourceId, setCompletingResourceId] = useState(null);
+  const requestEpoch = useRef(0);
 
   const loadLearning = async () => {
+    const epoch = ++requestEpoch.current;
     setLoading(true);
     setLearningError("");
     try {
       const [data, resume] = await Promise.all([api("/learning/summary"), getResumeLearning()]);
+      if (epoch !== requestEpoch.current) return;
       let resumeCourse = null;
       if (resume?.available) {
         try {
@@ -44,6 +49,7 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
           resumeCourse = null;
         }
       }
+      if (epoch !== requestEpoch.current) return;
       setLearning({
         summary: data.summary || {},
         subjectProgress: data.subjectProgress || [],
@@ -55,15 +61,16 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
         resumeCourse
       });
     } catch (error) {
-      setLearningError(error?.message || "学习数据加载失败，请稍后重试");
+      if (epoch === requestEpoch.current) setLearningError(error?.message || "学习数据加载失败，请稍后重试");
     } finally {
-      setLoading(false);
+      if (epoch === requestEpoch.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadLearning();
-  }, []);
+    return () => { requestEpoch.current++; };
+  }, [user?.id]);
 
   const completeResource = async (resourceId) => {
     if (!resourceId || completingResourceId) return;
@@ -101,44 +108,45 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
   );
   const learnedNodeCount = Number(summary.learnedNodeCount || summary.learnednodecount || 0);
   const favoriteCount = Number(summary.favoriteCount || summary.favoritecount || 0);
-  const lastActiveAt =
-    summary.lastActiveAt ||
-    summary.lastactiveat ||
-    learning.resume?.lastStudiedAt ||
-    learning.recentRecords[0]?.createdAt ||
-    learning.recentRecords[0]?.createdat;
   const showEmptyStates = !loading && !learningError;
+  const routePreview = import.meta.env.DEV && ["A", "B"].includes(new URLSearchParams(window.location.search).get("planPreview"));
 
   return (
     <main className="content my-learning-page">
       <div className="home-head">
         <div>
-          <span className="eyebrow">我的学习</span>
-          <h2>学习进度与个人记录</h2>
-          <p>汇总已学资源、知识点点击、收藏课程和最近学习动态。</p>
+          <h1>我的学习</h1>
         </div>
-        <button
-          className="primary-btn"
-          onClick={() =>
-            learning.resume
-              ? setPage("learn", {
-                  courseId: learning.resume.courseId,
-                  lessonId: learning.resume.lessonId
-                })
-              : setPage("home")
-          }
-        >
-          <BookOpen size={18} />
-          {learning.resume ? `继续：${learning.resume.lessonTitle}` : "选择课程开始学习"}
-        </button>
+        <div className="learning-header-actions">
+          {showEmptyStates && <button
+            className="learning-resume"
+            title={learning.resume?.lessonTitle}
+            onClick={() => learning.resume
+              ? setPage("learn", { courseId: learning.resume.courseId, lessonId: learning.resume.lessonId })
+              : setPage("home")}
+          >
+            <BookOpen size={17} />
+            <span>{learning.resume ? `继续：${learning.resume.lessonTitle}` : "选择课程开始学习"}</span>
+          </button>}
+          <button className="primary-btn" data-action="secondary" onClick={() => setPage("report")}>
+            <BarChart3 size={18} />查看完整报告
+          </button>
+        </div>
       </div>
 
-      {user?.role === "student" && (
-        <details className="learning-plan-disclosure">
-          <summary>我的学习计划</summary>
-          <LearningPlanSummary user={user} setPage={setPage} />
-        </details>
+      <section className="learning-resource-summary learning-lifetime-strip" aria-label="资源统计" aria-busy={loading}>
+        <AnalyticsCard icon={BookOpen} label="已学资源" value={loading || learningError ? "—" : learnedResourceCount} tone="blue" />
+        <AnalyticsCard icon={CheckCircle2} label="已完成资源" value={loading || learningError ? "—" : completedCount} tone="green" />
+        <AnalyticsCard icon={TrendingUp} label="平均进度" value={loading || learningError ? "—" : `${avgProgress}%`} tone="teal" />
+        <AnalyticsCard icon={Heart} label="收藏资源" value={loading || learningError ? "—" : favoriteCount} tone="orange" />
+        <AnalyticsCard icon={Sparkles} label="点亮知识点" value={loading || learningError ? "—" : learnedNodeCount} tone="blue" />
+      </section>
+      {!routePreview && <LearningDataOverview key={user?.id} userId={user?.id} />}
+
+      {["teacher", "student"].includes(user?.role) && (
+        <LearningPlanSummary user={user} setPage={setPage} />
       )}
+      {routePreview && <LearningDataOverview key={user?.id} userId={user?.id} />}
 
       {learningError && (
         <div className="inline-error-state" role="alert">
@@ -149,19 +157,11 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
         </div>
       )}
 
-      <section className="learning-overview">
-        <AnalyticsCard icon={BookOpen} label="已学资源" value={learnedResourceCount} tone="blue" />
-        <AnalyticsCard icon={CheckCircle2} label="已完成资源" value={completedCount} tone="green" />
-        <AnalyticsCard icon={TrendingUp} label="平均进度" value={`${avgProgress}%`} tone="teal" />
-        <AnalyticsCard icon={Heart} label="收藏资源" value={favoriteCount} tone="orange" />
-      </section>
-
       <section className="learning-layout">
         <div className="learning-main">
           <section className="analytics-panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">方向进度</span>
                 <h3>按学习方向统计</h3>
               </div>
               <BarChart3 size={22} />
@@ -171,7 +171,8 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
               {showEmptyStates && !learning.subjectProgress.length && (
                 <EmptyLearningState setPage={setPage} />
               )}
-              {learning.subjectProgress.map((item) => {
+              <CompactRecordList items={learning.subjectProgress} label="学习方向" resetKey={user?.id}>
+              {(item) => {
                 const subject = item.subject || "未分类";
                 const progress = Number(item.avgProgress || item.avgprogress || 0);
                 return (
@@ -190,14 +191,13 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
                     <ProgressBar value={progress} />
                   </button>
                 );
-              })}
+              }}</CompactRecordList>
             </div>
           </section>
 
           <section className="analytics-panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">已学课程</span>
                 <h3>最近学习过的资源</h3>
               </div>
               <PlayCircle size={22} />
@@ -212,7 +212,6 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
                     <PlayCircle size={22} />
                   </div>
                   <div>
-                    <span>最近学习 / 课时进度</span>
                     <strong>{learning.resume.courseTitle}</strong>
                     <small>
                       {learning.resume.lessonTitle} /{" "}
@@ -232,7 +231,8 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
                   </button>
                 </article>
               )}
-              {learning.resourceRecords.map((item) => {
+              <CompactRecordList items={learning.resourceRecords} label="已学课程" resetKey={user?.id}>
+              {(item) => {
                 const resourceId = item.resourceId || item.resourceid;
                 const progress = Number(item.progress || 0);
                 return (
@@ -240,28 +240,23 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
                     <div className="learning-resource-icon">
                       {item.type === "video" ? <PlayCircle size={22} /> : <FileText size={22} />}
                     </div>
-                    <div>
+                    <div className="learning-resource-copy">
                       <span>
                         {item.subject} / {item.level}
                       </span>
-                      <strong>{item.title}</strong>
+                      <strong title={item.title}>{item.title}</strong>
                       <small>
                         {item.teacher || "平台教师"} /{" "}
                         {formatLearningDate(item.lastLearnedAt || item.lastlearnedat)}
                       </small>
                     </div>
                     <ProgressBar value={progress} />
-                    <button
-                      disabled={Boolean(completingResourceId)}
-                      onClick={() => completeResource(resourceId)}
-                    >
-                      {completingResourceId === resourceId ? "更新中..." : "标记完成"}
-                    </button>
+                    {item.recordSource === "lessons" ? <button onClick={() => setPage("course", { courseId: resourceId })}>继续学习</button> : <button disabled={Boolean(completingResourceId)} onClick={() => completeResource(resourceId)}>{completingResourceId === resourceId ? "更新中..." : "标记完成"}</button>}
                   </article>
                 );
-              })}
+              }}</CompactRecordList>
               {showEmptyStates && !learning.resourceRecords.length && !learning.resume && (
-                <p className="muted">暂无已学资源，打开课程课时后会记录在这里。</p>
+                <p className="muted">暂无已学资源。</p>
               )}
             </div>
           </section>
@@ -271,13 +266,13 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
           <section className="analytics-panel learning-activity-card">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">最近动态</span>
-                <h3>{lastActiveAt ? formatLearningDate(lastActiveAt) : "暂无学习记录"}</h3>
+                <h3>最近动态</h3>
               </div>
               <Route size={22} />
             </div>
             <div className="activity-list">
-              {learning.recentRecords.map((item) => (
+              <CompactRecordList items={learning.recentRecords} label="最近动态" limit={3} resetKey={user?.id}>
+              {(item) => (
                 <div className="activity-item" key={item.id}>
                   <i
                     className={
@@ -285,18 +280,13 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
                     }
                   />
                   <div>
-                    <strong>{item.title}</strong>
-                    <span>
-                      {item.subject} / 进度 {item.progress || 0}%
-                    </span>
-                    <time dateTime={item.createdAt || item.createdat}>
-                      {formatLearningDate(item.createdAt || item.createdat)}
-                    </time>
+                    <strong title={item.title}>{item.title}</strong>
+                    <div className="activity-item-meta"><span>{item.subject} · {item.progress || 0}%</span><time dateTime={item.createdAt || item.createdat} title={formatLearningDate(item.createdAt || item.createdat)}>{formatLearningDate(item.createdAt || item.createdat).slice(5, 16)}</time></div>
                   </div>
                 </div>
-              ))}
+              )}</CompactRecordList>
               {showEmptyStates && !learning.recentRecords.length && (
-                <p className="muted">学习课程或点击知识点后，这里会显示时间线。</p>
+                <p className="muted">暂无学习动态。</p>
               )}
             </div>
           </section>
@@ -304,36 +294,33 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
           <section className="analytics-panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">知识点</span>
                 <h3>最近点亮的知识点</h3>
               </div>
               <Sparkles size={22} />
             </div>
-            <div className="node-chip-list">
-              {learning.nodeRecords.map((item) => (
+            <CompactRecordList items={learning.nodeRecords} label="知识点" className="node-chip-list" resetKey={user?.id}>
+              {(item) => (
                 <button key={item.id} onClick={() => openGraph(item.subject)}>
-                  <strong>{item.knowledgeNode || item.knowledgenode}</strong>
+                  <strong title={item.knowledgeNode || item.knowledgenode}>{item.knowledgeNode || item.knowledgenode}</strong>
                   <span>
                     {item.subject} / {item.progress || 0}%
                   </span>
                 </button>
-              ))}
+              )}</CompactRecordList>
               {showEmptyStates && !learning.nodeRecords.length && (
                 <p className="muted">还没有知识点学习记录。</p>
               )}
-            </div>
           </section>
 
           <section className="analytics-panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">我的收藏</span>
                 <h3>已收藏资源</h3>
               </div>
               <Star size={22} />
             </div>
-            <div className="favorite-mini-list">
-              {learning.favorites.map((item) => (
+            <CompactRecordList items={learning.favorites} label="收藏资源" className="favorite-mini-list" resetKey={user?.id}>
+              {(item) => (
                 <button
                   type="button"
                   className="favorite-mini-row"
@@ -343,17 +330,16 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
                 >
                   <Heart size={16} />
                   <div>
-                    <strong>{item.title}</strong>
+                    <strong title={item.title}>{item.title}</strong>
                     <span>
                       {item.subject} / {item.type === "video" ? "视频" : "资料"}
                     </span>
                   </div>
                 </button>
-              ))}
+              )}</CompactRecordList>
               {showEmptyStates && !learning.favorites.length && (
                 <p className="muted">还没有收藏资源。</p>
               )}
-            </div>
           </section>
         </aside>
       </section>
@@ -364,7 +350,7 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
 export function EmptyLearningState({ setPage }) {
   return (
     <div className="empty-state-react">
-      暂无学习记录，先去首页选择一门课程开始学习。
+      暂无学习记录。
       <button onClick={() => setPage("home")}>去首页</button>
     </div>
   );
@@ -373,8 +359,8 @@ export function EmptyLearningState({ setPage }) {
 export function ProgressBar({ value }) {
   const safeValue = Math.max(0, Math.min(Number(value || 0), 100));
   return (
-    <div className="learning-progress">
-      <span style={{ width: `${safeValue}%` }} />
+    <div className="learning-progress compact-learning-progress" role="progressbar" aria-label="学习进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={safeValue}>
+      <span className="compact-learning-progress-track" aria-hidden="true"><i style={{ width: `${safeValue}%` }} /></span>
       <b>{safeValue}%</b>
     </div>
   );
