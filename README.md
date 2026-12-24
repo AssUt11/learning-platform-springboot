@@ -2,7 +2,8 @@
 
 围绕课程、知识图谱和学习记录组织学习的桌面网页平台。学生可以预览并采用学习路线、继续课时学习、完成测验与错题强化，再通过学情报告找到下一步。
 
-**当前迭代：2026-12-24 · 学习概览、知小度与报告可视化**  
+**当前迭代：2026-12-24 · 学习概览、知小度与报告可视化**
+
 工程版本：`1.2.0-rc.1`。本项目面向电脑浏览器，设计、开发与验收均以桌面网页版为范围。
 
 当前开发分支为 [`codex/zhidu-student-flow`](https://github.com/AssUt11/learning-platform-springboot/tree/codex/zhidu-student-flow)，对应 [PR #2](https://github.com/AssUt11/learning-platform-springboot/pull/2)。迭代记录见 [CHANGELOG](CHANGELOG.md)。
