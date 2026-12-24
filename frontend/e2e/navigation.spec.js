@@ -79,10 +79,10 @@ test("登录后偏好尚未加载也能进入首页并切换页面", async ({ pa
     await login(page);
     await expect(page).toHaveURL(/\/home$/, { timeout: 3000 });
     await expect(loginHeading(page)).toHaveCount(0);
-    await navigation(page).getByRole("button", { name: "学情监测", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
+    await navigation(page).getByRole("button", { name: "学情分析", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "完整学情报告" })).toBeVisible();
     release();
-    await expect(page).toHaveURL(/\/agents$/);
+    await expect(page).toHaveURL(/\/report$/);
   } finally {
     release();
   }
@@ -152,14 +152,14 @@ for (const animationFailure of ["throws", "stalled"]) {
     await navigation(page).getByRole("button", { name: "我的学习", exact: true }).click();
     await expect(page).toHaveURL(/\/learning$/);
     await expect(page.getByRole("heading", { name: "我的学习" })).toBeVisible();
-    await navigation(page).getByRole("button", { name: "学情监测", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
+    await navigation(page).getByRole("button", { name: "学情分析", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "完整学情报告" })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/learning$/);
     await expect(page.getByRole("heading", { name: "我的学习" })).toBeVisible();
     await page.goForward();
-    await expect(page).toHaveURL(/\/agents$/);
-    await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
+    await expect(page).toHaveURL(/\/report$/);
+    await expect(page.getByRole("heading", { name: "完整学情报告" })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

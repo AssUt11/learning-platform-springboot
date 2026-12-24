@@ -4,20 +4,20 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 12px;
-  color: #fff;
-  background: var(--color-accent);
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
 .zhidu-brand-mark img {
   display: block;
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
+  width: 38px;
+  height: 38px;
+  filter: drop-shadow(0 3px 8px rgba(37, 99, 235, 0.16));
 }

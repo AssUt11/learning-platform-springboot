@@ -1,7 +1,7 @@
 import { modelDisplayName } from "../utils/aiModels";
 import { useEffect, useRef, useState } from "react";
 import {
-  Bot,
+
   Check,
   ChevronRight,
   MessageSquare,
@@ -22,6 +22,7 @@ import { isAuthExpiredError, notifyUnauthorized } from "../utils/auth";
 import InkResponse from "./InkResponse";
 import useTranscriptScroll from "../utils/useTranscriptScroll";
 import AIModelSelector from "./AIModelSelector";
+import ZhixiaoduIcon from "./ZhixiaoduIcon";
 
 const suggestions = [
   "帮我解释一个难懂的知识点",
@@ -222,7 +223,7 @@ export default function AgentChatPage({ user, active }) {
     <main className="agent-chat-page content">
       <div className="agent-chat-title">
         <div>
-        <h1>AI伴学</h1>
+        <h1>知小度</h1>
         </div>
         <AIModelSelector user={user} disabled={streaming} onStatusChange={setModelStatus} />
       </div>
@@ -265,13 +266,13 @@ export default function AgentChatPage({ user, active }) {
             </div>
           </div>
         </aside>
-        <section className="agent-chat-main" aria-label="AI伴学窗口">
+        <section className="agent-chat-main" aria-label="知小度窗口">
           <header>
             <div className="agent-chat-avatar">
-              <Bot size={23} />
+              <ZhixiaoduIcon size={22} className="zhixiaodu-icon" />
             </div>
             <div>
-              <strong>AI伴学</strong>
+              <strong>知小度</strong>
             </div>
             <small className={activeConnection?.available ? "online" : ""}>
               {activeConnection?.available ? (
@@ -304,10 +305,10 @@ export default function AgentChatPage({ user, active }) {
                     key={`${message.role}-${index}`}
                   >
                     <div className="agent-chat-avatar">
-                      {message.role === "assistant" ? <Bot size={19} /> : <UserRound size={19} />}
+                      {message.role === "assistant" ? <ZhixiaoduIcon size={18} className="zhixiaodu-icon" /> : <UserRound size={19} />}
                     </div>
                     <section>
-                      <strong>{message.role === "assistant" ? "AI伴学" : "我"}</strong>
+                      <strong>{message.role === "assistant" ? "知小度" : "我"}</strong>
                       {message.role === "assistant" ? (
                         <InkResponse
                           content={message.content}

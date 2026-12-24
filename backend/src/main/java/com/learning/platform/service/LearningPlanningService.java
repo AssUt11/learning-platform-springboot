@@ -296,8 +296,16 @@ public class LearningPlanningService {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", route.id()); item.put("title", route.title()); item.put("subject", route.subject());
             item.put("purpose", route.purpose()); item.put("description", route.detail());
+            item.put("audience", "希望系统学习" + route.subject() + "，并向" + route.purpose() + "方向发展的学生");
+            item.put("goal", route.detail());
             item.put("available", !courses.isEmpty()); item.put("stepCount", courses.size());
-            item.put("courses", courses.stream().map(course -> Map.of("title", course.get("title"), "id", course.get("id"))).toList());
+            item.put("courses", courses.stream().map(course -> {
+                var step = new LinkedHashMap<String, Object>();
+                step.put("id", course.get("id")); step.put("title", course.get("title"));
+                step.put("learningStage", course.getOrDefault("learningStage", "foundation"));
+                step.put("estimatedMinutes", course.getOrDefault("minutes", 0));
+                return step;
+            }).toList());
             if (courses.isEmpty()) item.put("notice", "该方向暂未发布足够课程，可先选择其他路线。");
             return item;
         }).toList();

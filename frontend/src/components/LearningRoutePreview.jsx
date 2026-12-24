@@ -89,7 +89,15 @@ export default function LearningRoutePreview({ data, next, layout, onOpen, setPa
     event.currentTarget.parentElement.children[target].focus();
   };
   const edges = path.edges || path.links || [];
+  const nextAction = <div className="route-preview-next">
+      <div><span>{next ? "接着学 · 第 " + (currentIndex + 1) + " / " + nodes.length + " 步" : done === nodes.length ? "路线学习已完成" : "暂无可学习节点"}</span><strong>{cleanLearningTitle(next?.lessonTitle || next?.title) || "回顾已学内容，继续巩固知识"}</strong>{next?.reason && !next.reason.includes("演示") && <p>{next.reason}</p>}</div>
+      <div className="learning-route-actions">
+        <button type="button" onClick={() => setPage("graph", { view: "path", ...(path.pathId ? { pathId: path.pathId } : { courseId: next?.courseId || nodes[0]?.courseId }) })}><GitBranch size={15} />完整知识图谱</button>
+        {next?.courseId ? <button type="button" className="primary-btn" data-action="primary" onClick={() => onOpen(next)}>继续学习<ArrowRight size={15} /></button> : <button type="button" className="primary-btn" data-action="primary" onClick={() => setPage("report")}>查看学情分析<ArrowRight size={15} /></button>}
+      </div>
+    </div>;
   return <div className={"learning-route-option route-option-" + layout.toLowerCase()} data-route-layout={layout}>
+    {layout === "A" && nextAction}
     <div className="route-overview">
       <div className="route-overall-progress">
         <div><strong>{percent}<small>%</small></strong><span>路线已完成 <b>{done} / {nodes.length}</b> 步</span></div>
@@ -147,12 +155,6 @@ export default function LearningRoutePreview({ data, next, layout, onOpen, setPa
       </ol>
     </div>
 
-    <div className="route-preview-next">
-      <div><span>{next ? "接着学 · 第 " + (currentIndex + 1) + " / " + nodes.length + " 步" : done === nodes.length ? "路线学习已完成" : "暂无可学习节点"}</span><strong>{cleanLearningTitle(next?.lessonTitle || next?.title) || "回顾已学内容，继续巩固知识"}</strong>{next?.reason && !next.reason.includes("演示") && <p>{next.reason}</p>}</div>
-      <div className="learning-route-actions">
-        <button type="button" onClick={() => setPage("graph", { view: "path", ...(path.pathId ? { pathId: path.pathId } : { courseId: next?.courseId || nodes[0]?.courseId }) })}><GitBranch size={15} />完整知识图谱</button>
-        {next?.courseId ? <button type="button" className="primary-btn" onClick={() => onOpen(next)}>继续学习<ArrowRight size={15} /></button> : <button type="button" className="primary-btn" onClick={() => setPage("report")}>查看学情分析<ArrowRight size={15} /></button>}
-      </div>
-    </div>
+    {layout === "B" && nextAction}
   </div>;
 }

@@ -26,7 +26,7 @@ import { getLearningProfile } from "./api/planning";
 import BrandMark from "./components/BrandMark";
 import HeaderNav from "./components/HeaderNav";
 import AuthPage from "./pages/AuthPage";
-const AgentChatPage = lazy(() => import("./components/AgentChatPage"));
+const AgentChatPage = lazy(pageModules.chat);
 import { createRoot } from "react-dom/client";
 import "./design-tokens.css";
 import "./styles.css";
@@ -47,7 +47,9 @@ import "./workspace-repairs.css";
 import "./student-learning-flow.css";
 import "./compact-page-layout.css";
 import "./planner-workspace.css";
+import "./third-round.css";
 import "./text-buttons.css";
+import "./visual-polish.css";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 import PageLoading from "./components/PageLoading";
 import { pageModules } from "./utils/pageModules";
@@ -172,6 +174,12 @@ function App() {
     if (import.meta.env.DEV && nextPage === "learning") {
       const preview = new URLSearchParams(window.location.search).get("planPreview");
       if (["A", "B"].includes(preview)) path += `?planPreview=${preview}`;
+    }
+    if (["learning", "report"].includes(nextPage) && pageFromPath(window.location.pathname) === nextPage) {
+      const current = new URLSearchParams(window.location.search), query = new URLSearchParams();
+      if (["7", "30"].includes(current.get("days"))) query.set("days", current.get("days"));
+      if (nextPage === "learning" && ["studyMinutes", "videoMinutes", "viewedLessons", "quizCount", "averageScore", "accuracy"].includes(current.get("metric"))) query.set("metric", current.get("metric"));
+      if (query.size) path += `${path.includes("?") ? "&" : "?"}${query}`;
     }
     if (nextPage === "planning") {
       const mode = options.mode ?? "home";

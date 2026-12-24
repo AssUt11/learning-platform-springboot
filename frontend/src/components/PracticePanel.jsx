@@ -27,7 +27,7 @@ function LessonReinforcementAction({ quiz, base, onReinforce }) {
   const topics = review?.knowledgePoints ?? quiz.wrongKnowledgePoints;
   return <>
     <p>{completed ? "本次无待强化知识点" : topics?.length ? `本次待强化：${topics.join("、")}` : "可根据本次错题继续强化。"}</p>
-    <button type="button" className="primary-btn" disabled={completed} onClick={onReinforce}>开始强化练习</button>
+    <button type="button" className="primary-btn" data-action="primary" disabled={completed} onClick={onReinforce}>开始强化练习</button>
   </>;
 }
 
@@ -315,7 +315,7 @@ export default function PracticePanel({ courseId, lessonId, setPage, courseAsses
               </fieldset>
             ))}
             {!quiz.submitted && (
-              <button className="primary-btn" disabled={Boolean(busy) || (courseAssessment && !assessment?.unlocked)} type="submit">
+              <button className="primary-btn" data-action="primary" disabled={Boolean(busy) || (courseAssessment && !assessment?.unlocked)} type="submit">
                 {busy === "submit" ? "正在保存…" : "提交并查看解析"}
               </button>
             )}

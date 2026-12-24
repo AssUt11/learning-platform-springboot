@@ -137,7 +137,7 @@ test("画布工具改变实际图谱尺寸，列表只保留可操作的全屏�
     await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
   }
 
-  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("button", { name: "知识目录", exact: true }).click();
   await expect(graph.getByRole("list", { name: "当前图谱节点", exact: true })).toBeVisible();
   await expect(tools.getByRole("button")).toHaveCount(0);
   await expect(fullscreen).toHaveText("全屏查看");
@@ -168,7 +168,7 @@ test("知识小类向右连接真实课程，点击课程进入关联课时", as
   await page.setViewportSize({ width: 1440, height: 900 });
   const queries = await setup(page, [target(), target(21, 303), target(22, 401, "概率论进阶")]);
   const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
-  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("button", { name: "知识目录", exact: true }).click();
   const list = graph.getByRole("list", { name: "当前图谱节点", exact: true });
   const knowledge = list.getByRole("button", { name: new RegExp(`^${topic}，`) });
   await knowledge.click();
@@ -197,7 +197,7 @@ test("知识小类向右连接真实课程，点击课程进入关联课时", as
 test("知识小类没有已发布课程时保留分类并可查看方向课程", async ({ page }) => {
   await setup(page, []);
   const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
-  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("button", { name: "知识目录", exact: true }).click();
   const list = graph.getByRole("list", { name: "当前图谱节点", exact: true });
   await list.getByRole("button", { name: new RegExp(`^${topic}，`) }).click();
   const courses = list.locator('[data-hierarchy-column^="courses:"]');
@@ -329,6 +329,8 @@ test("展开后节点持续浮动，直线跟随节点边缘并可暂停动效",
   }).toBeGreaterThan(1);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(node).toHaveCSS("--graph-drift-x", "0px");
+  await expect(node).toHaveCSS("--graph-drift-y", "0px");
   const reduced = await position();
   await page.waitForTimeout(250);
   expect(await position()).toEqual(reduced);

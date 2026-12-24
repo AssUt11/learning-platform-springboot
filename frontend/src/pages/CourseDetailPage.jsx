@@ -455,7 +455,7 @@ export default function CourseDetailPage({
               </div>
               <div className="course-hero-footer">
                 <div className="course-instructor">
-                  <span>{String(course.teacher || "平台讲师").slice(0, 1)}</span>
+                  <span>{String(course.teacher || "平台讲师").replace(/^[【\[（(][^】\]）)]*[】\]）)]\s*/, "").slice(0, 1) || "师"}</span>
                   <div>
                     <strong>{course.teacher || "平台讲师"}</strong>
                     <small>{course.directionName || course.subject} 课程讲师</small>
@@ -465,6 +465,7 @@ export default function CourseDetailPage({
                   <button
                     type="button"
                     className="course-detail-start"
+                    data-action="primary"
                     onClick={startLearning}
                     disabled={!!busyAction}
                   >
@@ -477,6 +478,7 @@ export default function CourseDetailPage({
                   </button>
                   <button
                     type="button"
+                    data-action="secondary"
                     onClick={() => {
                       setActiveTab("chapters");
                       courseNavRef.current?.scrollIntoView({ block: "start" });
@@ -485,7 +487,7 @@ export default function CourseDetailPage({
                     <BookOpen size={16} aria-hidden="true" />
                     查看课程目录
                   </button>
-                  <button type="button" className="course-detail-map" onClick={openRelatedGraph}>
+                  <button type="button" className="course-detail-map" data-action="secondary" onClick={openRelatedGraph}>
                     <GitBranch size={16} aria-hidden="true" />
                     查看本课程图谱
                     <ArrowRight size={14} aria-hidden="true" />

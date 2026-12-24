@@ -12,6 +12,7 @@ export const pageModules = {
   report: () => import("../pages/LearningReportPage"),
   quiz: () => import("../pages/LessonQuizPage"),
   messages: () => import("../pages/MessagesPage"),
+  chat: () => import("../components/AgentChatPage"),
   teacher: () => import("../pages/TeacherDashboard"),
   admin: () => import("../pages/AdminDashboard")
 };

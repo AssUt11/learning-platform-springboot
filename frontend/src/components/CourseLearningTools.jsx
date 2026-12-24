@@ -63,14 +63,14 @@ export default function CourseLearningTools({ courseId, lessonId, courseTitle, l
         onClick={() => tutorOpen ? dismissTutor() : setTutor("open")}
       >
         <MessageCircle size={17} aria-hidden="true" />
-        AI 伴学
+        知小度
       </button>
     </div>
     <section
       id={TUTOR_ID}
       className="learn-tutor-dialog"
       role="dialog"
-      aria-label="AI 伴学"
+      aria-label="知小度"
       hidden={!tutorOpen}
       tabIndex={-1}
       ref={dialog}

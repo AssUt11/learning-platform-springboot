@@ -1,3 +1,5 @@
+import { dashboardFixture } from "./dashboard-fixture";
+
 export async function setupLearningFlow(page) {
   const state = {
     completed: false, submitted: false, answers: [0, 0], questions: [], failReport: false, reportRequests: [], failQuestion: false,
@@ -79,7 +81,7 @@ export async function setupLearningFlow(page) {
       state.reinforcementAnswers = req.postDataJSON().answers;
       data = followup();
     }
-    else if (path === "/api/learning/report") {
+    else if (path === "/api/learning/report" || path === "/api/learning/dashboard") {
       const days = Number(url.searchParams.get("days")); state.reportRequests.push(days);
       if (state.failReport) return route.fulfill({ status: 503, json: { code: 503, message: "记录暂时不可用" } });
       const topic = { lessonId: 21, courseId: 2, lessonTitle: "异常处理与资源释放", correct: 1, answered: 2, accuracy: 50, attempts: 1 };
@@ -95,9 +97,16 @@ export async function setupLearningFlow(page) {
         data.accuracy = Math.round(data.correctAnswers / data.answeredQuestions * 100);
         data.quizCount = state.reinforcementAnswers ? 2 : 1;
       }
+      data.averageScore = state.submitted ? state.reinforcementAnswers ? 75 : quiz().score : null;
+      data.validQuizCount = data.quizCount;
+      data.timeBySubject = state.completed ? [{ name: "Java", seconds: 600 }] : [];
+      data.diagnosis = data.suggestions.map(item => item.evidence).join("\n");
+      data.trend = Array.from({ length: days }, (_, i) => ({ date: new Date(Date.UTC(2026,11,4-days+1+i)).toISOString().slice(0,10), seconds: i === days-1 && state.completed ? 600 : 0, quizCount: i === days-1 ? data.quizCount : 0, answeredQuestions: i === days-1 ? data.answeredQuestions : 0, correctAnswers: i === days-1 ? data.correctAnswers : 0, accuracy: i === days-1 ? data.accuracy : null, score: i === days-1 ? data.averageScore : null }));
+      data.learningQuality = { version: 1, legacy: false, dimensions: [["assessmentScore","测验得分",data.averageScore,"分"],["questionAccuracy","答题正确率",data.accuracy,"%"],["topicAttainment","知识点达标率",null,"%"],["answerCompletion","作答完整度",state.submitted ? 100 : null,"%"],["scoreStability","测验稳定度",null,"分"],["learningActivity","学习活跃率",state.completed ? Math.round(100/days*10)/10 : 0,"%"]].map(([key,label,value,unit]) => ({key,label,value,unit,evidence: value == null ? "样本不足，暂不推断。" : "依据本期真实学习与作答记录。"})) };
     }
     else if (path.includes("/latest")) data = { available: false };
     else if (path === "/api/ai/models") data = { models: [] };
+    if (path === "/api/learning/dashboard") data = dashboardFixture(data);
     return route.fulfill({ json: { code: 200, data } });
   });
   return state;

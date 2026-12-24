@@ -1,48 +1,105 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, RefreshCcw } from "lucide-react";
+import { ArrowRight, Download, RefreshCcw } from "lucide-react";
 import request from "../utils/request";
-import CompactRecordList from "../components/CompactRecordList";
+import { LearningQuality, WeeklyStudy, StudyShare } from "../components/LearningReportCharts";
+import { TrendChart } from "../components/LearningDataOverview";
+import "../third-round.css";
+import "../learning-report-visual.css";
 
-function formatQuizTime(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
-}
+const trendMetrics = [
+  { key: "studyMinutes", label: "学习时长", unit: "分钟" },
+  { key: "averageScore", label: "测验均分", unit: "分" },
+  { key: "accuracy", label: "答题正确率", unit: "%" }
+];
+const number = value => typeof value === "number" && Number.isFinite(value);
+const decimal = value => value.toLocaleString("zh-CN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-function DurationTrend({ rows = [] }) {
-  const width = 880, height = 205, left = 48, top = 16, bottom = 36;
-  const maximum = Math.max(5, Math.ceil(Math.max(...rows.map(row => Number(row.seconds || 0) / 60), 0) / 5) * 5);
-  const point = (row, index) => [left + index * (width - left - 18) / Math.max(1, rows.length - 1), top + (height - top - bottom) * (1 - Number(row.seconds || 0) / 60 / maximum)];
-  const segments = []; let current = [];
-  rows.forEach((row, index) => { if (row.seconds === null) { if (current.length) segments.push(current); current = []; } else current.push(point(row, index).join(",")); });
-  if (current.length) segments.push(current);
-  return <figure className="report-trend"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="每日有效学习时长折线图，单位分钟">
-    {[0, 1, 2, 3].map(i => { const y = top + (height - top - bottom) * i / 3; return <g key={i}><line x1={left} x2={width - 18} y1={y} y2={y} /><text x={left - 10} y={y + 4} textAnchor="end">{Math.round(maximum * (1 - i / 3))}</text></g>; })}
-    {segments.map((points, i) => <polyline key={i} points={points.join(" ")} />)}
-    {rows.map((row, i) => { const [x, y] = point(row, i), labelled = rows.length <= 7 || i % 5 === 0 || i === rows.length - 1; return <g key={row.date}>{row.seconds !== null && <circle cx={x} cy={y} r="3"><title>{row.date}：{(Number(row.seconds) / 60).toFixed(1)} 分钟，提交测验 {row.quizCount} 次</title></circle>}{labelled && <text x={x} y={height - 10} textAnchor="middle">{row.date.slice(5).replace("-", "/")}</text>}</g>; })}
-  </svg><figcaption>单位：分钟；仅计有效学习时长，采集前日期留空。</figcaption><details><summary>查看每日记录</summary><table><thead><tr><th>日期</th><th>有效学习时长</th><th>提交测验</th></tr></thead><tbody>{rows.map(row => <tr key={row.date}><td>{row.date}</td><td>{row.seconds === null ? "尚未启用采集" : `${(Number(row.seconds) / 60).toFixed(1)} 分钟`}</td><td>{row.quizCount} 次</td></tr>)}</tbody></table></details></figure>;
+function TrendFacts({ report, metric }) {
+  const rows = report.trend || [];
+  if (metric.key === "studyMinutes") {
+    const recorded = rows.filter(row => number(row.seconds));
+    const peak = recorded.reduce((best, row) => !best || row.seconds > best.seconds ? row : best, null);
+    return <p className="report-data-facts"><span>记录日均 <b>{recorded.length ? decimal(report.totalSeconds / 60 / recorded.length) : "—"}</b> 分钟</span>{peak?.seconds > 0 && <span>单日最高 <b>{decimal(peak.seconds / 60)}</b> 分钟<time>{peak.date.slice(5).replace("-", "/")}</time></span>}</p>;
+  }
+  if (metric.key === "averageScore") {
+    const scores = rows.filter(row => number(row.score));
+    const peak = scores.reduce((best, row) => !best || row.score > best.score ? row : best, null);
+    return <p className="report-data-facts"><span>有效测验 <b>{report.validQuizCount}</b> 次</span>{peak && <span>最高日均分 <b>{peak.score}</b> 分<time>{peak.date.slice(5).replace("-", "/")}</time></span>}</p>;
+  }
+  return <p className="report-data-facts"><span>答对 <b>{report.correctAnswers}</b> / {report.answeredQuestions} 题</span><span>有作答记录 <b>{rows.filter(row => Number(row.answeredQuestions) > 0).length}</b> 天</span></p>;
 }
 
 export default function LearningReportPage({ setPage }) {
-  const [days, setDays] = useState(7), [version, setVersion] = useState(0), [data, setData] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState("");
+  const [days, setDays] = useState(() => new URLSearchParams(window.location.search).get("days") === "30" ? 30 : 7);
+  const [version, setVersion] = useState(0), [data, setData] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState("");
+  const [metricKey, setMetricKey] = useState("studyMinutes");
   const serial = useRef(0);
+  const reportRef = useRef(null);
+  const [downloading, setDownloading] = useState(false), [downloadError, setDownloadError] = useState("");
+  useEffect(() => {
+    const navigation = document.querySelector(".topbar");
+    if (!navigation) return;
+    const updateOffset = () => reportRef.current?.style.setProperty("--report-nav-offset", `${navigation.getBoundingClientRect().height}px`);
+    updateOffset();
+    const observer = new ResizeObserver(updateOffset);
+    observer.observe(navigation);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const id = ++serial.current; setLoading(true); setError("");
     request(`/learning/report?days=${days}`).then(result => { if (id === serial.current) setData(result); }).catch(cause => { if (id === serial.current) setError(cause.message); }).finally(() => { if (id === serial.current) setLoading(false); });
     return () => { serial.current++; };
   }, [days, version]);
   const shown = data?.period === days ? data : null;
-  return <main className="content student-report-page">
-    <header className="student-page-heading"><div><h1>完整学情报告</h1></div><div className="report-header-actions"><button onClick={() => setPage("agents")}>打开学情监测<ArrowRight size={15} /></button><button disabled={loading} onClick={() => setVersion(v => v + 1)}><RefreshCcw size={15} />{loading ? "正在分析…" : "重新分析"}</button></div></header>
-    <div className="report-period-row"><div role="group" aria-label="分析周期">{[7, 30].map(value => <button key={value} aria-pressed={days === value} onClick={() => setDays(value)}>近 {value} 天</button>)}</div><span>{shown ? `${shown.startDate} 至 ${shown.endDate} · 更新于 ${new Date(shown.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })}` : "正在读取所选周期…"}</span></div>
-    {error && <div role="alert" className="inline-error-state">学情记录读取失败：{error}<button onClick={() => setVersion(v => v + 1)}>重新加载</button></div>}
-    <div aria-busy={loading}>
-      <dl className="report-metrics"><div><dt>有效学习时长</dt><dd>{shown ? (shown.totalSeconds / 60).toFixed(1) : "—"}<small>分钟</small></dd></div><div><dt>活跃学习</dt><dd>{shown?.activeDays ?? "—"}<small>/ {days} 天</small></dd><span>有效时长或提交测验</span></div><div><dt>课时完成率</dt><dd>{shown?.completionRate ?? "—"}<small>%</small></dd><span>累计完成 {shown?.completedLessons ?? "—"} / {shown?.totalLessons ?? "—"} 课时</span></div><div><dt>测验正确率</dt><dd>{shown?.accuracy ?? "—"}<small>{shown?.accuracy == null ? "待测验" : "%"}</small></dd><span>答对 {shown?.correctAnswers ?? "—"} / {shown?.answeredQuestions ?? "—"} 题 · {shown?.quizCount ?? "—"} 次测验</span></div></dl>
-      {shown?.recentQuiz && <section className="report-panel report-latest-quiz"><header><h2>最近测验结果</h2><span>{formatQuizTime(shown.recentQuiz.submittedAt)}</span></header><div><strong>{shown.recentQuiz.lessonTitle || shown.recentQuiz.courseTitle || "已提交测验"}</strong><span>{shown.recentQuiz.scope === "reinforcement" ? "强化练习" : shown.recentQuiz.scope === "course" ? "课程测试" : "本节测验"} · 答对 {shown.recentQuiz.correct} / {shown.recentQuiz.answered} 题 · {shown.recentQuiz.score} 分</span>{shown.recentQuiz.lessonId && <button onClick={() => setPage("quiz", { courseId: shown.recentQuiz.courseId, lessonId: shown.recentQuiz.lessonId })}>查看本节测验<ArrowRight size={14} /></button>}</div></section>}
-      <section className="report-panel"><header><h2>学习时长趋势</h2><span>近 {days} 天</span></header>{shown ? <DurationTrend rows={shown.trend || []} /> : <p role="status">{error ? "请重试后查看趋势。" : "正在汇总每日记录…"}</p>}</section>
-      <div className="report-detail-grid"><section className="report-panel"><header><h2>课程完成进度</h2><span>累计</span></header>{shown?.courses?.length ? <CompactRecordList items={shown.courses} label="课程进度" resetKey={days}>{course => <div className="report-course-progress" key={course.courseId}><div className="report-course-progress-line"><button title={course.title} onClick={() => setPage("course", { courseId: course.courseId })}><span>{course.title}</span><ArrowRight size={14} /></button><span className="report-course-progress-value">{course.completedLessons}/{course.totalLessons} 课时 · {course.completionRate}%</span></div><progress max="100" value={course.completionRate} aria-label={`${course.title}完成率`} /></div>}</CompactRecordList> : <p>暂无课程进度。</p>}</section>
-      <section className="report-panel"><header><h2>薄弱知识点</h2><span>最近两次相关测验</span></header>{shown?.weakTopics?.length ? <CompactRecordList items={shown.weakTopics} label="薄弱知识点" resetKey={days}>{topic => <div className="report-topic" key={topic.lessonId}><strong title={topic.lessonTitle}>{topic.lessonTitle}</strong><span>答对 {topic.correct} / {topic.answered} 题 · {topic.accuracy}%</span><button onClick={() => setPage("learn", { courseId: topic.courseId, lessonId: topic.lessonId })}>回看课时<ArrowRight size={14} /></button></div>}</CompactRecordList> : <p>{shown?.answeredQuestions ? shown.mappedTopicCount === 0 ? "本期题目暂无可验证的章节映射，请结合测验解析复习。" : "当前可分析章节中，未发现正确率低于 80% 的知识点。" : "继续完成一次测验后生成分析。"}</p>}</section></div>
-      <section className="report-panel report-suggestions"><header><h2>下一次学习建议</h2></header>{shown?.suggestions?.map((item, index) => <article key={index}><div><h3>{item.title}</h3><p>{item.evidence}</p><span>{item.action}</span></div><div>{item.lessonId && <button onClick={() => setPage("quiz", { courseId: item.courseId, lessonId: item.lessonId })}>重做本节测验<ArrowRight size={14} /></button>}<button onClick={() => item.lessonId ? setPage("learn", { courseId: item.courseId, lessonId: item.lessonId }) : setPage("learning")}>{item.lessonId ? "回看对应课时" : "打开我的学习"}<ArrowRight size={14} /></button></div></article>)}</section>
-      {shown && <p className="report-data-note">数据：学习活动、课时完成及测验答题记录。完成率为累计值，时长和测验按所选周期统计。{shown.invalidAttempts > 0 && `有 ${shown.invalidAttempts} 次历史测验缺少完整逐题记录，未用于正确率和薄弱点判断。`}</p>}
+  const download = async () => {
+    if (!shown || downloading) return;
+    setDownloading(true); setDownloadError("");
+    try {
+      const blob = await request(`/learning/report/download?days=${days}`, { responseType: "blob", timeout: 60000 });
+      const url = URL.createObjectURL(blob), anchor = document.createElement("a");
+      anchor.href = url; anchor.download = `知度课堂-学情报告-${shown.endDate}.docx`; anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) { setDownloadError(cause.message || "报告下载失败，请重试。"); }
+    finally { setDownloading(false); }
+  };
+  const rows = shown?.trend || [];
+  const metric = trendMetrics.find(item => item.key === metricKey);
+  const chartData = shown && { startDate: shown.startDate, endDate: shown.endDate, trend: rows.map(row => ({ ...row, studyMinutes: number(row.seconds) ? row.seconds / 60 : null, averageScore: row.score })) };
+  return <main className="content student-report-page student-report-visual" ref={reportRef}>
+    <header className="student-page-heading report-page-toolbar">
+      <h1>完整学情报告</h1>
+      <div className="report-header-actions">
+        <button data-action="secondary" disabled={loading} onClick={() => setVersion(v => v + 1)}><RefreshCcw size={15} />{loading ? "正在分析…" : shown ? "重新分析" : "生成报告"}</button>
+        <button className="report-download" data-action="secondary" disabled={!shown || loading || downloading} onClick={download}><Download size={15} />{downloading ? "正在下载…" : "下载报告"}</button>
+        <button className="report-ai-action" data-action="primary" onClick={() => setPage("agents")}>AI 深度分析<ArrowRight size={15} /></button>
+      </div>
+    </header>
+    {error && <div role="alert" className="inline-error-state">{error}<button onClick={() => setVersion(v => v + 1)}>重新加载</button></div>}
+    {downloadError && <p role="alert" className="inline-error-state">{downloadError}</p>}
+    <div className="report-workspace" aria-busy={loading}>
+      <section className="report-overview" aria-label="学习数据概览">
+        <header><h2>数据概览</h2><div className="report-period-row"><div role="group" aria-label="分析周期">{[7, 30].map(value => <button key={value} aria-pressed={days === value} onClick={() => setDays(value)}>近 {value} 天</button>)}</div>{shown && <span>{shown.startDate} — {shown.endDate}</span>}</div></header>
+        <dl className="report-metrics">
+          <div><dt>学习时长</dt><dd>{shown ? decimal(shown.totalSeconds / 60) : "—"}<small>分钟</small></dd><dd className="report-metric-detail">活跃 <b>{shown?.activeDays ?? "—"}</b> 天</dd></div>
+          <div><dt>测验平均分</dt><dd>{shown?.averageScore ?? "—"}<small>分</small></dd><dd className="report-metric-detail">有效测验 <b>{shown?.validQuizCount ?? "—"}</b> 次</dd></div>
+          <div><dt>答题正确率</dt><dd>{shown?.accuracy ?? "—"}<small>%</small></dd><dd className="report-metric-detail">答对 <b>{shown?.correctAnswers ?? "—"}</b> / {shown?.answeredQuestions ?? "—"} 题</dd></div>
+          <div><dt>课时完成率</dt><dd>{shown?.completionRate ?? "—"}<small>%</small></dd><dd className="report-metric-detail">累计完成 <b>{shown?.completedLessons ?? "—"}</b> / {shown?.totalLessons ?? "—"} 课时</dd></div>
+        </dl>
+      </section>
+      {shown ? <>
+        <div className="report-primary-row">
+          <section className="report-panel report-main-trend" aria-label="学习趋势">
+            <header><h2>学习趋势</h2><div className="report-trend-tabs" role="group" aria-label="报告趋势指标">{trendMetrics.map(item => <button key={item.key} aria-pressed={item.key === metricKey} onClick={() => setMetricKey(item.key)}>{item.label}</button>)}</div></header>
+            <TrendFacts report={shown} metric={metric} />
+            <TrendChart current={chartData} metric={metric} ariaLabel={`每日${metric.key === "studyMinutes" ? "有效学习时长" : metric.label}折线图，单位${metric.unit}`} />
+          </section>
+          <LearningQuality report={shown} />
+        </div>
+        <div className="report-secondary-row">
+          <section className="report-panel report-weekly-panel"><header><h2>学习周期对比</h2><span>分钟</span></header><WeeklyStudy rows={rows} /></section>
+          <section className="report-panel report-share-panel"><header><h2>学习方向占比</h2></header><StudyShare items={shown.timeBySubject || []} /></section>
+        </div>
+      </> : !error && <p role="status">正在载入数据…</p>}
     </div>
   </main>;
 }

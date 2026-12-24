@@ -247,11 +247,14 @@ test("经典路线保存后调整目标，切换路径及历史规划恢复各�
   const state = await setup(page, { firstTime: false });
   await page.goto("/home");
   const navigation = page.getByRole("navigation", { name: "主导航" });
-  await expect(navigation.getByRole("button")).toHaveText(["课程中心", "专业知识图谱", "学习路径规划师", "我的学习", "学情监测", "师生互动", "AI伴学"]);
+  await expect(navigation.getByRole("button")).toHaveText(["课程中心", "专业知识图谱", "学习路径规划师", "我的学习", "学情分析", "师生互动"]);
   await navigation.getByRole("button", { name: "学习路径规划师" }).click();
   await page.getByRole("button", { name: "选择经典路线" }).click();
   await expect(page.getByRole("button", { name: "课程准备中" })).toBeDisabled();
-  await page.getByRole("button", { name: "采用并打开路线" }).click();
+  await page.getByRole("button", { name: "查看路径详情" }).click();
+  await expect(page.getByRole("region", { name: "经典路径详情" })).toContainText("Python 数据处理");
+  expect(state.saved).toHaveLength(0);
+  await page.getByRole("button", { name: "采用此路径" }).click();
   await expect(page).toHaveURL(/\/learning$/);
   const selected = page.getByRole("combobox", { name: "切换学习路径" });
   const step = page.locator('[aria-current="step"]');

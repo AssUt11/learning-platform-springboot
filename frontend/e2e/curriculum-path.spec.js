@@ -322,7 +322,7 @@ test("从个人路径进入 Neo4j 保留课程定位，分批显示实时节点�
       const canvas = document.querySelector(".graph-canvas").getBoundingClientRect();
       const detail = document.querySelector(".node-detail").getBoundingClientRect();
       const controls = document.querySelector(".graph-tools").getBoundingClientRect();
-      return (canvas.bottom <= controls.top || controls.bottom <= canvas.top) && (canvas.right <= detail.left || canvas.bottom <= detail.top) &&
+      return controls.bottom <= canvas.top + 1 && (canvas.right <= detail.left || canvas.bottom <= detail.top) &&
         document.documentElement.scrollWidth <= innerWidth;
     })).toBe(true);
   }

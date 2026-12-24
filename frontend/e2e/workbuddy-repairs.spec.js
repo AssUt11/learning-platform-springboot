@@ -144,7 +144,7 @@ test("图谱列表与图形共用知识点、先修依据和课时详情", async
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/graph?view=path&courseId=12");
   const network = page.getByRole("region", { name: "课程知识网络", exact: true });
-  await network.getByRole("button", { name: "列表视图", exact: true }).click();
+  await network.getByRole("button", { name: "知识目录", exact: true }).click();
   await expect(network.locator(".curriculum-canvas")).toBeHidden();
   const list = network.getByRole("list", { name: "当前图谱节点" });
   await expect(list).toBeVisible();
@@ -182,7 +182,7 @@ test("图谱列表与图形共用知识点、先修依据和课时详情", async
   await network.getByRole("button", { name: "图谱视图", exact: true }).click();
   await expect(network.locator(".curriculum-canvas")).toBeVisible();
   expect(state.writes).toEqual([]);
-  await network.getByRole("button", { name: "列表视图", exact: true }).click();
+  await network.getByRole("button", { name: "知识目录", exact: true }).click();
   await network.getByRole("textbox", { name: "搜索路径知识点" }).fill("不存在的知识点");
   await expect(list).toContainText("暂无符合条件的知识点");
   await network.getByRole("textbox", { name: "搜索路径知识点" }).fill("");
@@ -218,6 +218,6 @@ test("按需打开的 AI 对话在切换页面后保留草稿", async ({ page })
   await page.getByRole("textbox", { name: "发送给 Agent 的问题" }).fill("继续解释引用的区别");
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "我的学习", exact: true }).click();
   await expect(page.getByRole("heading", { name: "我的学习", level: 1 })).toBeVisible();
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "AI伴学", exact: true }).click();
+  await page.getByRole("button", { name: "知小度", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "发送给 Agent 的问题" })).toHaveValue("继续解释引用的区别");
 });

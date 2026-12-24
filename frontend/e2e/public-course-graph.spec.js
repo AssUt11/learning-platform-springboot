@@ -22,7 +22,7 @@ test("公共目录和 Neo4j 列表可逐级进入，目录请求合并缓存", a
   let categoryRequests = 0;
   page.on("request", request => { if (new URL(request.url()).pathname === "/api/categories") categoryRequests += 1; });
   await page.goto("/graph?view=catalog");
-  await page.getByRole("button", { name: "列表视图", exact: true }).click();
+  await page.getByRole("button", { name: "知识目录", exact: true }).click();
   const list = page.getByRole("list", { name: "当前图谱节点" });
   await list.getByRole("button", { name: /^软件工程/ }).click();
   await list.getByRole("button", { name: /^Java/ }).click();
@@ -33,7 +33,7 @@ test("公共目录和 Neo4j 列表可逐级进入，目录请求合并缓存", a
   await page.goto("/graph?view=path");
   await page.getByRole("navigation", { name: "图谱视图" }).getByRole("button", { name: "知识图谱", exact: true }).click();
   const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
-  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("button", { name: "知识目录", exact: true }).click();
   const knowledgeList = graph.getByRole("list", { name: "当前图谱节点" });
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
@@ -75,7 +75,7 @@ test("Neo4j 列表在普通和全屏下横向铺开，展开与返回后各列�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/graph?view=catalog&mode=knowledge");
   const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
-  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("button", { name: "知识目录", exact: true }).click();
   const list = graph.getByRole("list", { name: "当前图谱节点" });
   const directions = list.locator('[data-hierarchy-column="directions"]');
   const stages = list.locator('[data-hierarchy-column="stages"]');
@@ -134,7 +134,7 @@ test("知识分类按阶梯分支展开，阶段互为同级，展开后保留�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/graph?view=catalog&mode=knowledge");
   const graph = page.getByRole("region", { name: "Neo4j 图谱画布" });
-  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("button", { name: "知识目录", exact: true }).click();
   const list = graph.getByRole("list", { name: "当前图谱节点" });
   await list.getByRole("button", { name: /^软件工程，/ }).click();
   await list.getByRole("button", { name: /^Java，/ }).click();
@@ -396,7 +396,7 @@ test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page 
   await graph.getByRole("button", { name: /^Java，/ }).click();
   await expect(title).toHaveText("软件工程 / Java");
   await expect(page.getByRole("group", { name: "图谱学习阶段" })).toBeVisible();
-  await graph.getByRole("button", { name: "列表视图", exact: true }).click();
+  await graph.getByRole("button", { name: "知识目录", exact: true }).click();
   const stages = page.getByRole("group", { name: "图谱学习阶段" });
   await stages.getByRole("button", { name: "基础课程", exact: true }).click();
   await graph.screenshot({ path: testInfo.outputPath("knowledge-top-right-back.png"), animations: "disabled" });
@@ -408,7 +408,7 @@ test("Neo4j 从全部大类开始，支持逐级进入和返回", async ({ page 
   await back.click();
   await expect(title).toHaveText("全部大类");
   await expect(back).toBeDisabled();
-  await expect(graph.getByRole("button", { name: "列表视图", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(graph.getByRole("button", { name: "知识目录", exact: true })).toHaveAttribute("aria-pressed", "true");
   await graph.getByRole("button", { name: "图谱视图", exact: true }).click();
   await category.selectOption({ label: "全部大类" });
   await page.getByRole("button", { name: "确认查看" }).click();

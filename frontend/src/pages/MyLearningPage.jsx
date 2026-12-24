@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api, formatLearningDate } from "../utils/viewHelpers";
 import { getResumeLearning, getCourseLearningProgress } from "../api/learning";
 import {
@@ -16,6 +16,7 @@ import {
 import LearningPlanSummary from "../components/LearningPlanSummary";
 import CompactRecordList from "../components/CompactRecordList";
 import { AnalyticsCard } from "../components/WorkspaceShared";
+import LearningDataOverview from "../components/LearningDataOverview";
 
 export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
   const [learning, setLearning] = useState({
@@ -26,18 +27,20 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
     favorites: [],
     recentRecords: [],
     resume: null,
-    resumeCourse: null,
-    report: null
+    resumeCourse: null
   });
   const [loading, setLoading] = useState(true);
   const [learningError, setLearningError] = useState("");
   const [completingResourceId, setCompletingResourceId] = useState(null);
+  const requestEpoch = useRef(0);
 
   const loadLearning = async () => {
+    const epoch = ++requestEpoch.current;
     setLoading(true);
     setLearningError("");
     try {
-      const [data, resume, report] = await Promise.all([api("/learning/summary"), getResumeLearning(), api("/learning/report?days=7").catch(() => null)]);
+      const [data, resume] = await Promise.all([api("/learning/summary"), getResumeLearning()]);
+      if (epoch !== requestEpoch.current) return;
       let resumeCourse = null;
       if (resume?.available) {
         try {
@@ -46,6 +49,7 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
           resumeCourse = null;
         }
       }
+      if (epoch !== requestEpoch.current) return;
       setLearning({
         summary: data.summary || {},
         subjectProgress: data.subjectProgress || [],
@@ -54,19 +58,19 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
         favorites: data.favorites || [],
         recentRecords: data.recentRecords || [],
         resume: resume?.available ? resume : null,
-        resumeCourse,
-        report
+        resumeCourse
       });
     } catch (error) {
-      setLearningError(error?.message || "学习数据加载失败，请稍后重试");
+      if (epoch === requestEpoch.current) setLearningError(error?.message || "学习数据加载失败，请稍后重试");
     } finally {
-      setLoading(false);
+      if (epoch === requestEpoch.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadLearning();
-  }, []);
+    return () => { requestEpoch.current++; };
+  }, [user?.id]);
 
   const completeResource = async (resourceId) => {
     if (!resourceId || completingResourceId) return;
@@ -104,9 +108,8 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
   );
   const learnedNodeCount = Number(summary.learnedNodeCount || summary.learnednodecount || 0);
   const favoriteCount = Number(summary.favoriteCount || summary.favoritecount || 0);
-  const studiedCourses = learning.report?.courses;
-  const finishedCourses = studiedCourses?.filter(course => course.totalLessons > 0 && course.completedLessons === course.totalLessons).length;
   const showEmptyStates = !loading && !learningError;
+  const routePreview = import.meta.env.DEV && ["A", "B"].includes(new URLSearchParams(window.location.search).get("planPreview"));
 
   return (
     <main className="content my-learning-page">
@@ -125,48 +128,25 @@ export default function MyLearningPage({ user, setPage, setSelectedSubject }) {
             <BookOpen size={17} />
             <span>{learning.resume ? `继续：${learning.resume.lessonTitle}` : "选择课程开始学习"}</span>
           </button>}
-          <button className="primary-btn" onClick={() => setPage("report")}>
+          <button className="primary-btn" data-action="secondary" onClick={() => setPage("report")}>
             <BarChart3 size={18} />查看完整报告
           </button>
         </div>
       </div>
 
-      <div className="learning-summary-layout">
-      <section className="learning-overview" aria-label="学习概览" aria-busy={loading}>
-        <article>
-          <BookOpen size={18} /><span>近7天学习时长</span>
-          <strong>{learning.report ? `${(Number(learning.report.totalSeconds || 0) / 60).toFixed(1)} 分钟` : "—"}</strong>
-          {learning.report && <small>活跃 {learning.report.activeDays ?? 0} 天</small>}
-        </article>
-        <article>
-          <CheckCircle2 size={18} /><span>已学完课程</span>
-          <strong>{finishedCourses ?? "—"}</strong>
-          {studiedCourses && <small>已学 {studiedCourses.length} 门</small>}
-        </article>
-        <article>
-          <TrendingUp size={18} /><span>课时完成度</span>
-          <strong>{learning.report ? `${learning.report.completionRate ?? 0}%` : "—"}</strong>
-          {learning.report && <small>{learning.report.completedLessons ?? 0} / {learning.report.totalLessons ?? 0} 课时</small>}
-        </article>
-        <article>
-          <BarChart3 size={18} /><span>最近测验</span>
-          <strong>{!learning.report ? "—" : learning.report.recentQuiz ? `${learning.report.recentQuiz.score} 分` : "暂无测验"}</strong>
-          <small>近 7 天</small>
-        </article>
+      <section className="learning-resource-summary learning-lifetime-strip" aria-label="资源统计" aria-busy={loading}>
+        <AnalyticsCard icon={BookOpen} label="已学资源" value={loading || learningError ? "—" : learnedResourceCount} tone="blue" />
+        <AnalyticsCard icon={CheckCircle2} label="已完成资源" value={loading || learningError ? "—" : completedCount} tone="green" />
+        <AnalyticsCard icon={TrendingUp} label="平均进度" value={loading || learningError ? "—" : `${avgProgress}%`} tone="teal" />
+        <AnalyticsCard icon={Heart} label="收藏资源" value={loading || learningError ? "—" : favoriteCount} tone="orange" />
+        <AnalyticsCard icon={Sparkles} label="点亮知识点" value={loading || learningError ? "—" : learnedNodeCount} tone="blue" />
       </section>
-      {showEmptyStates && <section className="learning-resource-summary" aria-label="资源统计">
-        <AnalyticsCard icon={BookOpen} label="已学资源" value={learnedResourceCount} tone="blue" />
-        <AnalyticsCard icon={CheckCircle2} label="已完成资源" value={completedCount} tone="green" />
-        <AnalyticsCard icon={TrendingUp} label="平均进度" value={`${avgProgress}%`} tone="teal" />
-        <AnalyticsCard icon={Heart} label="收藏资源" value={favoriteCount} tone="orange" />
-        <AnalyticsCard icon={Sparkles} label="点亮知识点" value={learnedNodeCount} tone="blue" />
-      </section>}
-      </div>
-      {showEmptyStates && !learning.report && <div className="inline-error-state" role="alert">学情数据暂时无法读取。<button onClick={loadLearning}>重新加载</button></div>}
+      {!routePreview && <LearningDataOverview key={user?.id} userId={user?.id} />}
 
       {["teacher", "student"].includes(user?.role) && (
         <LearningPlanSummary user={user} setPage={setPage} />
       )}
+      {routePreview && <LearningDataOverview key={user?.id} userId={user?.id} />}
 
       {learningError && (
         <div className="inline-error-state" role="alert">

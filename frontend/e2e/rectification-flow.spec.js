@@ -5,7 +5,7 @@ test("课程搜索、首屏路径、章节提问、独立测验和学情更新�
   const state = await setupLearningFlow(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/home");
-  await expect(page.getByRole("heading", { name: "课程推荐", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "推荐课程", exact: true })).toBeVisible();
   const search = page.getByRole("textbox", { name: "搜索课程或知识点" });
   await expect(search).toBeInViewport();
   await search.fill("面向对象");
@@ -35,23 +35,22 @@ test("课程搜索、首屏路径、章节提问、独立测验和学情更新�
   await expect(page.locator(".practice-result")).toContainText("本次自测 50 分");
   await page.getByRole("button", { name: "返回原课时", exact: true }).first().click();
   await expect(page).toHaveURL(/\/learn\/2\/21$/);
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "学情监测", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "学情监测", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "学习统计", exact: true }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "学情分析", exact: true }).click();
   await expect(page.getByRole("heading", { name: "完整学情报告", exact: true })).toBeVisible();
-  await expect(page.locator(".report-latest-quiz")).toContainText("本节测验 · 答对 1 / 2 题 · 50 分");
-  await expect(page.locator(".report-metrics")).toContainText("1 / 1 课时");
-  await expect(page.locator(".report-suggestions")).toContainText("答对 1/2 题");
+  await expect(page.locator(".report-metrics")).toContainText("测验平均分50分");
+  await expect(page.locator(".report-metrics")).toContainText("课时完成率100%");
+  await expect(page.locator(".report-metrics")).toContainText("答题正确率50%");
   await page.getByRole("button", { name: "近 30 天" }).click();
   await expect.poll(() => state.reportRequests.at(-1)).toBe(30);
-  await page.getByRole("button", { name: "回看对应课时", exact: true }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "我的学习", exact: true }).click();
+  await page.getByRole("region", { name: "我的学习计划", exact: true }).getByRole("button", { name: "继续学习", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/2\/21$/);
   await page.goto("/learning");
   await expect(path).toContainText("已完成 1 步");
   await expect(path.locator('[aria-current="step"]')).toContainText("待巩固");
   await expect(page.locator(".learning-overview")).toContainText("50 分");
   await page.getByRole("button", { name: "查看完整报告", exact: true }).click();
-  await expect(page.locator(".report-latest-quiz")).toContainText("50 分");
+  await expect(page.locator(".report-metrics")).toContainText("测验平均分50分");
 });
 
 test("本节未提交或全对时均不生成强化题", async ({ page }) => {
@@ -115,7 +114,7 @@ test("完成阅读后可从待测验节点进入课时，强化只针对本次�
   await expect(result).toContainText("本次无待强化知识点");
   await expect(result.getByRole("button", { name: "开始强化练习" })).toBeDisabled();
   await page.getByRole("button", { name: "查看完整学情报告", exact: true }).click();
-  await expect(page.locator(".report-latest-quiz")).toContainText("强化练习 · 答对 1 / 1 题 · 100 分");
+  await expect(page.locator(".report-metrics")).toContainText("测验平均分75分");
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "我的学习" }).click();
   await expect(page.locator(".learning-route-status")).toContainText("已完成 2 步");
   await expect(next).toContainText("Spring Boot");
@@ -125,17 +124,18 @@ test("完成阅读后可从待测验节点进入课时，强化只针对本次�
 test("无测验数据和网络错误有明确状态，可刷新重试", async ({ page }) => {
   const state = await setupLearningFlow(page);
   await page.goto("/report");
-  await expect(page.locator(".report-suggestions")).toContainText("继续完成一次测验后生成分析");
+  await expect(page.locator(".report-metrics")).toContainText("测验平均分—分");
+  await expect(page.locator(".report-panel")).toHaveCount(4);
   state.failReport = true;
   await page.getByRole("button", { name: "重新分析" }).click();
   await expect(page.getByRole("alert")).toContainText("记录暂时不可用");
   state.failReport = false; state.submitted = true;
   await page.getByRole("button", { name: "重新加载" }).click();
-  await expect(page.locator(".report-suggestions")).toContainText("答对 1/2 题");
-  await expect(page.locator(".report-latest-quiz")).toContainText("50 分");
+  await expect(page.locator(".report-metrics")).toContainText("答题正确率50%");
+  await expect(page.locator(".report-metrics")).toContainText("测验平均分50分");
   state.reinforcementAnswers = [2];
   await page.getByRole("button", { name: "重新分析" }).click();
-  await expect(page.locator(".report-latest-quiz")).toContainText("100 分");
+  await expect(page.locator(".report-metrics")).toContainText("测验平均分75分");
 });
 
 test("提问失败保留草稿，独立测验刷新与浏览器返回保留原章节", async ({ page }) => {

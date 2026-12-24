@@ -3,6 +3,7 @@ package com.learning.platform.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learning.platform.exception.BusinessException;
+import com.learning.platform.monitoring.MonitoringLearningQuality;
 import java.time.*;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,8 +28,12 @@ public class StudentLearningReportService {
     }
 
     public Map<String, Object> report(long userId, int period) {
+        return report(userId, period, LocalDate.now(clock));
+    }
+
+    Map<String, Object> report(long userId, int period, LocalDate end) {
         if (period != 7 && period != 30) throw new BusinessException(400, "请选择近7天或近30天。");
-        LocalDate end = LocalDate.now(clock), start = end.minusDays(period - 1);
+        LocalDate start = end.minusDays(period - 1);
         LocalDate trackingStart = jdbc.query("select started_at from learning_activity_metadata where track_key='lesson-activity-v1'",
             (rs, i) -> rs.getTimestamp(1).toLocalDateTime().toLocalDate()).stream().findFirst().orElse(end.plusDays(1));
         var trend = new LinkedHashMap<String, Map<String, Object>>();
@@ -37,6 +42,8 @@ public class StudentLearningReportService {
             day.put("date", date.toString());
             day.put("seconds", date.isBefore(trackingStart) ? null : 0L);
             day.put("quizCount", 0);
+            day.put("answeredQuestions", 0L); day.put("correctAnswers", 0L);
+            day.put("accuracy", null); day.put("score", null);
             trend.put(date.toString(), day);
         }
         long seconds = 0;
@@ -86,6 +93,10 @@ public class StudentLearningReportService {
               and ch.status='published' and l.status='published'
             """)) targets.put(number(row.get("lessonId")), Map.of("lessonId", row.get("lessonId"), "lessonTitle", row.get("lessonTitle"), "courseId", row.get("courseId"), "courseTitle", row.get("courseTitle")));
         long correct = 0, answered = 0, invalidAttempts = 0;
+        int validQuestions = 0;
+        var scores = new ArrayList<Double>();
+        var qualityTopics = new LinkedHashMap<String, List<Double>>();
+        var dailyScores = new HashMap<String, List<Double>>();
         var topics = new LinkedHashMap<String, Map<String, Object>>();
         var topicAttempts = new HashMap<String, Set<Long>>();
         Map<String, Object> recentQuiz = null;
@@ -101,8 +112,10 @@ public class StudentLearningReportService {
                 int attemptAnswered = 0, attemptCorrect = 0;
                 for (int i = 0; i < questions.size(); i++) {
                     var question = questions.get(i);
-                    if (!question.path("answer").isIntegralNumber() || !answers.get(i).isIntegralNumber()
-                        || question.path("answer").asInt() < 0 || question.path("answer").asInt() > 3
+                    if (!question.path("answer").isIntegralNumber()
+                        || question.path("answer").asInt() < 0 || question.path("answer").asInt() > 3) continue;
+                    validQuestions++;
+                    if (!answers.get(i).isIntegralNumber()
                         || answers.get(i).asInt() < 0 || answers.get(i).asInt() > 3) continue;
                     boolean right = question.path("answer").asInt() == answers.get(i).asInt();
                     answered++; if (right) correct++;
@@ -116,6 +129,7 @@ public class StudentLearningReportService {
                     }
                     var target = targets.get(lessonId);
                     if (target == null || number(target.get("courseId")) != number(attempt.get("course_id"))) continue;
+                    qualityTopics.computeIfAbsent(String.valueOf(lessonId), k -> new ArrayList<>()).add(right ? 100.0 : 0.0);
                     // The last two attempts that contain this lesson are the evidence window for each suggestion.
                     String key = String.valueOf(lessonId);
                     var ids = topicAttempts.computeIfAbsent(key, k -> new LinkedHashSet<>());
@@ -126,6 +140,14 @@ public class StudentLearningReportService {
                     topic.put("correct", number(topic.get("correct")) + (right ? 1 : 0));
                     topic.put("answered", number(topic.get("answered")) + 1);
                     topic.put("attempts", ids.size());
+                }
+                day.put("answeredQuestions", number(day.get("answeredQuestions")) + attemptAnswered);
+                day.put("correctAnswers", number(day.get("correctAnswers")) + attemptCorrect);
+                if (attemptAnswered > 0 && attemptAnswered == questions.size()) {
+                    // Use the same integer score as the submission result.
+                    double score = attemptCorrect * 100L / attemptAnswered;
+                    scores.add(score);
+                    dailyScores.computeIfAbsent(date, k -> new ArrayList<>()).add(score);
                 }
                 if (recentQuiz == null && attemptAnswered > 0 && attemptAnswered == questions.size()) {
                     recentQuiz = new LinkedHashMap<>();
@@ -171,6 +193,27 @@ public class StudentLearningReportService {
         result.put("invalidAttempts", invalidAttempts); result.put("trend", trend.values()); result.put("courses", courses); result.put("weakTopics", weak); result.put("suggestions", suggestions);
         result.put("mappedTopicCount", topics.size());
         result.put("recentQuiz", recentQuiz);
+        for (var day : trend.values()) {
+            long count = number(day.get("answeredQuestions"));
+            day.put("accuracy", count == 0 ? null : rate(number(day.get("correctAnswers")), count));
+            var values = dailyScores.get(day.get("date"));
+            day.put("score", values == null ? null : Math.round(values.stream().mapToDouble(Double::doubleValue).average().orElse(0) * 10) / 10.0);
+        }
+        result.put("averageScore", scores.isEmpty() ? null : Math.round(scores.stream().mapToDouble(Double::doubleValue).average().orElse(0) * 10) / 10.0);
+        result.put("validQuizCount", scores.size());
+        LocalDate observableStart = trackingStart.isAfter(start) ? trackingStart : start;
+        int observedDays = observableStart.isAfter(end) ? 0 : (int) java.time.temporal.ChronoUnit.DAYS.between(observableStart, end) + 1;
+        int observedActive = (int) activeDates.stream().filter(date -> !LocalDate.parse(date).isBefore(observableStart)).count();
+        result.put("learningQuality", MonitoringLearningQuality.calculate(scores, validQuestions, (int) answered, (int) correct, qualityTopics, observedDays, observedActive));
+        result.put("timeBySubject", jdbc.queryForList("""
+            select coalesce(r.subject,'其他方向') name,sum(a.active_seconds) seconds
+            from learning_activity_daily a
+            left join course_lessons l on l.id=a.lesson_id left join course_chapters ch on ch.id=l.chapter_id
+            left join courses c on c.id=ch.course_id left join resources r on r.id=c.legacy_resource_id
+            where a.user_id=? and a.activity_date>=? and a.activity_date<=?
+            group by coalesce(r.subject,'其他方向') order by seconds desc
+            """, userId, start, end));
+        result.put("diagnosis", suggestions.stream().map(item -> item.get("evidence").toString()).distinct().collect(java.util.stream.Collectors.joining("\n")));
         return result;
     }
 

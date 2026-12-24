@@ -46,6 +46,11 @@ class StudentLearningReportServiceTest {
         assertNull(trend.get(0).get("seconds"));
         assertEquals(0L, trend.get(6).get("seconds"));
         assertNull(result.get("accuracy"));
+        assertNull(result.get("averageScore"));
+        assertEquals(0, result.get("validQuizCount"));
+        var quality = (Map<?,?>) result.get("learningQuality");
+        assertEquals(0, quality.get("assessmentCount"));
+        assertNull(maps(quality.get("dimensions")).get(0).get("value"));
         assertEquals(0L, result.get("totalSeconds"));
         assertTrue(maps(result.get("suggestions")).get(0).get("title").toString().contains("完成一次测验"));
         assertThrows(BusinessException.class, () -> reports.report(7, 14));
@@ -61,6 +66,16 @@ class StudentLearningReportServiceTest {
         assertEquals(600L,result.get("totalSeconds")); assertEquals(2,result.get("activeDays"));
         assertEquals(1L,result.get("completedLessons")); assertEquals(2L,result.get("totalLessons")); assertEquals(50L,result.get("completionRate"));
         assertEquals(3L,result.get("correctAnswers")); assertEquals(5L,result.get("answeredQuestions")); assertEquals(60L,result.get("accuracy"));
+        // Submission scores are 50 and 66; their mean differs from the weighted 60% accuracy.
+        assertEquals(58.0, result.get("averageScore"));
+        assertEquals(2, result.get("validQuizCount"));
+        var daily = maps(result.get("trend")).get(6);
+        assertEquals(50L, daily.get("accuracy"));
+        assertEquals(50.0, daily.get("score"));
+        assertEquals(600L, ((Number) maps(result.get("timeBySubject")).get(0).get("seconds")).longValue());
+        var quality = (Map<?,?>) result.get("learningQuality");
+        assertEquals(5, quality.get("questionCount"));
+        assertNull(maps(quality.get("dimensions")).stream().filter(d -> d.get("key").equals("scoreStability")).findFirst().orElseThrow().get("value"));
         var weak = maps(result.get("weakTopics")).get(0);
         assertEquals(12L,((Number)weak.get("lessonId")).longValue()); assertEquals(2,weak.get("attempts"));
         assertTrue(maps(result.get("suggestions")).get(0).get("evidence").toString().contains("3/5"));
@@ -92,6 +107,28 @@ class StudentLearningReportServiceTest {
         jdbc.update("insert into ai_practice_sessions values(1,7,1,11,'course','broken','[]','2026-12-04 10:00:00')");
         var result=reports.report(7,7);
         assertNull(result.get("accuracy")); assertEquals(1L,result.get("invalidAttempts")); assertTrue(maps(result.get("weakTopics")).isEmpty());
+    }
+
+    @Test void downloadedReportIncludesOwnedEvidenceChartsAndMissingIndicators() throws Exception {
+        jdbc.update("insert into learning_activity_daily values(7,11,'2026-12-04',600),(8,11,'2026-12-04',99999)");
+        jdbc.update("insert into lesson_progress values(7,11,100,1)");
+        attempt(1,7,1,12,"lesson",List.of(question(12,0),question(12,0)),List.of(0,1),"2026-12-04 12:00:00");
+        var exporter = new StudentLearningReportExportService(new com.learning.platform.monitoring.MonitoringWordReport());
+        byte[] content = exporter.export(Map.of("id",7,"name","报告验收学生"), reports.report(7,7));
+        try (var document = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(content));
+             var text = new org.apache.poi.xwpf.extractor.XWPFWordExtractor(document)) {
+            assertEquals(6, document.getAllPictures().size());
+            assertTrue(text.getText().contains("报告验收学生"));
+            assertTrue(text.getText().contains("课时完成率"));
+            assertTrue(text.getText().contains("有效测验 1 次"));
+            assertTrue(text.getText().contains("答对 1 / 2 题"));
+            assertTrue(text.getText().contains("累计完成"));
+            assertFalse(text.getText().contains("异常处理"));
+            assertFalse(text.getText().contains("待巩固"));
+            assertFalse(text.getText().contains("学习安排"));
+            assertFalse(text.getText().contains("AI 负责解释"));
+            assertFalse(text.getText().contains("99999"));
+        }
     }
 
     @Test void publishingNewCourseAddsMatchingPathBranchAndCompletionAdvancesNextLesson() {

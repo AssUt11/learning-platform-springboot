@@ -22,6 +22,11 @@ export const report = () => ({
 export const makeTask = (extra = {}) => ({ id: taskId(901), modelId: "default", model: "合成测试模型", sequence: 3, status: "running", studentId: 41, studentName: "陈同学", startDate: "2026-11-01", endDate: "2026-11-13", source: "platform", createdAt: "2026-11-13T08:00:00", steps: [{ id: "collection", title: "数据整理智能体", status: "completed", summary: "已核对 3 门课程", content: "来自当前学生的课程与测验记录。" }, { id: "diagnosis", title: "学情诊断智能体", status: "running", summary: "正在分析课程与测验表现" }, { id: "planning", title: "学习规划智能体", status: "pending" }, { id: "report", title: "报告生成与核验", status: "pending" }], report: null, ...extra });
 export const completeTask = (task, output = report()) => ({ ...task, status: "completed", report: output, downloadUrl: `/api/monitoring/tasks/${task.id}/download`, steps: task.steps.map(step => ({ ...step, status: "completed", summary: step.id === "collection" ? "已核对 3 门课程" : "结果已保存" })) });
 export const navigate = async (page, label) => {
+  if (label === "学情监测") {
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "学情分析", exact: true }).click();
+    await page.getByRole("button", { name: "AI 深度分析", exact: true }).click();
+    return;
+  }
   const nav = page.getByRole("navigation", { name: "主导航" });
   await nav.getByRole("button", { name: label, exact: true }).click();
 };

@@ -82,6 +82,10 @@ export default function LearningPlanSummary({ user, setPage }) {
           <span>未开始</span><span className="current">学习中</span><span className="quiz">待测验</span><span className="review">待巩固</span><span className="done">已完成</span>
         </div>
       </div>
+      <div className="learning-route-next">
+        <div><span>{next ? "下一步" : completed === nodes.length ? "路线学习已完成" : "暂无可学习节点"}</span><strong>{cleanLearningTitle(next?.lessonTitle || next?.title || "查看需要巩固的章节")}</strong>{next?.reason && <p>{next.reason}</p>}</div>
+        <div className="learning-route-actions"><button onClick={() => setPage("graph", { view: "path", ...(path.pathId ? { pathId: path.pathId } : { courseId: next?.courseId || nodes[0]?.courseId }) })}><GitBranch size={16} />完整知识图谱</button>{next?.courseId ? <button className="primary-btn" data-action="primary" onClick={() => open(next)}>继续学习<ArrowRight size={16} /></button> : <button className="primary-btn" data-action="primary" onClick={() => setPage("report")}>查看学情分析<ArrowRight size={16} /></button>}</div>
+      </div>
       <ol className="learning-route-chain" ref={chain} aria-label={`学习路径，共 ${nodes.length} 步`}>
         {nodes.map((node, index) => {
           const progress = routeProgress(node), state = routeState(node), isNext = state !== "done" && String(node.id) === String(nextId);
@@ -106,10 +110,6 @@ export default function LearningPlanSummary({ user, setPage }) {
           </li>;
         })}
       </ol>
-      <div className="learning-route-next">
-        <div><span>{next ? "下一步" : completed === nodes.length ? "路线学习已完成" : "暂无可学习节点"}</span><strong>{cleanLearningTitle(next?.lessonTitle || next?.title || "查看需要巩固的章节")}</strong>{next?.reason && <p>{next.reason}</p>}</div>
-        <div className="learning-route-actions"><button onClick={() => setPage("graph", { view: "path", ...(path.pathId ? { pathId: path.pathId } : { courseId: next?.courseId || nodes[0]?.courseId }) })}><GitBranch size={16} />完整知识图谱</button>{next?.courseId ? <button className="primary-btn" onClick={() => open(next)}>继续学习<ArrowRight size={16} /></button> : <button className="primary-btn" onClick={() => setPage("report")}>查看学情分析<ArrowRight size={16} /></button>}</div>
-      </div>
       {data.relatedCourses?.length > 0 && <div className="learning-route-related"><h3>同方向拓展</h3>{data.relatedCourses.map(course => <button key={course.id} title={course.reason} onClick={() => setPage("course", { courseId: course.id })}><span>{cleanLearningTitle(course.title)}</span><small>{course.reason}</small><ArrowRight size={15} /></button>)}</div>}
     </> : <div className="learning-route-empty"><p>还没有可用路线。选择学习方向后，即可从已发布课程开始。</p><button className="primary-btn" onClick={() => setPage("planning")}>选择学习目标<ArrowRight size={16} /></button><button onClick={() => setPage("home")}>浏览课程</button></div>}
     {data && <button className="learning-route-refresh" onClick={() => setReload(v => v + 1)}><RefreshCcw size={13} />刷新学习进度</button>}

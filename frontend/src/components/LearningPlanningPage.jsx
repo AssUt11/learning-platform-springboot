@@ -506,7 +506,7 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
                       <ArrowLeft size={16} />
                       上一题
                     </button>
-                    <button className="primary-btn" disabled={!valid || !!busy} onClick={next}>
+                    <button className="primary-btn" data-action="primary" disabled={!valid || !!busy} onClick={next}>
                       {busy === "save" ? "正在保存…" : step === QUESTIONS.length - 1 ? "查看我的学习档案" : "继续"}
                       <ArrowRight size={16} />
                     </button>
@@ -567,13 +567,13 @@ export default function LearningPlanningPage({ user, categoryTree, onFinish, onL
                           <RotateCcw size={16} />
                           重新生成
                         </button>
-                        <button className="primary-btn" disabled={!!busy} onClick={adopt}>
+                        <button className="primary-btn" data-action="primary" disabled={!!busy} onClick={adopt}>
                           {busy === "adopt" ? "正在保存路径…" : "采用路径并进入我的学习"}
                           <ArrowRight size={16} />
                         </button>
                       </>
                     ) : (
-                      <button className="primary-btn" disabled={!!busy || modelStatus?.available === false} onClick={generate}>
+                      <button className="primary-btn" data-action="primary" disabled={!!busy || modelStatus?.available === false} onClick={generate}>
                         {busy === "generate" ? "生成中…" : "生成我的学习路径"}
                         <Sparkles size={17} />
                       </button>

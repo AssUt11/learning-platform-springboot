@@ -24,17 +24,17 @@ test("快速转页与返回保留导航实例，最终内容和选中状态一�
   await page.goto("/home");
   const nav = page.getByRole("navigation", { name: "主导航" });
   const original = await nav.elementHandle();
-  for (const name of ["我的学习", "学情监测", "课程中心", "学情监测"]) {
+  for (const name of ["我的学习", "学情分析", "课程中心", "学情分析"]) {
     await nav.getByRole("button", { name, exact: true }).click();
   }
-  await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
-  await expect(nav.getByRole("button", { name: "学情监测", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "完整学情报告" })).toBeVisible();
+  await expect(nav.getByRole("button", { name: "学情分析", exact: true })).toHaveAttribute("aria-current", "page");
   expect(await original.evaluate((element) => element.isConnected)).toBe(true);
   await page.goBack();
   await expect(page).toHaveURL(/\/home$/);
   await page.goForward();
-  await expect(page).toHaveURL(/\/agents$/);
-  await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
+  await expect(page).toHaveURL(/\/report$/);
+  await expect(page.getByRole("heading", { name: "完整学情报告" })).toBeVisible();
 });
 
 test("手机教师导航可展开全部入口，选择后收起，Escape返回触发按钮", async ({ page }) => {
@@ -67,8 +67,8 @@ test("动画API失败和减少动态效果都不会阻断实际转页", async ({
   await nav.getByRole("button", { name: "我的学习", exact: true }).click();
   await expect(page.getByRole("heading", { name: "我的学习", level: 1 })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await nav.getByRole("button", { name: "学情监测", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "学情监测" })).toBeVisible();
+  await nav.getByRole("button", { name: "学情分析", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "完整学情报告" })).toBeVisible();
   await expect(page.locator("main.content:visible")).toHaveCSS("opacity", "1");
   expect(errors).toEqual([]);
 });

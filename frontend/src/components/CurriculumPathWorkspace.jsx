@@ -1,7 +1,7 @@
 import { GraphViewToggle } from "./GraphNodeList";
 import CurriculumHierarchyList from "./CurriculumHierarchyList";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, GitBranch, Pause, Play, Search } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, CircleDashed, ClipboardCheck, RotateCcw, ChevronLeft, ChevronRight, GitBranch, Pause, Play, Search } from "lucide-react";
 import { stageLabel } from "../utils/learningStages";
 import { cleanLearningTitle } from "../utils/learningRoute";
 import CurriculumCourseList from "./CurriculumCourseList";
@@ -11,10 +11,14 @@ import useGraphMotion from "../utils/useGraphMotion";
 import CurriculumCoursePicker from "./CurriculumCoursePicker";
 import "../curriculum-path.css";
 
-export const KNOWLEDGE_STATES = { not_started: "未开始", learning: "学习中", learned: "已学完 · 待验证", review: "待巩固", mastered: "自测达标" };
+export const KNOWLEDGE_STATES = { not_started: "未开始", learning: "学习中", learned: "已学完 · 待测验", review: "待巩固", mastered: "已完成 · 自测达标" };
 const includes = (values, id) => (values || []).some(value => String(value) === String(id));
 const quizLabel = lesson => lesson.quizScore == null ? "未自测" : "已自测";
-const NODE_STATE_LABELS = { ...KNOWLEDGE_STATES, learned: "待验证", mastered: "已达标" };
+const NODE_STATE_LABELS = { ...KNOWLEDGE_STATES, learned: "待测验", mastered: "已完成" };
+function KnowledgeStateMark({ state }) {
+  const Icon = ({not_started: Circle, learning: CircleDashed, learned: ClipboardCheck, review: RotateCcw, mastered: CheckCircle2})[state] || Circle;
+  return <span className="curriculum-status-marker" aria-hidden="true"><Icon size={14} /></span>;
+}
 const nodeStyle = ({ x, y, radius }) => ({ left: x, top: y, width: radius * 2, height: radius * 2 });
 const orderedCourseCards = data => {
   const ranks = new Map((data.availableCourses || []).map((course, index) => [String(course.courseId), index]));
@@ -29,6 +33,7 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
   const [activeId, setActiveId] = useState(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [relatedTo, setRelatedTo] = useState(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [width, setWidth] = useState(700);
   const [motionPaused, setMotionPaused] = useState(false);
@@ -50,13 +55,14 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
   }, [data]);
   const topics = useMemo(() => {
     const selected = new Set(data.topics.filter(topic => includes(topic.courseIds, focus?.courseId)).map(topic => topic.id));
+    if (relatedTo) for (const edge of data.relations) if (edge.source === relatedTo || edge.target === relatedTo) { selected.add(edge.source); selected.add(edge.target); }
     let changed;
     do {
       changed = false;
       for (const edge of data.relations) if (selected.has(edge.target) && !selected.has(edge.source)) { selected.add(edge.source); changed = true; }
     } while (changed);
     return data.topics.filter(topic => selected.has(topic.id));
-  }, [data, focus?.courseId]);
+  }, [data, focus?.courseId, relatedTo]);
   const lessons = useMemo(() => new Map(data.courses.flatMap(course => (course.lessons || []).map(lesson => [String(lesson.lessonId), { ...lesson, courseTitle: course.title }]))), [data]);
   // 分页时按先修层级和课时顺序呈现知识点。
   const depth = useMemo(() => {
@@ -82,7 +88,8 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
     }));
     return [...topics].sort((a, b) => (depth.get(a.id) - depth.get(b.id)) || (sequence.get(a.id) - sequence.get(b.id)) || (index.get(a.id) - index.get(b.id)));
   }, [topics, depth, focus]);
-  const filtered = ordered.filter(topic => (!query || topic.title.toLowerCase().includes(query.trim().toLowerCase())) && (filter === "all" || (filter === "review" ? topic.state === "review" : topic.progressPercent < 100)));
+  const relatedIds = relatedTo ? new Set([relatedTo, ...data.relations.filter(edge => edge.source === relatedTo || edge.target === relatedTo).flatMap(edge => [edge.source, edge.target])]) : null;
+  const filtered = ordered.filter(topic => (!relatedIds || relatedIds.has(topic.id)) && (!query || topic.title.toLowerCase().includes(query.trim().toLowerCase())) && (filter === "all" || (filter === "review" ? topic.state === "review" : topic.progressPercent < 100)));
   const pageSize = curriculumPageSize(width);
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(pageIndex, pageCount - 1);
@@ -115,6 +122,7 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
     }
   );
   const selectTopic = id => {
+    setRelatedTo(null);
     if (!topics.some(topic => topic.id === id)) {
       const other = data.topics.find(topic => topic.id === id);
       if (other?.courseIds?.length) setPage("graph", { view: "path", pathId: selection.pathId, courseId: other.courseIds[0], topicId: id });
@@ -144,6 +152,7 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
     const preferred = [selection.topicId, ...(lesson?.topicIds || [])];
     const id = preferred.find(key => topics.some(topic => topic.id === key));
     setActiveId(id ?? null);
+    setRelatedTo(null);
     setQuery("");
     setFilter("all");
     setPageIndex(Math.max(0, Math.floor(ordered.findIndex(topic => topic.id === id) / pageSize)));
@@ -258,6 +267,7 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
               {topic.progressPercent > 0 && <svg className="curriculum-node-progress" viewBox="0 0 100 100" aria-hidden="true">
                 <circle cx="50" cy="50" r="47" pathLength="100" strokeDasharray={`${topic.progressPercent} 100`} transform="rotate(-90 50 50)" />
               </svg>}
+              <KnowledgeStateMark state={topic.state} />
               <strong>{topic.title}</strong>
               <span>{NODE_STATE_LABELS[topic.state]} <b>{topic.progressPercent}%</b></span>
             </button>)}
@@ -267,6 +277,8 @@ export default function CurriculumPathWorkspace({ data, path, selection = {}, se
         </section>
         <aside className="curriculum-topic-detail" ref={detailRef} aria-label="知识点与课程课时详情" aria-live="polite">
           {active ? <><div className="curriculum-topic-summary"><span className="curriculum-detail-caption">{active.directionName} · {stageLabel(active.learningStage)}</span><h3>{active.title}</h3><span className={`curriculum-state state-${active.state}`}>{KNOWLEDGE_STATES[active.state]}</span><dl className="curriculum-evidence"><div><dt>学习覆盖</dt><dd>{active.progressPercent}%</dd></div><div><dt>最近关联测验最低分</dt><dd>{active.quizScore == null ? "暂无自测" : `${active.quizScore} 分`}</dd></div></dl></div>
+            <button type="button" className="explore-related" aria-pressed={!!relatedTo} onClick={() => { setRelatedTo(relatedTo ? null : active.id); setQuery(""); setFilter("all"); setPageIndex(0); }}>{relatedTo ? "显示全部知识" : "探索关联知识"}<GitBranch size={15} /></button>
+            {relatedTo && <p className="curriculum-progress-note">{relatedIds.size > 1 ? `已聚焦当前知识点及 ${relatedIds.size - 1} 个直接先修或后续知识。` : "当前知识点尚未配置先修或后续关系。"}</p>}
             <section className="curriculum-relation-list"><h4>先修知识 <span>{prerequisites.length}</span></h4>{prerequisites.length ? prerequisites.map(edge => { const topic = data.topics.find(item => item.id === edge.source); return topic && <button key={edge.source} onClick={() => selectTopic(topic.id)}><span>{topic.title}</span><small>{KNOWLEDGE_STATES[topic.state]}</small></button>; }) : <p>暂无已配置的先修关系。</p>}
               {followups.length > 0 && <><h4>接下来连接</h4>{followups.map(edge => { const topic = data.topics.find(item => item.id === edge.target); return topic && <button key={edge.target} onClick={() => selectTopic(topic.id)}><span>{topic.title}</span><ArrowRight size={13} /></button>; })}</>}
             </section>

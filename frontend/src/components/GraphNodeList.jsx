@@ -7,7 +7,7 @@ export function GraphViewToggle({ value, onChange }) {
         图谱视图
       </button>
       <button type="button" aria-pressed={value === "list"} onClick={() => onChange("list")}>
-        列表视图
+        知识目录
       </button>
     </div>
   );

@@ -32,6 +32,7 @@ body { font-variant-numeric: tabular-nums; }
 .content { --radius-panel: 10px; }
 .course-home { width: min(1440px, calc(100% - 64px)); max-width: none; margin: 0 auto; padding: 25px 0 24px; background: transparent; }
 .course-home-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 0 21px; }
+.course-home-about + .course-home-heading { margin-top: 24px; }
 .workspace-caption { color: var(--color-muted); font-size: 12px; }
 .course-home-heading h1 { margin: 6px 0; color: var(--color-text); font-family: var(--font-ui); font-size: 28px; font-weight: 700; letter-spacing: -.5px; line-height: 1.3; }
 .course-home-heading p { margin: 0; color: var(--color-muted); font-size: 13px; }

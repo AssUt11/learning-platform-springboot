@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, BrainCircuit, Send, Square, ThumbsDown, ThumbsUp, UserRound, X } from "lucide-react";
+import { BrainCircuit, Send, Square, ThumbsDown, ThumbsUp, UserRound, X } from "lucide-react";
+import ZhixiaoduIcon from "./ZhixiaoduIcon";
 import { cancelAiTutorRequest, sendAiTutorFeedback, streamAiTutor } from "../api/aiTutor";
 import InkResponse from "./InkResponse";
 import CoursewareSources from "./CoursewareSources";
@@ -183,10 +184,10 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
       <header className="ai-tutor-head">
         <BrainCircuit className="ai-tutor-mark" size={20} aria-hidden="true" />
         <div>
-          <h2>AI 伴学</h2>
+          <h2>知小度</h2>
           <span title={lessonTitle}>{lessonTitle || "当前课时"}</span>
         </div>
-        <button className="ai-tutor-dismiss" type="button" aria-label="收起 AI 伴学" onClick={onClose}>
+        <button className="ai-tutor-dismiss" type="button" aria-label="收起 知小度" onClick={onClose}>
           <X size={18} aria-hidden="true" />
         </button>
       </header>
@@ -211,7 +212,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
         <div ref={transcript.contentRef}>
           {!messages.length && (
             <div className="ai-tutor-empty">
-              <Bot size={24} aria-hidden="true" />
+              <ZhixiaoduIcon size={24} className="zhixiaodu-icon" />
               <div>
                 <strong>有什么没听懂？</strong>
                 <p>我会结合 {courseTitle || "本课程"} 的当前课时和知识图谱给出提示与例子。</p>
@@ -228,7 +229,7 @@ export default function AiTutorPanel({ courseId, lessonId, courseTitle, lessonTi
               key={`${message.role}-${index}`}
             >
               <div>
-                {message.role === "assistant" ? <Bot size={17} /> : <UserRound size={17} />}
+                {message.role === "assistant" ? <ZhixiaoduIcon size={17} className="zhixiaodu-icon" /> : <UserRound size={17} />}
               </div>
               <section>
                 <strong>{message.role === "assistant" ? "AI 助教" : "我"}</strong>

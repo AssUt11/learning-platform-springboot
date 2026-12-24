@@ -34,8 +34,8 @@ async function setup(page) {
 }
 
 const nav = page => page.getByRole("navigation", { name: "学习页快捷导航" });
-const tutorLauncher = page => page.getByRole("button", { name: "AI 伴学", exact: true });
-const tutorDialog = page => page.getByRole("dialog", { name: "AI 伴学", exact: true });
+const tutorLauncher = page => page.locator(".learn-tutor-launcher");
+const tutorDialog = page => page.getByRole("dialog", { name: "知小度", exact: true });
 
 test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题或学习写入", async ({ page }) => {
   const state = await setup(page);
@@ -98,7 +98,7 @@ test("右侧按钮跳到对应功能并高亮，保留课程且不触发出题�
   await expect(tutorLauncher(page)).toBeFocused();
   await tutorLauncher(page).click();
   await expect(composer).toHaveValue("待发送的问题");
-  await tutor.getByRole("button", { name: "收起 AI 伴学" }).click();
+  await tutor.getByRole("button", { name: "收起 知小度" }).click();
   await nav(page).getByRole("link", { name: "返回顶部", exact: true }).click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   expect(state.writes).toEqual([]);
@@ -138,16 +138,16 @@ test("窄屏菜单可展开、键盘关闭、点击后收起，三个宽度无�
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
       await toggle.click();
     } else {
-      await tutorDialog(page).getByRole("button", { name: "收起 AI 伴学" }).click();
+      await tutorDialog(page).getByRole("button", { name: "收起 知小度" }).click();
     }
   }
 });
 
-test("旧 AI 伴学锚点打开弹层，收起后可刷新课程", async ({ page }) => {
+test("旧 知小度锚点打开弹层，收起后可刷新课程", async ({ page }) => {
   await setup(page);
   await page.goto("/learn/12/34#lesson-ai-tutor");
   await expect(tutorDialog(page)).toBeVisible();
-  await tutorDialog(page).getByRole("button", { name: "收起 AI 伴学" }).click();
+  await tutorDialog(page).getByRole("button", { name: "收起 知小度" }).click();
   await expect(tutorLauncher(page)).toBeFocused();
   await expect(page).toHaveURL(/\/learn\/12\/34$/);
   await page.reload();

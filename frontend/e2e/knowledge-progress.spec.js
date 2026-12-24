@@ -160,7 +160,7 @@ test("完成、学习中与未开始有不同颜色，同名知识点按方向�
   await setup(page);
   await page.goto(graphUrl("软件工程"));
   await expect(node(page, "Java", "集合框架")).toHaveAttribute("data-learning-status", "completed");
-  await expect(node(page, "Java", "集合框架")).toHaveCSS("background-color", "rgb(40, 79, 128)");
+  await expect(node(page, "Java", "集合框架")).toHaveCSS("background-color", "rgb(37, 87, 143)");
   await expect(node(page, "Java", "集合框架").locator(".graph-completion-mark")).toBeVisible();
   await expect(node(page, "Java", "集合框架").locator(".graph-completion-mark")).toHaveCSS(
     "width",

@@ -58,7 +58,7 @@ test("教师提供的有效封面优先显示，失败资源不会扩展卡片�
   await expect(picture).toBeVisible();
   await picture.scrollIntoViewIfNeeded();
   await expect.poll(() => picture.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
-  await expect(page.locator("[data-course-art=linux] .course-artwork-canvas")).toBeVisible();
+  await expect(page.locator(".studio-course-grid [data-course-art=linux] .course-artwork-canvas")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.COURSE_ARTIFACT_DIR) {
     await page.locator(".studio-course-grid").screenshot({ path: `${process.env.COURSE_ARTIFACT_DIR}/valid-photo-fixture-1280.png` });
